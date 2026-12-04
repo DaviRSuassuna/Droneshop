@@ -68,6 +68,8 @@
               <label for="limiteCliente">Limite por cliente</label>
               <input id="limiteCliente" type="text" inputmode="numeric" formControlName="limitePorCliente" />
             </div>
+            <label class="toggle" style="grid-column: span 6"><input type="checkbox" formControlName="primeiroPedido" />Válido apenas para o primeiro pedido do cliente</label>
+            <label class="toggle" style="grid-column: span 6"><input type="checkbox" formControlName="acumulaComPromocoes" />Acumula com promoções ativas</label>
           </div>
         </section>
 
@@ -141,6 +143,7 @@
                   <label><input type="radio" formControlName="status" value="PAUSADO" />Pausado</label>
                 </div>
                 <span class="hint">Rascunho e Pausado ficam fora do carrinho</span>
+                <label class="toggle" style="margin-top: 8px"><input type="checkbox" formControlName="exibirEmOfertas" />Exibir na página Ofertas</label>
               </div>
             </div>
           </div>

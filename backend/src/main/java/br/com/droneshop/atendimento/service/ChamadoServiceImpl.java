@@ -31,6 +31,9 @@ public class ChamadoServiceImpl implements ChamadoService {
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     @Inject
+    AnexoService anexoService;
+
+    @Inject
     ChamadoRepository chamados;
 
     @Inject
@@ -87,8 +90,12 @@ public class ChamadoServiceImpl implements ChamadoService {
         c.setStatus(StatusChamado.ABERTO);
         c.setAssunto(dto.assunto().trim());
         c.setCliente(cliente);
-        mensagem(c, TipoAutorMensagem.CLIENTE, cliente.getUsuario(), dto.mensagem());
+        MensagemChamado primeira = mensagem(c, TipoAutorMensagem.CLIENTE, cliente.getUsuario(), dto.mensagem());
         chamados.persist(c);
+        anexoService.vincular(dto.idsAnexos(), cliente, a -> {
+            a.setMensagem(primeira);
+            primeira.getAnexos().add(a);
+        });
         return ChamadoResponseDTO.from(c);
     }
 

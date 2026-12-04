@@ -1,0 +1,462 @@
+// Camada de compra e conta do protótipo (site.css): linhas do carrinho, resumo, frete, passos do
+// checkout, linha do tempo da confirmação e formulários de senha e cartão. Gerada das regras do
+// protótipo; fica em :where() (especificidade baixa) para não passar por cima das regras da loja
+// nem dos estilos de cada componente, só preencher o que faltava.
+:where(:root.loja) {
+  .choices {
+    display: grid;
+    gap: 10px;
+  }
+  .choices.c2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .choices.c3 {
+    grid-template-columns: repeat(3,1fr);
+  }
+  .choice {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 16px;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: border-color .2s,background .2s;
+  }
+  .choice:hover {
+    border-color: rgba(255,255,255,.26);
+  }
+  .choice input {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--faint);
+    border-radius: 50%;
+    margin: 2px 0 0;
+    flex: none;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .choice input:checked {
+    border-color: var(--amber);
+  }
+  .choice input:checked::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+  .choice:has(input:checked) {
+    border-color: var(--amber);
+    background: rgba(232,168,107,.05);
+  }
+  .choice b {
+    display: block;
+    font-weight: 500;
+  }
+  .choice span {
+    font-size: 13px;
+    color: var(--mute);
+  }
+  .choice .end {
+    margin-left: auto;
+    text-align: right;
+    font: 300 17px var(--display);
+    white-space: nowrap;
+  }
+  .choice .end.free {
+    color: var(--ok);
+  }
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 380px;
+    gap: 22px;
+    align-items: start;
+    padding-bottom: 80px;
+  }
+  .sticky {
+    position: sticky;
+    top: 96px;
+  }
+  .sum {
+    display: grid;
+    gap: 10px;
+    font-size: 14px;
+  }
+  .sum div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--ink2);
+  }
+  .sum .neg {
+    color: var(--ok);
+  }
+  .sum .tot {
+    padding-top: 14px;
+    margin-top: 4px;
+    border-top: 1px solid var(--line);
+    color: var(--ink);
+    align-items: baseline;
+  }
+  .sum .tot b {
+    font: 300 30px var(--display);
+  }
+  .sum small {
+    color: var(--mute);
+    font-size: 12.5px;
+    display: block;
+    text-align: right;
+  }
+  .trust-mini {
+    display: grid;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--mute);
+  }
+  .trust-mini div {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .trust-mini .ico {
+    width: 17px;
+    height: 17px;
+    color: var(--ink2);
+    margin-top: 1px;
+  }
+  .items {
+    display: grid;
+  }
+  .stock {
+    font-size: 12.5px;
+    color: var(--ok);
+  }
+  .stock.warn {
+    color: var(--warn);
+  }
+  .qty {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--line2);
+    border-radius: 9px;
+    height: 40px;
+  }
+  .qty button {
+    width: 36px;
+    height: 100%;
+    border: 0;
+    background: none;
+    color: var(--ink2);
+    cursor: pointer;
+    font-size: 16px;
+  }
+  .qty output {
+    min-width: 28px;
+    text-align: center;
+    font: 400 14px var(--mono);
+  }
+  .coupon {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .coupon input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    border-radius: 9px;
+    border: 1px solid var(--line2);
+    background: var(--field);
+    padding: 0 12px;
+    color: var(--ink);
+  }
+  .steps {
+    display: flex;
+    gap: 0;
+    align-items: center;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+  .steps div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--mute);
+  }
+  .steps div+div::before {
+    content: "";
+    width: 48px;
+    height: 1px;
+    background: var(--line2);
+    margin: 0 14px;
+  }
+  .steps i {
+    font-style: normal;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--line2);
+    display: grid;
+    place-items: center;
+    font: 500 12px var(--mono);
+  }
+  .steps .on {
+    color: var(--ink);
+  }
+  .steps .on i {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: #111;
+  }
+  .steps .done i {
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+  .tl {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+  }
+  .tl li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 22px minmax(0,1fr);
+    gap: 14px;
+    padding-bottom: 20px;
+  }
+  .tl li::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 20px;
+    bottom: 0;
+    width: 1px;
+    background: var(--line2);
+  }
+  .tl li:last-child {
+    padding-bottom: 0;
+  }
+  .tl li:last-child::before {
+    display: none;
+  }
+  .tl .dot {
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    border: 1.5px solid var(--faint);
+    background: var(--bg2);
+    display: grid;
+    place-items: center;
+    margin-top: 1px;
+  }
+  .tl .done .dot {
+    border-color: var(--ok);
+  }
+  .tl .done .dot::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+  .tl .now .dot {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 4px rgba(232,168,107,.15);
+  }
+  .tl .now .dot::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+  .tl b {
+    display: block;
+    font-weight: 500;
+  }
+  .tl span {
+    font-size: 13px;
+    color: var(--mute);
+  }
+  .tl .todo b {
+    color: var(--mute);
+    font-weight: 400;
+  }
+  .cc {
+    position: relative;
+    aspect-ratio: 1.586;
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(135deg,#2A2E34,#15171A 60%);
+    border: 1px solid var(--line2);
+    overflow: hidden;
+  }
+  .cc.alt {
+    background: linear-gradient(135deg,#3A2C21,#17130F 60%);
+  }
+  .cc::after {
+    content: "";
+    position: absolute;
+    right: -30%;
+    top: -40%;
+    width: 80%;
+    height: 120%;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.06);
+  }
+  .cc .chipc {
+    width: 34px;
+    height: 26px;
+    border-radius: 5px;
+    background: linear-gradient(135deg,#C9A574,#8A6A42);
+  }
+  .cc .n {
+    font: 400 17px var(--mono);
+    letter-spacing: .12em;
+  }
+  .cc .b {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    font: 400 11px var(--mono);
+    letter-spacing: .08em;
+    color: var(--ink2);
+  }
+  .cc .brand {
+    font: 600 15px var(--display);
+    letter-spacing: .06em;
+  }
+  @media (max-width:1100px) {
+    .two {
+      grid-template-columns: minmax(0,1fr);
+    }
+    .sticky {
+      position: static;
+    }
+  }
+  @media (max-width:640px) {
+    .pgrid,
+    .pgrid.c4,
+    .cards2,
+    .choices.c2,
+    .choices.c3 {
+      grid-template-columns: 1fr;
+    }
+  }
+  .mbar {
+    display: none;
+  }
+  @media (max-width:640px) {
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      gap: 6px;
+    }
+    .steps div {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 12px;
+      border-top: 2px solid var(--line2);
+      padding-top: 10px;
+    }
+    .steps div+div::before {
+      display: none;
+    }
+    .steps .on {
+      border-top-color: var(--amber);
+    }
+    .steps .done {
+      border-top-color: var(--ok);
+    }
+    .mbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      padding: 10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+      background: rgba(20,22,25,.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--line);
+    }
+    .mbar div {
+      display: grid;
+      line-height: 1.2;
+    }
+    .mbar span {
+      font-size: 11.5px;
+      color: var(--mute);
+    }
+    .mbar b {
+      font: 300 22px var(--display);
+    }
+    .mbar .btn {
+      margin-left: auto;
+      height: 48px;
+    }
+    body:has(.mbar) {
+      padding-bottom: 84px;
+    }
+  }
+  .rules {
+    list-style: none;
+    margin: -4px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+    font-size: 12.5px;
+    color: var(--mute);
+  }
+  .rules li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rules li::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    border: 1px solid var(--faint);
+  }
+  .rules li.ok {
+    color: var(--ok);
+  }
+  .rules li.ok::before {
+    background: var(--ok);
+    border-color: var(--ok);
+  }
+  .ccprev {
+    max-width: 300px;
+    margin: 0 auto 18px;
+    padding: 14px 16px;
+  }
+  .ccprev .n {
+    font-size: 15px;
+  }
+  .ccprev .brand {
+    font-size: 12px;
+  }
+  @media (max-width:640px) {
+    .ccprev {
+      max-width: 260px;
+    }
+  }
+}

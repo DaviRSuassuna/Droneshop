@@ -69,13 +69,16 @@
             @if (!modoEdicao()) {
               <div class="f w3">
                 <label for="senha">Senha provisória <span class="req">*</span></label>
-                <input
-                  id="senha"
-                  type="password"
-                  placeholder="Mínimo 8 caracteres"
-                  formControlName="senha"
-                  [attr.aria-invalid]="errosCampo()['senha'] ? true : null"
-                />
+                <app-senha-visivel>
+                  <input
+                    #campoSenha
+                    id="senha"
+                    type="password"
+                    placeholder="Mínimo 8 caracteres"
+                    formControlName="senha"
+                    [attr.aria-invalid]="errosCampo()['senha'] ? true : null"
+                  />
+                </app-senha-visivel>
                 @if (errosCampo()['senha']) {
                   <span class="warn">{{ errosCampo()['senha'] }}</span>
                 }
@@ -171,6 +174,10 @@
                 >
               </div>
             </div>
+            @if (!modoEdicao()) {
+              <label class="toggle" style="margin-top: 8px"><input type="checkbox" formControlName="enviarConvite" />Enviar convite ao criar</label>
+              <label class="toggle" style="margin-top: 8px"><input type="checkbox" formControlName="exigirDoisFatores" />Exigir 2FA no primeiro acesso</label>
+            }
           </div>
         </section>
         @if (camposObrigatoriosPendentes().length > 0) {

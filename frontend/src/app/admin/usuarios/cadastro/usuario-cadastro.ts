@@ -12,10 +12,11 @@ import {
 } from '../../../core/models/usuario.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
 import { UsuarioService } from '../../../core/services/usuario.service';
+import { SenhaVisivel } from '../../../shared/components/senha-visivel/senha-visivel';
 
 @Component({
   selector: 'app-usuario-cadastro',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, SenhaVisivel],
   templateUrl: './usuario-cadastro.html',
   styleUrl: './usuario-cadastro.scss',
 })
@@ -42,6 +43,8 @@ export class UsuarioCadastro implements OnInit {
     senha: [''],
     idPapel: [0, Validators.min(1)],
     ativo: [true],
+    enviarConvite: [true],
+    exigirDoisFatores: [true],
   });
 
   private readonly valores = toSignal(
@@ -218,6 +221,9 @@ export class UsuarioCadastro implements OnInit {
       senha: valor.senha || undefined,
       idPapel: valor.idPapel,
       ativo: valor.ativo,
+      // só valem na criação: o back manda um e-mail com as ações escolhidas
+      enviarConvite: this.modoEdicao() ? undefined : valor.enviarConvite,
+      exigirDoisFatores: this.modoEdicao() ? undefined : valor.exigirDoisFatores,
       permissoes: this.permissoes()
         .filter((p) => idsAlterados.has(p.modulo.id))
         .map((p) => ({

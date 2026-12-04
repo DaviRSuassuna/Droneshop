@@ -1,6 +1,6 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Carrinho } from '../models/compra.model';
 
@@ -60,10 +60,24 @@ export class CarrinhoService {
       .pipe(tap((c) => this.guardar(c)));
   }
 
+  /**
+   * Adiciona um item. Se o token guardado aponta para um carrinho que não existe mais
+   * (expirou, foi convertido em pedido ou o banco foi recarregado), cria outro e tenta de novo.
+   */
   adicionar(idProduto: number, quantidade: number): Observable<Carrinho> {
-    return this.http
-      .post<Carrinho>(`${this.url}/itens`, { idProduto, quantidade }, { headers: this.headers() })
-      .pipe(tap((c) => this.guardar(c)));
+    const enviar = () =>
+      this.http
+        .post<Carrinho>(`${this.url}/itens`, { idProduto, quantidade }, { headers: this.headers() })
+        .pipe(tap((c) => this.guardar(c)));
+    return enviar().pipe(
+      catchError((erro: unknown) => {
+        if (!(erro instanceof HttpErrorResponse) || erro.status !== 404 || !this.token()) {
+          return throwError(() => erro);
+        }
+        this.esquecer();
+        return this.criar().pipe(switchMap(() => enviar()));
+      }),
+    );
   }
 
   alterar(idItem: number, quantidade: number): Observable<Carrinho> {

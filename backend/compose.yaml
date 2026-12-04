@@ -7,6 +7,11 @@ services:
       AERIA_SMTP_HOST: ${AERIA_SMTP_HOST:-mailpit}
       AERIA_SMTP_PORT: ${AERIA_SMTP_PORT:-1025}
       AERIA_SMTP_FROM: ${AERIA_SMTP_FROM:-contato@aeria.invalid}
+      # Sem estas variáveis no .env o e-mail cai no Mailpit (http://localhost:8025); com Gmail (D57), senha de app
+      AERIA_SMTP_AUTH: ${AERIA_SMTP_AUTH:-false}
+      AERIA_SMTP_USER: ${AERIA_SMTP_USER:-}
+      AERIA_SMTP_PASSWORD: ${AERIA_SMTP_PASSWORD:-}
+      AERIA_SMTP_STARTTLS: ${AERIA_SMTP_STARTTLS:-false}
     ports:
       - "127.0.0.1:8180:8080"
     volumes:

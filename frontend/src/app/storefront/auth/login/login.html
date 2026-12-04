@@ -55,15 +55,18 @@
               />
             </div>
             <div class="f w6">
-              <label for="senha">Senha <span class="req">*</span></label
-              ><input
-                id="senha"
-                name="senha"
-                type="password"
-                autocomplete="current-password"
-                [(ngModel)]="senha"
-                required
-              />
+              <label for="senha">Senha <span class="req">*</span></label>
+              <app-senha-visivel>
+                <input
+                  #campoSenha
+                  id="senha"
+                  name="senha"
+                  type="password"
+                  autocomplete="current-password"
+                  [(ngModel)]="senha"
+                  required
+                />
+              </app-senha-visivel>
             </div>
             @if (otpNecessario()) {
               <div class="f w6">
@@ -79,7 +82,11 @@
                 />
               </div>
             }
-            <div class="check">
+            <div class="check lembrar">
+              <label
+                ><input class="ck" type="checkbox" name="manterConectado" [(ngModel)]="manterConectado" />Manter
+                conectado</label
+              >
               <button
                 class="tlink recuperar"
                 type="button"
@@ -111,7 +118,6 @@
                   id="nome"
                   name="nome"
                   type="text"
-                  placeholder="Como no documento"
                   autocomplete="name"
                   [(ngModel)]="novo.nome"
                   required
@@ -120,13 +126,12 @@
                   <span class="hint login-error" role="alert">{{ m }}</span>
                 }
               </div>
-              <div class="f">
+              <div class="f w6">
                 <label for="email-novo">E-mail <span class="req">*</span></label>
                 <input
                   id="email-novo"
                   name="emailNovo"
                   type="email"
-                  placeholder="voce@email.com"
                   autocomplete="email"
                   [(ngModel)]="novo.email"
                   required
@@ -135,14 +140,13 @@
                   <span class="hint login-error" role="alert">{{ m }}</span>
                 }
               </div>
-              <div class="f">
-                <label for="documento">CPF / CNPJ <span class="req">*</span></label>
+              <div class="f w6">
+                <label for="documento">CPF ou CNPJ <span class="req">*</span></label>
                 <input
                   id="documento"
                   name="documento"
                   type="text"
                   inputmode="numeric"
-                  placeholder="000.000.000-00"
                   [(ngModel)]="novo.documento"
                   required
                 />
@@ -152,45 +156,52 @@
               </div>
               <div class="f">
                 <label for="senha-nova">Senha <span class="req">*</span></label>
-                <input
-                  id="senha-nova"
-                  name="senhaNova"
-                  type="password"
-                  placeholder="Mínimo 8 caracteres"
-                  autocomplete="new-password"
-                  [(ngModel)]="novo.senha"
-                  required
-                />
+                <app-senha-visivel>
+                  <input
+                    #campoSenha
+                    id="senha-nova"
+                    name="senhaNova"
+                    type="password"
+                    autocomplete="new-password"
+                    [(ngModel)]="novo.senha"
+                    required
+                  />
+                </app-senha-visivel>
                 @if (erroCampo('senha'); as m) {
                   <span class="hint login-error" role="alert">{{ m }}</span>
+                } @else {
+                  <span class="hint">Mínimo 8 caracteres, com letras e números</span>
                 }
               </div>
               <div class="f">
                 <label for="confirmar-senha">Confirmar senha <span class="req">*</span></label>
-                <input
-                  id="confirmar-senha"
-                  name="confirmarSenha"
-                  type="password"
-                  placeholder="Repita a senha"
-                  autocomplete="new-password"
-                  [(ngModel)]="novo.confirmar"
-                  required
-                />
+                <app-senha-visivel>
+                  <input
+                    #campoSenha
+                    id="confirmar-senha"
+                    name="confirmarSenha"
+                    type="password"
+                    autocomplete="new-password"
+                    [(ngModel)]="novo.confirmar"
+                    required
+                  />
+                </app-senha-visivel>
                 @if (erroCampo('confirmar'); as m) {
                   <span class="hint login-error" role="alert">{{ m }}</span>
                 }
               </div>
-              <label class="check">
-                <input type="checkbox" disabled />
-                Quero receber novidades e ofertas por e-mail
-              </label>
+              <label class="check"
+                ><input class="ck" type="checkbox" name="novidades" [(ngModel)]="novidades" />Quero
+                receber novidades e ofertas por e-mail</label
+              >
               @if (erroCriar()) {
                 <p class="login-error check" role="alert">{{ erroCriar() }}</p>
               }
+              <button class="btn p check" type="submit" [disabled]="carregando()">
+                {{ carregando() ? 'Criando…' : 'Criar conta' }}
+              </button>
+              <span class="formnote check">Campos com <span class="req">*</span> são obrigatórios</span>
             </div>
-            <button class="btn block" type="submit" [disabled]="carregando()">
-              {{ carregando() ? 'Criando…' : 'Criar conta' }}
-            </button>
           </form>
         </div>
       </div>

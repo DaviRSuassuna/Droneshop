@@ -61,6 +61,12 @@ public class CarrinhoServiceImpl implements CarrinhoService {
     UsoCupomRepository usos;
 
     @Inject
+    br.com.droneshop.pedido.repository.PedidoRepository pedidos;
+
+    @Inject
+    br.com.droneshop.catalogo.repository.PromocaoRepository promocoes;
+
+    @Inject
     ReservaService reservas;
 
     @Override
@@ -192,8 +198,18 @@ public class CarrinhoServiceImpl implements CarrinhoService {
     private BigDecimal descontoDoCupom(Carrinho c, Cupom cupom, Long idUsuario) {
         PerfilCliente cliente = idUsuario != null ? clientes.porUsuario(idUsuario) : c.getCliente();
         Long usosCliente = cliente == null ? null : usos.countByCupomECliente(cupom.getId(), cliente.getId());
+        LocalDateTime agora = LocalDateTime.now();
+        // primeiro pedido: conta os pedidos do cliente que não foram cancelados
+        boolean jaComprou = cupom.isPrimeiroPedido() && cliente != null
+                && pedidos.count("cliente.id = ?1 and status <> ?2", cliente.getId(),
+                        br.com.droneshop.pedido.model.StatusPedido.CANCELADO) > 0;
+        java.util.Set<Long> emPromocao = new java.util.HashSet<>();
+        if (!cupom.isAcumulaComPromocoes())
+            for (var pr : promocoes.vigentes(agora))
+                if (pr.getEscopo() == br.com.droneshop.catalogo.model.EscopoPromocao.PRODUTO)
+                    pr.getProdutos().forEach(x -> emPromocao.add(x.getId()));
         return CupomCalculo.desconto(cupom, c.getItens(), usos.countByCupom(cupom.getId()), usosCliente,
-                LocalDateTime.now());
+                jaComprou, emPromocao, agora);
     }
 
     @Override
@@ -316,8 +332,26 @@ public class CarrinhoServiceImpl implements CarrinhoService {
                 desconto = BigDecimal.ZERO;
             }
         }
+        // mesma regra do pedido (RN13): a melhor promoção de produto vigente, por item
+        BigDecimal promocao = descontoDePromocoes(c);
+        BigDecimal total = subtotal.subtract(desconto).subtract(promocao).max(BigDecimal.ZERO);
         return new CarrinhoResponseDTO(c.getTokenSessao(), c.getStatus(), itens, dinheiro(subtotal),
-                dinheiro(desconto), dinheiro(subtotal.subtract(desconto)), cupom, avisos);
+                dinheiro(desconto), dinheiro(total), cupom, avisos, dinheiro(promocao));
+    }
+
+    private BigDecimal descontoDePromocoes(Carrinho c) {
+        var vigentes = promocoes.vigentes(LocalDateTime.now()).stream()
+                .filter(p -> p.getEscopo() == br.com.droneshop.catalogo.model.EscopoPromocao.PRODUTO).toList();
+        BigDecimal soma = BigDecimal.ZERO;
+        for (ItemCarrinho i : c.getItens()) {
+            BigDecimal maior = BigDecimal.ZERO;
+            for (var p : vigentes)
+                if (p.getProdutos().stream().anyMatch(x -> x.getId().equals(i.getProduto().getId())))
+                    maior = maior.max(br.com.droneshop.pedido.service.CheckoutServiceImpl
+                            .descontoUnitario(p, i.getPrecoUnitarioMomento()));
+            soma = soma.add(maior.multiply(BigDecimal.valueOf(i.getQuantidade())));
+        }
+        return soma;
     }
 
     private static BigDecimal dinheiro(BigDecimal v) {
@@ -333,7 +367,8 @@ public class CarrinhoServiceImpl implements CarrinhoService {
                         r.getExpiraEm()))
                 .toList();
         return new CarrinhoResponseDTO.Item(i.getId(),
-                new CarrinhoResponseDTO.Produto(p.getId(), p.getSku(), p.getNome(), p.getSlug()), i.getQuantidade(),
+                new CarrinhoResponseDTO.Produto(p.getId(), p.getSku(), p.getNome(), p.getSlug(),
+                        p.getImagemPrincipal()), i.getQuantidade(),
                 i.getPrecoUnitarioMomento(), i.getPrecoUnitarioMomento().multiply(BigDecimal.valueOf(i.getQuantidade())),
                 ProdutoResumoDTO.disponivel(p), rs);
     }

@@ -10,6 +10,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 public class PromocaoRepository implements PanacheRepository<Promocao> {
 
+    /** Vigentes que valem na loja e no pedido: sai a que encerra ao esgotar e já esgotou. */
+    public java.util.List<Promocao> vigentes(LocalDateTime agora) {
+        return findBySituacao("VIGENTE", agora).list().stream().filter(p -> !p.esgotada()).toList();
+    }
+
     public PanacheQuery<Promocao> findBySituacao(String situacao, LocalDateTime agora) {
         return switch (situacao) {
             case "VIGENTE" -> find("ativa = true and dataInicio <= ?1 and dataFim >= ?1 order by dataInicio desc", agora);

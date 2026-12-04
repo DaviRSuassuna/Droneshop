@@ -200,7 +200,8 @@ export interface FiltroProduto {
 
 export interface ProdutoLoteRequest {
   ids: number[];
-  acao: 'ATIVAR' | 'INATIVAR' | 'MOVER_SUBCATEGORIA' | 'REAJUSTAR_PRECO';
+  /** EXCLUIR segue a regra da exclusão avulsa: produto em uso volta em falhas (D24). */
+  acao: 'ATIVAR' | 'INATIVAR' | 'MOVER_SUBCATEGORIA' | 'REAJUSTAR_PRECO' | 'EXCLUIR';
   idSubcategoria?: number;
   percentual?: number;
 }

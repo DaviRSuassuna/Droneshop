@@ -33,7 +33,7 @@
 
   @if (buscando()) {
     <div style="margin-top: 12px">
-      <label class="field-s grow">
+      <label class="field-s grow"><svg class="ico" aria-hidden="true"><use href="#i-search" /></svg>
         <input
           #campoBusca
           type="search"
@@ -65,7 +65,7 @@
       }
     </div>
   } @else {
-    <button class="btn sm addrow" type="button" (click)="abrirBusca()">Vincular produto</button>
+    <button class="btn sm addrow" type="button" (click)="abrirBusca()"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Vincular produto</button>
   }
   @if (erro()) {
     <p class="note" style="color: var(--warn)">{{ erro() }}</p>

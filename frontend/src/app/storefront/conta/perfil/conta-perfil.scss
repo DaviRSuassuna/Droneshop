@@ -61,3 +61,14 @@ app-account-menu {
 .exclusao .enviar {
   align-self: end;
 }
+
+// Perfil de piloto e novidades: espaçamento do protótipo (margin-top 22px e 18px)
+.piloto {
+  margin-top: 22px;
+}
+.piloto .choices {
+  margin-top: 10px;
+}
+.novidades {
+  margin-top: 18px;
+}

@@ -33,6 +33,14 @@ public record EnderecoClienteRequestDTO(
     @NotNull(message = "Selecione o município (back).")
     Long idMunicipio,
 
-    boolean principal
+    boolean principal,
+
+    @Length(max = 150, message = "O campo deve ter no máximo 150 caracteres (back).")
+    String destinatario,
+
+    @Length(max = 20, message = "O campo deve ter no máximo 20 caracteres (back).")
+    String telefone,
+
+    boolean cobranca
 ) {
 }

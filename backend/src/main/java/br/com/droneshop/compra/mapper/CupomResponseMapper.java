@@ -30,7 +30,10 @@ public final class CupomResponseMapper {
                 cupom.getMarcas().stream()
                         .map(m -> new CupomResponseDTO.ReferenciaCupomDTO(m.getId(), m.getNome())).toList(),
                 cupom.getProdutos().stream()
-                        .map(p -> new CupomResponseDTO.ReferenciaCupomDTO(p.getId(), p.getNome(), p.getSku(), p.getImagemPrincipal())).toList());
+                        .map(p -> new CupomResponseDTO.ReferenciaCupomDTO(p.getId(), p.getNome(), p.getSku(), p.getImagemPrincipal())).toList(),
+                cupom.isPrimeiroPedido(),
+                cupom.isAcumulaComPromocoes(),
+                cupom.isExibirEmOfertas());
     }
 
     public static UsoCupomResponseDTO toUsoResponse(UsoCupom uso) {

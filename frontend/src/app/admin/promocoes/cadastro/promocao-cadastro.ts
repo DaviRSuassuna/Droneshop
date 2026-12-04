@@ -80,6 +80,10 @@ export class PromocaoCadastro implements OnInit {
     dataInicio: ['', Validators.required],
     dataFim: ['', Validators.required],
     status: ['RASCUNHO' as StatusFormulario],
+    encerrarSemEstoque: [true],
+    exibirEmOfertas: [true],
+    seloOferta: [true],
+    destaqueHome: [false],
   });
 
   ngOnInit(): void {
@@ -186,6 +190,10 @@ export class PromocaoCadastro implements OnInit {
       valorMinimoCarrinho: this.numeroOpcional(v.valorMinimoCarrinho),
       ativa: publicar || v.status === 'ATIVA' || v.status === 'AGENDADA',
       idsProdutos: Number(v.idEscopo) === ESCOPO_PROMOCAO.PRODUTO ? this.idsProdutos() : [],
+      encerrarSemEstoque: v.encerrarSemEstoque,
+      exibirEmOfertas: v.exibirEmOfertas,
+      seloOferta: v.seloOferta,
+      destaqueHome: v.destaqueHome,
     };
 
     this.salvando.set(true);
@@ -217,6 +225,10 @@ export class PromocaoCadastro implements OnInit {
           dataInicio: this.dataParaInput(promocao.dataInicio),
           dataFim: this.dataParaInput(promocao.dataFim),
           status: this.statusFormulario(promocao),
+          encerrarSemEstoque: promocao.encerrarSemEstoque,
+          exibirEmOfertas: promocao.exibirEmOfertas,
+          seloOferta: promocao.seloOferta,
+          destaqueHome: promocao.destaqueHome,
         });
         this.produtosSalvos.set((promocao.produtos ?? []).map((p) => ({ ...p, preco: null })));
         this.idsProdutos.set((promocao.produtos ?? []).map((p) => p.id));

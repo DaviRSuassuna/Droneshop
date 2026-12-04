@@ -27,6 +27,10 @@ public class EnderecoClienteRepository implements PanacheRepository<EnderecoClie
         update("principal = false where perfilCliente = ?1 and principal = true", perfil);
     }
 
+    public void desmarcarCobranca(PerfilCliente perfil) {
+        update("cobranca = false where perfilCliente = ?1 and cobranca = true", perfil);
+    }
+
     public EnderecoCliente maisAntigo(PerfilCliente perfil) {
         return find("perfilCliente = ?1 order by id", perfil).firstResult();
     }

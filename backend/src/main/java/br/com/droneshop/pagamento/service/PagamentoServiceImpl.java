@@ -87,6 +87,9 @@ public class PagamentoServiceImpl implements PagamentoService {
             throw ValidationException.of("idMetodo", "Método de pagamento inválido (back)");
         if (metodo == MetodoPagamento.FATURAMENTO_PJ && pedido.getCliente().getTipoPessoa() != TipoPessoa.PJ)
             throw ValidationException.of("idMetodo", "Faturamento só para pessoa jurídica (back)");
+        // o desconto Pix entrou no total do pedido: pagar de outro jeito exigiria refazer o checkout
+        if (pedido.getMetodoPagamento() == MetodoPagamento.PIX && metodo != MetodoPagamento.PIX)
+            throw ValidationException.of("idMetodo", "O desconto Pix vale só para pagamento no Pix (back)");
         if (pedido.getStatus() != StatusPedido.PENDENTE
                 || pedido.getPagamentos().stream().anyMatch(p -> p.getStatus() == StatusPagamento.APROVADO))
             throw new ConflitoException("Este pedido não está aguardando pagamento.");
@@ -110,7 +113,8 @@ public class PagamentoServiceImpl implements PagamentoService {
         try {
             LOG.infof("Pagamento no gateway: pedido %d, método %s", pedido.getId(), metodo.getNome());
             resposta = gateway.criar(new MercadoPagoClient.NovoPagamento(pedido.getValorTotal(),
-                    metodoNoGateway(metodo), token, String.valueOf(pedido.getId())));
+                    metodoNoGateway(metodo), token, String.valueOf(pedido.getId()),
+                    metodo == MetodoPagamento.CARTAO && pedido.getParcelas() != null ? pedido.getParcelas() : null));
         } catch (ProcessingException | WebApplicationException e) {
             LOG.errorf("Falha de integração com o Mercado Pago (pedido %d): %s", pedido.getId(), e.getMessage());
             throw new ServicoExternoIndisponivelException("O meio de pagamento está fora do ar. Tente de novo.", e);

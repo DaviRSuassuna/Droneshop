@@ -8,9 +8,7 @@
     box-shadow: 0 0 0 6px transparent;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  app-admin-layout .st.amber::before,
-  app-admin-layout .st.warn::before {
-    animation: adm-pulso 1.8s ease-out infinite;
-  }
+app-admin-layout .st.amber::before,
+app-admin-layout .st.warn::before {
+  animation: adm-pulso 1.8s ease-out infinite;
 }

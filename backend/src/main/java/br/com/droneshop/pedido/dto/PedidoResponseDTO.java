@@ -21,6 +21,7 @@ public record PedidoResponseDTO(
     EnderecoPedidoResponseDTO enderecoEntrega,
     List<DescontoPedidoResponseDTO> descontos,
     MetodoPagamento metodoPagamento,
+    Integer parcelas,
     List<PagamentoResumoDTO> pagamentos,
     EntregaResponseDTO entrega,
     LocalDateTime dataCadastro
