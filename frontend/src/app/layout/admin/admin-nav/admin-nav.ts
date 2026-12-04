@@ -35,6 +35,50 @@ interface GrupoAdmin {
   selector: 'app-admin-nav',
   imports: [RouterLink],
   templateUrl: './admin-nav.html',
+  // avatar com as iniciais (protótipo: .avatar); o "Sair" fica no menu que ele abre
+  styles: `
+    .conta {
+      position: relative;
+    }
+    .avatar {
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .conta-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      z-index: 40;
+      min-width: 200px;
+      display: grid;
+      gap: 6px;
+      padding: 12px;
+      background: var(--bg2);
+      border: 1px solid var(--line2);
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      font-size: 13px;
+    }
+    .conta-menu b {
+      font-weight: 500;
+      padding: 2px 4px 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    .conta-menu button {
+      text-align: left;
+      background: none;
+      border: 0;
+      color: var(--ink2);
+      padding: 6px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      font: inherit;
+    }
+    .conta-menu button:hover {
+      color: var(--ink);
+      background: var(--surf);
+    }
+  `,
   host: {
     '(document:keydown.escape)': 'fechar()',
     '(document:click)': 'cliqueFora($event)',
@@ -216,6 +260,16 @@ export class AdminNav {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   protected readonly saindo = signal(false);
+  protected readonly contaAberta = signal(false);
+  protected readonly nome = signal('');
+  protected readonly iniciais = computed(() =>
+    this.nome()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0].toUpperCase())
+      .join(''),
+  );
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -232,6 +286,10 @@ export class AdminNav {
   );
 
   constructor() {
+    this.auth
+      .eu()
+      .pipe(catchError(() => of(null)))
+      .subscribe((u) => this.nome.set(u?.nome ?? ''));
     // A aba atual fica centralizada quando a faixa do celular rola para o lado.
     const injector = inject(Injector);
     const centralizar = () =>
@@ -284,6 +342,7 @@ export class AdminNav {
   fechar(): void {
     clearTimeout(this.timer);
     this.aberto.set(null);
+    this.contaAberta.set(false);
   }
 
   cliqueFora(e: Event): void {

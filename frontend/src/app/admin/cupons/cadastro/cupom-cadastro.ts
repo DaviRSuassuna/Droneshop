@@ -79,6 +79,9 @@ export class CupomCadastro implements OnInit {
     limiteTotalUso: [''],
     limitePorCliente: [''],
     status: ['RASCUNHO' as StatusCupom],
+    primeiroPedido: [false],
+    acumulaComPromocoes: [false],
+    exibirEmOfertas: [false],
   });
 
   ngOnInit(): void {
@@ -200,6 +203,9 @@ export class CupomCadastro implements OnInit {
       idsCategorias: this.idsCategorias(),
       idsMarcas: this.idsMarcas(),
       idsProdutos: this.idsProdutos(),
+      primeiroPedido: values.primeiroPedido,
+      acumulaComPromocoes: values.acumulaComPromocoes,
+      exibirEmOfertas: values.exibirEmOfertas,
     };
     this.salvando.set(true);
     const id = this.cupomId();
@@ -232,6 +238,9 @@ export class CupomCadastro implements OnInit {
           limiteTotalUso: cupom.limiteTotalUso == null ? '' : String(cupom.limiteTotalUso),
           limitePorCliente: cupom.limitePorCliente == null ? '' : String(cupom.limitePorCliente),
           status: cupom.ativo ? 'ATIVO' : 'PAUSADO',
+          primeiroPedido: cupom.primeiroPedido,
+          acumulaComPromocoes: cupom.acumulaComPromocoes,
+          exibirEmOfertas: cupom.exibirEmOfertas,
         });
         this.idsCategorias.set(cupom.categorias.map((item) => item.id));
         this.idsMarcas.set(cupom.marcas.map((item) => item.id));

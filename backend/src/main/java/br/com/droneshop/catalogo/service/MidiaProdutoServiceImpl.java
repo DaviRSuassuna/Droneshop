@@ -45,7 +45,7 @@ public class MidiaProdutoServiceImpl implements MidiaProdutoService {
     private static final long MAXIMO_PDF = 20L * 1024 * 1024;
     private static final String PREFIXO_URL = "/midias/arquivos/";
     private static final Pattern NOME_ARQUIVO = Pattern.compile(
-            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(png|jpe?g|webp|svg|pdf)$");
+            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(png|jpe?g|webp|svg|pdf|mp4)$");
 
     @Inject
     MidiaProdutoRepository midiaRepository;
@@ -205,9 +205,13 @@ public class MidiaProdutoServiceImpl implements MidiaProdutoService {
         } else {
             // logo da marca enviado por upload (#84)
             Marca marca = marcaRepository.find("logoUrl", PREFIXO_URL + nome).firstResult();
-            if (marca == null)
+            if (marca != null)
+                chave = MarcaServiceImpl.chaveLogo(marca.getId(), nome);
+            else if (anexoExiste(nome))
+                // foto ou vídeo anexado à avaliação ou ao chamado (atendimento)
+                chave = "anexos/" + nome;
+            else
                 throw new ResourceNotFoundException("Arquivo de mídia não encontrado.");
-            chave = MarcaServiceImpl.chaveLogo(marca.getId(), nome);
         }
         byte[] conteudo = armazenamento.ler(chave)
                 .orElseThrow(() -> new ResourceNotFoundException("Arquivo de mídia não encontrado."));
@@ -399,7 +403,15 @@ public class MidiaProdutoServiceImpl implements MidiaProdutoService {
         });
     }
 
+    private boolean anexoExiste(String nome) {
+        return produtoRepository.getEntityManager()
+                .createQuery("select count(a) from AnexoAtendimento a where a.arquivo = :n", Long.class)
+                .setParameter("n", nome).getSingleResult() > 0;
+    }
+
     private String contentType(String nome) {
+        if (nome.endsWith(".mp4"))
+            return "video/mp4";
         if (nome.endsWith(".png"))
             return "image/png";
         if (nome.endsWith(".jpg") || nome.endsWith(".jpeg"))

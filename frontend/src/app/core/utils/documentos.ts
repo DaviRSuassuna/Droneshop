@@ -8,7 +8,7 @@ export function somenteDigitos(valor: string | null | undefined): string {
   return (valor ?? '').replace(/\D/g, '');
 }
 
-export type TipoMascara = 'cnpj' | 'cep' | 'telefone';
+export type TipoMascara = 'cnpj' | 'cep' | 'telefone' | 'data';
 
 /** Formata enquanto o usuário digita (aceita valor parcial). */
 export function aplicarMascara(valor: string, tipo: TipoMascara): string {
@@ -21,6 +21,10 @@ export function aplicarMascara(valor: string, tipo: TipoMascara): string {
         .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
         .replace(/\.(\d{3})(\d)/, '.$1/$2')
         .replace(/(\d{4})(\d)/, '$1-$2');
+    }
+    case 'data': {
+      const n = d.slice(0, 8);
+      return n.replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3');
     }
     case 'cep': {
       const n = d.slice(0, 8);

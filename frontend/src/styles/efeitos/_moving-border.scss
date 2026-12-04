@@ -36,9 +36,4 @@
     mask-composite: exclude;
     animation: ac-rot 3s linear infinite;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .ac-mb::after {
-      animation: none;
-    }
-  }
 }

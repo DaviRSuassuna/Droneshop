@@ -287,6 +287,13 @@ export class ProdutosListagem implements OnInit, OnDestroy {
     this.selecionados.set(new Set(marcado ? this.produtos().map((p) => p.id) : []));
   }
 
+  /** Pede confirmação: excluir não tem volta (o que está em uso não sai, D24). */
+  excluirLote(): void {
+    const n = this.selecionados().size;
+    if (!n || !confirm(`Excluir ${n} ${n === 1 ? 'produto' : 'produtos'}? Os que estão em uso continuam.`)) return;
+    this.aplicarLote('EXCLUIR');
+  }
+
   aplicarLote(acao: ProdutoLoteRequest['acao']): void {
     if (this.processandoLote() || !this.selecionados().size) return;
     const dto: ProdutoLoteRequest = { ids: [...this.selecionados()], acao };

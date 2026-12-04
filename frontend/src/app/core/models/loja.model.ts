@@ -42,6 +42,8 @@ export interface ProdutoLojaItem {
   resumo?: string | null;
   /** Preço cheio quando há promoção vigente. */
   precoDe?: number | null;
+  /** Selo do card: MAIS VENDIDO, NOVO, RTK, FPV ou AGRO. */
+  selo?: string | null;
 }
 
 export interface FiltroProdutosLoja {
@@ -54,12 +56,32 @@ export interface FiltroProdutosLoja {
   autonomiaMin?: number | null;
   alcanceMin?: number | null;
   nome?: string;
-  ordem?: 'preco' | '-preco' | 'nome' | 'lancamento' | '';
+  ordem?: 'preco' | '-preco' | 'nome' | 'lancamento' | 'home' | 'vendidos' | '-autonomia' | '';
+  /** Chaves das faixas do protótipo: alcance=5-10, autonomia=35+, anac=livre|sisant. */
+  alcance?: string;
+  autonomia?: string;
+  anac?: string;
+  /** Slug do drone ou do grupo de drones. */
+  compativel?: string;
+  disponibilidade?: 'pronta' | 'prevenda';
+}
+
+/** Opção de um grupo de filtro com a contagem; valor é o que vai na URL. */
+export interface OpcaoFiltro {
+  valor: string;
+  nome: string;
+  quantidade: number;
 }
 
 export interface FiltrosLoja {
   marcas: { slug: string; nome: string; quantidade: number }[];
   preco: { min: number | null; max: number | null };
+  subcategorias?: OpcaoFiltro[];
+  alcance?: OpcaoFiltro[];
+  autonomia?: OpcaoFiltro[];
+  anac?: OpcaoFiltro[];
+  compativeis?: OpcaoFiltro[];
+  disponibilidade?: OpcaoFiltro[];
 }
 
 export interface VersaoLoja {
@@ -119,6 +141,10 @@ export interface ProdutoLojaResumo {
   nome: string;
   slug: string;
   precoMinimo: number | null;
+  marca?: string | null;
+  imagemPrincipal?: string | null;
+  /** Linha curta de especificações do card. */
+  resumo?: string | null;
 }
 
 export interface OfertaLoja {
@@ -126,9 +152,22 @@ export interface OfertaLoja {
   precoDe: number;
   precoPor: number;
   promocao: { id: number; nome: string; dataFim: string } | null;
+  /** Vendidas com a promoção e o que resta em estoque (barra "% vendido"); nulos no kit. */
+  vendidas?: number | null;
+  disponivel?: number | null;
 }
 
 export interface ConfiguracaoLojaPublica {
   prazoArrependimentoDias: number;
   freteReversoPorContaLoja: boolean;
+}
+
+/** GET /loja/cupons: cupom vigente que o admin marcou para a página Ofertas. */
+export interface CupomLoja {
+  codigo: string;
+  tipoDesconto: 'PERCENTUAL' | 'VALOR_FIXO';
+  valor: number;
+  valorMinimo: number | null;
+  dataFim: string | null;
+  primeiroPedido: boolean;
 }

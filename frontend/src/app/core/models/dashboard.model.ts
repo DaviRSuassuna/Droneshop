@@ -50,7 +50,7 @@ export interface VendaDia {
 }
 
 export interface MaisVendido {
-  produto: { id: number; nome: string; sku: string };
+  produto: { id: number; nome: string; sku: string; imagemPrincipal?: string | null };
   unidades: number;
   receita: number;
   participacao: number;

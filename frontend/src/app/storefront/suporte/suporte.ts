@@ -3,10 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Observable, concatMap, from, map, of, toArray } from 'rxjs';
 import { Chamado, MensagemChamado } from '../../core/models/chamado.model';
 import { PedidoListagem } from '../../core/models/pedido.model';
 import { ProblemDetail } from '../../core/models/problem.model';
 import { AuthService } from '../../core/services/auth.service';
+import { AnexoService } from '../../core/services/anexo.service';
 import { ChamadoService } from '../../core/services/chamado.service';
 import { ContaPedidoService } from '../../core/services/conta-pedido.service';
 import { LojaService } from '../../core/services/loja.service';
@@ -28,6 +30,7 @@ export class Suporte implements OnInit {
   private readonly contaPedidos = inject(ContaPedidoService);
   private readonly auth = inject(AuthService);
   private readonly loja = inject(LojaService);
+  private readonly anexos = inject(AnexoService);
 
   readonly temas = TEMAS;
   readonly prazos = signal<PrazosLoja>(PRAZOS_PADRAO);
@@ -58,6 +61,8 @@ export class Suporte implements OnInit {
   readonly aberto = signal<Chamado | null>(null);
   readonly mensagens = signal<MensagemChamado[]>([]);
   readonly enviando = signal(false);
+  readonly arquivos = signal<File[]>([]);
+  readonly arrastando = signal(false);
   readonly sucesso = signal<string | null>(null);
   readonly erro = signal<string | null>(null);
   readonly erroResposta = signal<string | null>(null);
@@ -126,10 +131,29 @@ export class Suporte implements OnInit {
     const v = this.form.getRawValue();
     this.enviando.set(true);
     this.chamados
-      .abrir({ assunto: v.assunto, idPedido: v.idPedido ? Number(v.idPedido) : null, mensagem: v.mensagem })
+    // primeiro os arquivos (cada um vira um anexo), depois o chamado com os ids
+    const envios: Observable<number[]> = this.arquivos().length
+      ? from(this.arquivos()).pipe(
+          concatMap((a) => this.anexos.enviar(a)),
+          map((a) => a.id),
+          toArray(),
+        )
+      : of([]);
+    envios
+      .pipe(
+        concatMap((idsAnexos) =>
+          this.chamados.abrir({
+            assunto: v.assunto,
+            idPedido: v.idPedido ? Number(v.idPedido) : null,
+            mensagem: v.mensagem,
+            idsAnexos,
+          }),
+        ),
+      )
       .subscribe({
         next: (c) => {
           this.enviando.set(false);
+          this.arquivos.set([]);
           this.sucesso.set(c?.protocolo ? `Chamado ${c.protocolo} aberto.` : 'Chamado aberto.');
           this.form.controls.mensagem.reset('');
           this.carregarMeus();
@@ -140,6 +164,22 @@ export class Suporte implements OnInit {
           this.erro.set(p?.errors?.[0]?.message ?? 'Não foi possível abrir o chamado.');
         },
       });
+  }
+
+  escolherArquivos(lista: FileList | null): void {
+    const arquivos = Array.from(lista ?? []).slice(0, 5);
+    if (arquivos.some((a) => a.size > 50 * 1024 * 1024)) {
+      this.erro.set('Cada arquivo pode ter até 50 MB.');
+      return;
+    }
+    this.erro.set(null);
+    this.arquivos.set(arquivos);
+  }
+
+  nomesArquivos(): string {
+    return this.arquivos()
+      .map((a) => a.name)
+      .join(', ');
   }
 
   abrir(c: Chamado): void {

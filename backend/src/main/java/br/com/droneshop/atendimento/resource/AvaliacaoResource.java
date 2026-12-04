@@ -32,8 +32,9 @@ public class AvaliacaoResource {
 
     @GET
     @PermitAll
-    public AvaliacoesProdutoDTO listar(@PathParam("slug") String slug) {
-        return service.aprovadas(slug);
+    public AvaliacoesProdutoDTO listar(@PathParam("slug") String slug,
+            @jakarta.ws.rs.QueryParam("somenteEsta") boolean somenteEsta) {
+        return service.aprovadas(slug, somenteEsta);
     }
 
     @POST

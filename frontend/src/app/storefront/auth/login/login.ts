@@ -33,6 +33,10 @@ export class Login implements OnInit {
   codigoOtp = '';
 
   novo = { nome: '', email: '', documento: '', senha: '', confirmar: '' };
+  /** "Manter conectado" (marcado, como no protótipo). */
+  manterConectado = true;
+  /** "Quero receber novidades": vira o consentimento MARKETING (#46). */
+  novidades = false;
   readonly erroCriar = signal<string | null>(null);
   readonly errosCampo = signal<Record<string, string>>({});
 
@@ -47,7 +51,7 @@ export class Login implements OnInit {
     }
 
     this.carregando.set(true);
-    this.auth.login(this.email.trim(), this.senha, codigoOtp).subscribe({
+    this.auth.login(this.email.trim(), this.senha, codigoOtp, this.manterConectado).subscribe({
       next: (resposta) => {
         this.carregando.set(false);
         this.senha = '';
@@ -97,16 +101,18 @@ export class Login implements OnInit {
     });
   }
 
-  /** Termos e política vigentes; criar a conta é aceitar os dois (#46). */
-  private readonly termos = signal<{ tipo: string; versao: string }[]>([]);
+  /** Termos vigentes: criar a conta é aceitar os obrigatórios; MARKETING só com a caixa marcada (#46). */
+  private readonly termos = signal<{ tipo: string; versao: string; obrigatorio: boolean }[]>([]);
 
   ngOnInit(): void {
     this.conta.termos().subscribe({
       next: (t) =>
         this.termos.set(
-          (Array.isArray(t) ? t : [])
-            .filter((x) => x.obrigatorio)
-            .map(({ tipo, versao }) => ({ tipo, versao })),
+          (Array.isArray(t) ? t : []).map(({ tipo, versao, obrigatorio }) => ({
+            tipo,
+            versao,
+            obrigatorio,
+          })),
         ),
       error: () => this.termos.set([]),
     });
@@ -141,7 +147,9 @@ export class Login implements OnInit {
         idTipoPessoa: documento.length === 14 ? TIPO_PESSOA.PJ : TIPO_PESSOA.PF,
         documento,
         telefone: '',
-        consentimentos: this.termos(),
+        consentimentos: this.termos()
+          .filter((t) => t.obrigatorio || (this.novidades && t.tipo === 'MARKETING'))
+          .map(({ tipo, versao }) => ({ tipo, versao })),
       })
       .subscribe({
         next: () => {

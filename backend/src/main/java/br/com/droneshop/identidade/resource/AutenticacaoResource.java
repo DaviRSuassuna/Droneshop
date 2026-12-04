@@ -37,6 +37,8 @@ import jakarta.ws.rs.core.Response;
 public class AutenticacaoResource {
 
     private static final String REFRESH = "aeria_refresh";
+    /** Guarda o "Manter conectado" do login para as renovações ("0" = cookie de sessão). */
+    private static final String MANTER = "aeria_manter";
 
     @Inject
     AutenticacaoService autenticacao;
@@ -72,7 +74,7 @@ public class AutenticacaoResource {
                 // Um carrinho expirado não impede o login.
             }
         }
-        return comSessao(sessao);
+        return comSessao(sessao, !Boolean.FALSE.equals(dto.manterConectado()));
     }
 
     @POST
@@ -95,10 +97,10 @@ public class AutenticacaoResource {
     @POST
     @Path("renovar")
     @PermitAll
-    public Response renovar(@CookieParam(REFRESH) String refresh) {
+    public Response renovar(@CookieParam(REFRESH) String refresh, @CookieParam(MANTER) String manter) {
         // Visitante sem sessão (vitrine, catálogo) não é erro: 401 fica para cookie vencido ou revogado.
         if (refresh == null || refresh.isBlank()) return Response.noContent().build();
-        return comSessao(autenticacao.renovar(refresh));
+        return comSessao(autenticacao.renovar(refresh), !"0".equals(manter));
     }
 
     @POST
@@ -115,19 +117,21 @@ public class AutenticacaoResource {
     @PermitAll
     public Response sair(@CookieParam(REFRESH) String refresh) {
         autenticacao.sair(refresh);
-        return Response.noContent().cookie(cookie("", 0)).build();
+        return Response.noContent().cookie(cookie(REFRESH, "", 0), cookie(MANTER, "", 0)).build();
     }
 
-    private static Response comSessao(Sessao sessao) {
+    private static Response comSessao(Sessao sessao, boolean manter) {
         var tokens = sessao.tokens();
+        // sem "Manter conectado", cookie de sessão: some quando o navegador fecha
+        int duracao = manter ? Math.toIntExact(tokens.refreshExpiraEm()) : NewCookie.DEFAULT_MAX_AGE;
         return Response.ok(new LoginResponseDTO(tokens.accessToken(), tokens.expiraEm(), sessao.papeis()))
-                .cookie(cookie(tokens.refreshToken(), Math.toIntExact(tokens.refreshExpiraEm())))
+                .cookie(cookie(REFRESH, tokens.refreshToken(), duracao), cookie(MANTER, manter ? "1" : "0", duracao))
                 .header("Cache-Control", "no-store")
                 .build();
     }
 
-    private static NewCookie cookie(String valor, int duracao) {
-        return new NewCookie.Builder(REFRESH).value(valor).path("/auth")
+    private static NewCookie cookie(String nome, String valor, int duracao) {
+        return new NewCookie.Builder(nome).value(valor).path("/auth")
                 .httpOnly(true).secure(true).sameSite(NewCookie.SameSite.STRICT).maxAge(duracao).build();
     }
 }

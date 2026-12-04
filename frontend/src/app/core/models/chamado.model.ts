@@ -8,6 +8,8 @@ export interface MensagemChamado {
   tipoAutor: StatusRef;
   texto: string;
   dataCadastro: string;
+  /** Fotos ou vídeo que o cliente anexou. */
+  anexos?: { nome: string; url: string; contentType: string }[];
 }
 
 export interface Chamado {
@@ -26,4 +28,6 @@ export interface ChamadoDTO {
   assunto: string;
   idPedido: number | null;
   mensagem: string;
+  /** Ids de POST /conta/anexos. */
+  idsAnexos?: number[];
 }

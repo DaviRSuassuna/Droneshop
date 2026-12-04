@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { Devolucao, DevolucaoDTO, PagamentoDTO } from '../models/compra.model';
 import { PageResponse } from '../models/page.model';
 import {
+  HistoricoStatusPedido,
   NotaFiscal,
   PagamentoPedido,
   Pedido,
@@ -25,6 +26,11 @@ export class ContaPedidoService {
 
   buscar(id: number): Observable<Pedido> {
     return this.http.get<Pedido>(`${this.api}/conta/pedidos/${id}`);
+  }
+
+  /** Linha do tempo do pedido (sem o autor das mudanças manuais). */
+  historico(id: number): Observable<HistoricoStatusPedido[]> {
+    return this.http.get<HistoricoStatusPedido[]>(`${this.api}/conta/pedidos/${id}/historico`);
   }
 
   rastreio(id: number): Observable<Rastreio> {

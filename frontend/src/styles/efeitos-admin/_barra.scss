@@ -189,10 +189,4 @@ app-admin-layout {
       border-radius: 14px;
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .menu-admin {
-      transition: opacity 0.15s;
-      transform: none;
-    }
-  }
 }

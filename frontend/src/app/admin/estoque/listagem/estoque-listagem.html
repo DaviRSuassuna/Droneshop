@@ -9,8 +9,8 @@
       </div>
     </div>
     <div class="acts">
-      <button class="btn" type="button" (click)="exportarCsv()" [disabled]="carregando() || aba() !== 'saldo'">Exportar CSV</button>
-      <a class="btn p" routerLink="/admin/estoque/movimento">Novo movimento</a>
+      <button class="btn" type="button" (click)="exportarCsv()" [disabled]="carregando() || aba() !== 'saldo'"><svg class="ico" aria-hidden="true"><use href="#i-down" /></svg>Exportar CSV</button>
+      <a class="btn p" routerLink="/admin/estoque/movimento"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Novo movimento</a>
     </div>
   </div>
 
@@ -21,7 +21,7 @@
 
   @if (aba() === 'saldo') {
     <div class="toolbar">
-      <label class="field-s grow">
+      <label class="field-s grow"><svg class="ico" aria-hidden="true"><use href="#i-search" /></svg>
         <input type="search" placeholder="Buscar por produto ou SKU" aria-label="Buscar" [value]="termoBusca()" (input)="aoDigitarBusca($any($event.target).value)" />
       </label>
       <select class="sel" aria-label="Marca" (change)="aoMudarMarca($any($event.target).value)">

@@ -29,8 +29,12 @@
                   class="stage"
                   [routerLink]="['/produto', i.produto.slug]"
                   [attr.aria-label]="i.produto.nome"
-                  ><svg class="ico" aria-hidden="true"><use href="#i-bag" /></svg
-                ></a>
+                  >@if (i.produto.imagemPrincipal; as foto) {
+                    <img [src]="foto" alt="" loading="lazy" />
+                  } @else {
+                    <svg class="ico" aria-hidden="true"><use href="#i-bag" /></svg>
+                  }</a
+                >
                 <div>
                   <h3>
                     <a [routerLink]="['/produto', i.produto.slug]">{{ i.produto.nome }}</a>
@@ -81,7 +85,7 @@
             </div>
           }
           @for (a of carrinho()?.avisos ?? []; track a) {
-            <div class="formnote">{{ a }}</div>
+            <div class="formnote">{{ textoAviso(a) }}</div>
           }
           @if (erro(); as e) {
             <p class="formnote erro" role="alert">{{ e }}</p>
@@ -127,6 +131,18 @@
             </div>
           }
         </div>
+        @if (recomendados().length) {
+          <section class="sec recomendados">
+            <div class="shead">
+              <div><span class="lbl">Quem levou este drone também comprou</span></div>
+            </div>
+            <div class="pgrid">
+              @for (p of recomendados(); track p.id) {
+                <article appPcard [produto]="p"></article>
+              }
+            </div>
+          </section>
+        }
       </div>
       <aside class="sticky">
         <div class="panel">
@@ -136,6 +152,11 @@
               <span>Subtotal ({{ quantidade() }} {{ quantidade() === 1 ? 'item' : 'itens' }})</span
               ><span class="num">{{ reais(carrinho()?.subtotal ?? 0) }}</span>
             </div>
+            @if (carrinho()?.promocoes) {
+              <div class="neg">
+                <span>Promoções</span><span class="num">− {{ reais(carrinho()?.promocoes ?? 0) }}</span>
+              </div>
+            }
             @if (carrinho()?.cupom; as c) {
               <div class="neg">
                 <span>Cupom {{ c.codigo }}</span
@@ -152,6 +173,7 @@
             <div class="tot">
               <span>Total</span><b class="num">{{ reais(total()) }}</b>
             </div>
+            <small>{{ condicoes(total()) }}</small>
           </div>
           <a class="btn p block finalizar" routerLink="/checkout">Finalizar compra</a>
           <div class="trust-mini">

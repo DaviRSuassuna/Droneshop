@@ -21,8 +21,17 @@
         </div>
       } @else {
         <div class="ord-grid">
+          <div>
+          <div class="tags periodos">
+            <button type="button" class="tag" [class.on]="periodo() === '12m'" (click)="periodo.set('12m')">
+              Últimos 12 meses
+            </button>
+            @for (a of anos(); track a) {
+              <button type="button" class="tag" [class.on]="periodo() === a" (click)="periodo.set(a)">{{ a }}</button>
+            }
+          </div>
           <div class="olist">
-            @for (o of lista(); track o.id) {
+            @for (o of filtrados(); track o.id) {
               <article class="order" [attr.aria-current]="atual()?.id === o.id ? 'true' : null">
                 <div>
                   <div class="no">#{{ o.numero }}</div>
@@ -30,6 +39,18 @@
                     {{ o.dataCadastro | date: 'dd/MM/yyyy' }} · {{ o.quantidadeItens }}
                     {{ o.quantidadeItens === 1 ? 'item' : 'itens' }}
                   </div>
+                  @if (o.itens?.length) {
+                    <div class="th">
+                      @for (i of o.itens!.slice(0, 3); track $index) {
+                        <span class="stage"
+                          >@if (i.imagemPrincipal) {
+                            <img [src]="i.imagemPrincipal" alt="" loading="lazy" />
+                          }</span
+                        >
+                      }
+                    </div>
+                    <div class="m resumo">{{ resumoItens(o) }}</div>
+                  }
                 </div>
                 <div class="r">
                   <span class="st {{ tom(o.status.id) }}"
@@ -38,10 +59,27 @@
                   <b class="num">{{ reais(o.valorTotal) }}</b>
                 </div>
                 <div class="la">
-                  <button type="button" class="tlink" (click)="abrir(o.id)">Ver detalhes</button>
+                  @if (cancelado(o)) {
+                    <a href="#" (click)="rastrear($event, o.id)">Ver detalhes</a>
+                  } @else {
+                    @if (!aguardandoPagamento(o)) {
+                      <a href="#" (click)="notaFiscal($event, o.id)">Nota fiscal</a>
+                    }
+                    @if (finalizado(o)) {
+                      <a href="#" (click)="comprarDeNovo($event, o)">Comprar de novo</a>
+                      <a routerLink="/suporte">Garantia</a>
+                    } @else if (aguardandoPagamento(o)) {
+                      <a href="#" class="pagar" (click)="rastrear($event, o.id)">Pagar pedido</a>
+                    } @else {
+                      <a href="#" (click)="rastrear($event, o.id)">Rastrear pedido</a>
+                    }
+                  }
                 </div>
               </article>
+            } @empty {
+              <p class="formnote">Nenhum pedido neste período.</p>
             }
+          </div>
           </div>
 
           @if (atual(); as p) {
@@ -51,24 +89,19 @@
                   <h2>Rastreio</h2>
                   <span class="mono numero">#{{ p.numero }}</span>
                 </div>
-                @if (rastreio()?.eventos?.length) {
-                  <ol class="tl">
-                    @for (e of rastreio()!.eventos; track e.id; let ultimo = $last) {
-                      <li [class.done]="!ultimo" [class.now]="ultimo">
-                        <span class="dot"></span>
-                        <div>
-                          <b>{{ e.descricao }}</b
-                          ><span
-                            >{{ e.dataHora | date: 'dd/MM/yyyy · HH:mm'
-                            }}{{ e.localizacao ? ' · ' + e.localizacao : '' }}</span
-                          >
-                        </div>
-                      </li>
-                    }
-                  </ol>
-                } @else {
-                  <p class="formnote">{{ exibicao[p.status.id]?.rotulo ?? p.status.nome }}</p>
-                }
+                <ol class="tl">
+                  @for (e of linhaDoTempo(); track $index) {
+                    <li [class]="e.estado">
+                      <span class="dot"></span>
+                      <div>
+                        <b>{{ e.rotulo }}</b>
+                        @if (e.detalhe) {
+                          <span>{{ e.detalhe }}</span>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ol>
                 @if (rastreio()?.codigoRastreio; as codigo) {
                   <div class="track">
                     <span>{{ codigo }}</span>
@@ -76,20 +109,27 @@
                   </div>
                 }
                 <div class="sum">
-                  <div>
-                    <span>Produtos</span><span class="num">{{ reais(p.valorProdutos) }}</span>
-                  </div>
+                  @if (p.enderecoEntrega; as e) {
+                    <div>
+                      <span>Entrega</span
+                      ><span class="direita">{{ e.logradouro }}, {{ e.cidade }} / {{ e.uf }}</span>
+                    </div>
+                  }
+                  @if (previsaoEntrega(); as prev) {
+                    <div><span>Previsão</span><span>{{ dataBr(prev) }}</span></div>
+                  }
+                  @if (formaPagamento()) {
+                    <div><span>Pagamento</span><span>{{ formaPagamento() }}</span></div>
+                  }
                   @for (d of p.descontos; track $index) {
                     <div class="neg">
                       <span>{{ d.descricao }}</span
                       ><span class="num">− {{ reais(d.valor) }}</span>
                     </div>
                   }
-                  <div>
-                    <span>Frete</span><span class="num">{{ reais(p.valorFrete) }}</span>
-                  </div>
                   <div class="tot">
-                    <span>Total</span><b class="num">{{ reais(p.valorTotal) }}</b>
+                    <span>{{ pendente() ? 'Total' : 'Total pago' }}</span
+                    ><b class="num">{{ reais(p.valorTotal) }}</b>
                   </div>
                 </div>
                 @for (n of notas(); track n.id) {
@@ -115,6 +155,7 @@
                     Solicitar devolução
                   </button>
                 }
+                <a class="btn block acao" routerLink="/suporte">Falar com o suporte</a>
               </div>
             </aside>
           }

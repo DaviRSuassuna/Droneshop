@@ -27,12 +27,4 @@
   .btn.p:active {
     transform: scale(0.97);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .btn.p::before {
-      transition: none;
-    }
-    .btn.p:active {
-      transform: none;
-    }
-  }
 }

@@ -2,15 +2,19 @@ import { AuthService } from '../../../core/services/auth.service';
 import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { ContaSessao } from '../conta-sessao';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ContaService } from '../../../core/services/conta.service';
-import { PerfilCliente } from '../../../core/models/cliente.model';
+import { PERFIL_PILOTO, PerfilCliente } from '../../../core/models/cliente.model';
+import { DroneDaConta } from '../../../core/models/compra.model';
+import { PreferenciaNotificacaoService } from '../../../core/services/preferencia-notificacao.service';
 import { ProblemDetail } from '../../../core/models/problem.model';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { MascaraDirective } from '../../../shared/directives/mascara.directive';
 import { somenteDigitos } from '../../../core/utils/documentos';
+import { formatarTelefone } from '../../../shared/pipes/telefone.pipe';
 
 /** "Minha conta > Perfil e dados" (protótipo 02, conta-perfil.html). */
 @Component({
@@ -33,10 +37,25 @@ export class ContaPerfil implements OnInit {
   readonly salvando = signal(false);
   readonly mensagem = signal<{ texto: string; ok: boolean } | null>(null);
   readonly mensagemSenha = signal<{ texto: string; ok: boolean } | null>(null);
+  private readonly preferencias = inject(PreferenciaNotificacaoService);
+  readonly drones = signal<DroneDaConta[]>([]);
+  /** Preferência MARKETING (#42): a caixa "Quero receber novidades" do protótipo. */
+  readonly novidades = signal(false);
+  private novidadesSalvas = false;
+  /** Campos de senha com o "olho" ligado. */
+  readonly mostrar = signal(new Set<string>());
+
+  readonly perfisPiloto = [
+    { id: PERFIL_PILOTO.PROFISSIONAL, nome: 'Profissional', descricao: 'Registro SISANT ativo' },
+    { id: PERFIL_PILOTO.RECREATIVO, nome: 'Recreativo', descricao: 'Lazer e viagens' },
+    { id: PERFIL_PILOTO.CORPORATIVO, nome: 'Corporativo', descricao: 'Compra por CNPJ' },
+  ];
 
   readonly form = this.fb.nonNullable.group({
     nome: ['', [Validators.required, Validators.maxLength(120)]],
-    telefone: [''],
+    telefone: ['', Validators.required],
+    dataNascimento: ['', Validators.pattern(/^(\d{2}\/\d{2}\/\d{4})?$/)],
+    idPerfilPiloto: [null as number | null],
   });
 
   readonly formSenha = this.fb.nonNullable.group({
@@ -45,11 +64,62 @@ export class ContaPerfil implements OnInit {
     confirmar: ['', Validators.required],
   });
 
+  private readonly senhaNova = toSignal(this.formSenha.controls.senhaNova.valueChanges, {
+    initialValue: '',
+  });
+  /** Regras da nova senha acendendo enquanto digita (protótipo: #pwRules). */
+  readonly regras = computed(() => {
+    const s = this.senhaNova() ?? '';
+    return { tamanho: s.length >= 8, letra: /[A-Za-zÀ-ÿ]/.test(s), numero: /\d/.test(s) };
+  });
+  readonly senhaAlterada = computed(() => {
+    const quando = this.perfil()?.senhaAlteradaEm;
+    if (!quando) return 'Use pelo menos 8 caracteres, com letras e números';
+    const dias = Math.floor((Date.now() - new Date(quando).getTime()) / 86400000);
+    if (dias < 1) return 'Alterada hoje';
+    if (dias < 30) return `Alterada há ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+    const meses = Math.floor(dias / 30);
+    return `Alterada há ${meses} ${meses === 1 ? 'mês' : 'meses'}`;
+  });
+
   ngOnInit(): void {
     this.clientes.perfil().subscribe((p) => {
       this.perfil.set(p);
       this.sessao.resumo.set({ nome: p.nome, detalhe: p.email });
-      this.form.patchValue({ nome: p.nome ?? '', telefone: p.telefone ?? '' });
+      this.form.patchValue({
+        nome: p.nome ?? '',
+        telefone: formatarTelefone(p.telefone),
+        dataNascimento: p.dataNascimento ? this.dataBr(p.dataNascimento) : '',
+        idPerfilPiloto: p.perfilPiloto?.id ?? null,
+      });
+    });
+    this.conta.drones().subscribe({ next: (d) => this.drones.set(d), error: () => this.drones.set([]) });
+    this.preferencias.listar().subscribe({
+      next: (l) => {
+        this.novidadesSalvas = !!l.find((x) => x.tipoNotificacao === 'MARKETING')?.habilitado;
+        this.novidades.set(this.novidadesSalvas);
+      },
+      error: () => this.novidades.set(false),
+    });
+  }
+
+  /** AAAA-MM-DD -> DD/MM/AAAA sem passar por Date (evita o deslocamento de fuso). */
+  dataBr(iso: string): string {
+    const [a, m, d] = iso.slice(0, 10).split('-');
+    return `${d}/${m}/${a}`;
+  }
+
+  mesAno(iso: string): string {
+    const [a, m] = iso.slice(0, 10).split('-');
+    return `${m}/${a}`;
+  }
+
+  alternarSenha(campo: string): void {
+    this.mostrar.update((s) => {
+      const n = new Set(s);
+      if (n.has(campo)) n.delete(campo);
+      else n.add(campo);
+      return n;
     });
   }
 
@@ -65,9 +135,21 @@ export class ContaPerfil implements OnInit {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.salvando()) return;
     const v = this.form.getRawValue();
+    const [d, m, a] = v.dataNascimento.split('/');
     this.salvando.set(true);
+    if (this.novidades() !== this.novidadesSalvas) {
+      const habilitado = this.novidades();
+      this.preferencias
+        .salvar([{ tipoNotificacao: 'MARKETING', habilitado }])
+        .subscribe({ next: () => (this.novidadesSalvas = habilitado) });
+    }
     this.clientes
-      .alterarPerfil({ nome: v.nome.trim(), telefone: somenteDigitos(v.telefone) })
+      .alterarPerfil({
+        nome: v.nome.trim(),
+        telefone: somenteDigitos(v.telefone),
+        dataNascimento: v.dataNascimento ? `${a}-${m}-${d}` : null,
+        idPerfilPiloto: v.idPerfilPiloto,
+      })
       .subscribe({
         next: () => {
           this.salvando.set(false);
@@ -121,8 +203,14 @@ export class ContaPerfil implements OnInit {
       this.mensagemSenha.set({ texto: 'As senhas não conferem.', ok: false });
       return;
     }
+    const r = this.regras();
+    if (!r.letra || !r.numero) {
+      this.mensagemSenha.set({ texto: 'Use letras e números na nova senha.', ok: false });
+      return;
+    }
     this.clientes.trocarSenha({ senhaAtual: v.senhaAtual, senhaNova: v.senhaNova }).subscribe({
       next: () => {
+        this.perfil.update((p) => (p ? { ...p, senhaAlteradaEm: new Date().toISOString() } : p));
         this.fecharSenha();
         this.mensagem.set({ texto: 'Senha atualizada.', ok: true });
       },

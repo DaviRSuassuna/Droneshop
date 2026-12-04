@@ -1,0 +1,17 @@
+# Quebra de linha: o repositório guarda LF; cada máquina recebe a quebra nativa no checkout.
+* text=auto
+# Scripts que rodam em Linux (CI, contêiner) precisam de LF mesmo no Windows; os .cmd, de CRLF.
+*.sh text eol=lf
+backend/mvnw text eol=lf
+*.cmd text eol=crlf
+# Binários: sem conversão nem diff de texto.
+*.webp binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+
+# Fica no repositório, mas fora do zip gerado por git archive / "Download ZIP" do GitHub.
+# Protótipo HTML e wireframes são material de design; o código não depende deles.
+docs/design/prototipo export-ignore
+docs/telas export-ignore

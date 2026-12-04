@@ -86,12 +86,4 @@
       width: min(320px, calc(100vw - 48px));
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .ac-test .row {
-      animation: none;
-    }
-    .ac-test .mask {
-      overflow-x: auto;
-    }
-  }
 }

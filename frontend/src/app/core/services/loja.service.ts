@@ -10,6 +10,7 @@ import {
   FiltrosLoja,
   MarcaLoja,
   OfertaLoja,
+  CupomLoja,
   ProdutoLojaDetalhe,
   ProdutoLojaItem,
   ProdutoLojaResumo,
@@ -73,6 +74,12 @@ export class LojaService {
     );
   }
 
+  /** "Quem levou também comprou": comprados juntos ou, sem histórico, acessórios compatíveis. */
+  recomendacoes(idsProdutos: number[], limite = 4): Observable<ProdutoLojaItem[]> {
+    const params = new HttpParams().set('produtos', idsProdutos.join(',')).set('limite', limite);
+    return this.http.get<ProdutoLojaItem[]>(`${this.baseUrl}/recomendacoes`, { params });
+  }
+
   listarCompativeis(slug: string): Observable<ProdutoLojaResumo[]> {
     return this.http.get<ProdutoLojaResumo[]>(
       `${this.baseUrl}/produtos/${encodeURIComponent(slug)}/compativeis`,
@@ -81,6 +88,11 @@ export class LojaService {
 
   listarOfertas(): Observable<OfertaLoja[]> {
     return this.http.get<OfertaLoja[]>(`${this.baseUrl}/ofertas`);
+  }
+
+  /** Cupons vigentes marcados "Exibir na página Ofertas" no admin. */
+  listarCuponsDasOfertas(): Observable<CupomLoja[]> {
+    return this.http.get<CupomLoja[]>(`${this.baseUrl}/cupons`);
   }
 
   buscarConfiguracao(): Observable<ConfiguracaoLojaPublica> {

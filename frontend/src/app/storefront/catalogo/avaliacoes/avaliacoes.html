@@ -32,35 +32,78 @@
             </div>
           </div>
           <div class="f w6">
-            <label for="rc">Comentário</label>
+            <label for="rt">Título <span class="req">*</span></label>
+            <input id="rt" placeholder="Resuma sua experiência em uma frase" formControlName="titulo" />
+          </div>
+          <div class="f w6">
+            <label for="rc">Comentário <span class="req">*</span></label>
             <textarea
               id="rc"
               placeholder="Autonomia real, estabilidade com vento, qualidade da imagem, o que faltou"
               formControlName="comentario"
             ></textarea>
           </div>
+          <div class="f w3">
+            <label for="ru">Uso principal</label>
+            <select id="ru" formControlName="usoPrincipal">
+              @for (u of usos; track u) {
+                <option [value]="u">{{ u }}</option>
+              }
+            </select>
+          </div>
+          <div class="f w3">
+            <label for="rf">Fotos ou vídeo</label>
+            <label class="upl"
+              ><input
+                id="rf"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,video/mp4"
+                multiple
+                (change)="escolherArquivos($any($event.target).files)"
+              />{{
+                arquivos().length
+                  ? arquivos().length + (arquivos().length === 1 ? ' arquivo' : ' arquivos')
+                  : 'Adicionar arquivos'
+              }}</label
+            >
+          </div>
         </div>
         <p class="formnote">
-          Quem recebeu o pedido ganha o selo <b>compra verificada</b>. A avaliação aparece depois da
-          moderação.
+          Sua avaliação aparece com o selo <b class="selo">compra verificada</b> depois da moderação,
+          em até 24 h.
         </p>
       } @else {
-        <p class="formnote"><a routerLink="/login">Entre</a> para avaliar.</p>
+        <p class="formnote"><a routerLink="/entrar">Entre</a> para avaliar.</p>
       }
       <p class="pwmsg" role="status">{{ aviso() }}</p>
       <div class="dlgfoot">
         <button class="btn" type="button" (click)="fechar()">Cancelar</button>
         @if (logado()) {
-          <button class="btn p" type="submit">Publicar avaliação</button>
+          <button class="btn p" type="submit" [disabled]="enviando()">
+            {{ enviando() ? 'Enviando…' : 'Publicar avaliação' }}
+          </button>
         }
       </div>
     </form>
   </dialog>
+  @if (versao(); as v) {
+    <div class="rfilt" role="group" aria-label="Filtrar avaliações">
+      <button type="button" [attr.aria-pressed]="!somenteEsta()" (click)="somenteEsta.set(false)">
+        Todas as versões · {{ dados().quantidadeDoGrupo ?? dados().quantidade }}
+      </button>
+      <button type="button" [attr.aria-pressed]="somenteEsta()" (click)="somenteEsta.set(true)">
+        Só {{ nome() }} · {{ dados().quantidadeDoProduto ?? 0 }}
+      </button>
+    </div>
+  }
   <div class="rev">
     <div class="score">
       <b>{{ media() }}</b>
-      <div class="stars">{{ estrelas(dados().media ?? 0) }}</div>
-      <div class="formnote">{{ dados().quantidade }} avaliação(ões)</div>
+      <div class="stars total">{{ estrelas(dados().media ?? 0) }}</div>
+      <div class="contagem">
+        {{ dados().quantidade }}
+        {{ dados().quantidade === 1 ? 'avaliação verificada' : 'avaliações verificadas' }}
+      </div>
       <div class="bars">
         @for (b of barras(); track b.nota) {
           <div>
@@ -75,14 +118,33 @@
           <div class="h">
             <span
               ><b>{{ a.autor.nome }}</b>
+              @if (a.versao) {
+                <span class="vtag">{{ a.versao }}</span>
+              }
               @if (a.compraVerificada) {
                 · compra verificada
               }</span
-            >
+            ><span>{{ ha(a.dataCadastro) }}</span>
           </div>
           <div class="stars" [attr.aria-label]="a.nota + ' de 5'">{{ estrelas(a.nota) }}</div>
+          @if (a.titulo) {
+            <p class="titulo">{{ a.titulo }}</p>
+          }
           @if (a.comentario) {
             <p>{{ a.comentario }}</p>
+          }
+          @if (a.anexos?.length) {
+            <div class="fotos">
+              @for (f of a.anexos!; track f.url) {
+                <a [href]="f.url" target="_blank" rel="noopener" [attr.aria-label]="f.nome">
+                  @if (f.contentType.startsWith('image/')) {
+                    <img [src]="f.url" alt="" loading="lazy" />
+                  } @else {
+                    <span>▶</span>
+                  }
+                </a>
+              }
+            </div>
           }
         </div>
       } @empty {

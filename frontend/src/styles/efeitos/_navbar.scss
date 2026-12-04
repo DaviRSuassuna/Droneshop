@@ -24,10 +24,4 @@
     position: relative;
     padding: 6px 2px;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .navwrap,
-    .nav {
-      transition: none;
-    }
-  }
 }

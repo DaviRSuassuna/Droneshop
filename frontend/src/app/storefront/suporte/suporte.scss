@@ -249,3 +249,30 @@ details.q p {
     padding: 8px 14px;
   }
 }
+
+// Área de anexos do protótipo (borda tracejada, "até 50 MB")
+.soltar {
+  display: block;
+  border: 1px dashed var(--line2);
+  border-radius: 10px;
+  padding: 18px;
+  text-align: center;
+  color: var(--mute);
+  font-size: 13px;
+  cursor: pointer;
+}
+.soltar:hover,
+.soltar.sobre {
+  border-color: var(--ink2);
+}
+.soltar input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.msg .anexo {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 13px;
+}

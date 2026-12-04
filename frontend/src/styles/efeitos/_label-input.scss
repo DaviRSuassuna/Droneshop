@@ -20,15 +20,4 @@
       box-shadow 0.25s,
       border-color 0.25s;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .f > label:not(.check):not(.opt),
-    .f input:focus,
-    .f select:focus,
-    .f textarea:focus {
-      transition: none;
-    }
-    .f:focus-within > label:not(.check):not(.opt) {
-      transform: none;
-    }
-  }
 }

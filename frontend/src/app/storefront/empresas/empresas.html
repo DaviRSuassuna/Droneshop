@@ -4,7 +4,7 @@
     <div class="wrap">
       <div>
         <span class="chip">AERIA EMPRESAS</span>
-        <h1>Frota, treinamento e suporte em um só contrato.</h1>
+        <h1 appBlurReveal>Frota, treinamento e suporte em um só contrato.</h1>
         <p>
           Equipamentos, peças e pilotos certificados para mapeamento, agro, inspeção e segurança, com
           faturamento PJ e SLA de manutenção.
@@ -14,15 +14,15 @@
           ><a class="btn" routerLink="/drones">Ver catálogo completo</a>
         </div>
       </div>
-      <img src="/images/heron.webp" alt="Drone Heron Survey Pro" />
+      <app-drone-helices modelo="heron" alt="Drone Heron Survey Pro" />
     </div>
   </section>
   <section class="tele" aria-label="Números">
     <div class="wrap">
-      <div class="read"><span class="lbl">Frotas atendidas</span><strong>420<span>+</span></strong></div>
-      <div class="read"><span class="lbl">SLA de reparo</span><strong>5<span>dias úteis</span></strong></div>
-      <div class="read"><span class="lbl">Prazo de pagamento</span><strong>90<span>dias</span></strong></div>
-      <div class="read"><span class="lbl">Pilotos treinados</span><strong>1.800<span>+</span></strong></div>
+      <div class="read"><span class="lbl">Frotas atendidas</span><strong appSorteio>420<span>+</span></strong></div>
+      <div class="read"><span class="lbl">SLA de reparo</span><strong appSorteio>5<span>dias úteis</span></strong></div>
+      <div class="read"><span class="lbl">Prazo de pagamento</span><strong appSorteio>90<span>dias</span></strong></div>
+      <div class="read"><span class="lbl">Pilotos treinados</span><strong appSorteio>1.800<span>+</span></strong></div>
     </div>
   </section>
   <section class="wrap sec">
@@ -35,21 +35,21 @@
     </div>
     <div class="sectors">
       <a class="sector" href="#contato"
-        ><div class="art-box" aria-hidden="true"></div>
+        ><div class="art-box"><app-desenho tipo="map" /></div>
         <div class="body">
           <h3>Mapeamento e topografia</h3>
           <p>Heron Survey Pro com RTK, software de fotogrametria e treinamento incluso.</p>
-          <div class="meta"><span>Sob proposta</span><span class="arrow">Solicitar proposta</span></div>
+          <div class="meta"><span>@if (precos()['heron-survey-pro']; as p) {a partir de <b>{{ p | preco }}</b>} @else {Sob proposta}</span><span class="arrow">Solicitar proposta</span></div>
         </div></a
       ><a class="sector" href="#contato"
-        ><div class="art-box" aria-hidden="true"></div>
+        ><div class="art-box"><app-desenho tipo="agro" /></div>
         <div class="body">
           <h3>Agronegócio</h3>
           <p>Atlas Agro 10L, pulverização de precisão e plano de manutenção em campo.</p>
-          <div class="meta"><span>Sob proposta</span><span class="arrow">Solicitar proposta</span></div>
+          <div class="meta"><span>@if (precos()['atlas-agro-10l']; as p) {a partir de <b>{{ p | preco }}</b>} @else {Sob proposta}</span><span class="arrow">Solicitar proposta</span></div>
         </div></a
       ><a class="sector" href="#contato"
-        ><div class="art-box" aria-hidden="true"></div>
+        ><div class="art-box"><app-desenho tipo="insp" /></div>
         <div class="body">
           <h3>Inspeção e segurança</h3>
           <p>Frota Falcon X2 Enterprise com câmera térmica e gestão centralizada de voos.</p>
@@ -66,12 +66,12 @@
       </div>
     </div>
     <div class="incl">
-      <div><b>Nota fiscal e faturamento PJ</b><span>Emissão automática, condições em 30/60/90 dias</span></div>
-      <div><b>Consultor dedicado</b><span>Um ponto de contato para frota, peças e treinamento</span></div>
-      <div><b>SLA de manutenção</b><span>Reparo em até 5 dias úteis com equipamento reserva</span></div>
-      <div><b>Treinamento de pilotos</b><span>Turmas presenciais ou remotas com certificado</span></div>
-      <div><b>Regularização ANAC</b><span>Cadastro SISANT e apoio documental por aeronave</span></div>
-      <div><b>Volume e licitação</b><span>Propostas para compras públicas e grandes frotas</span></div>
+      <div><svg class="ico" aria-hidden="true"><use href="#i-doc" /></svg><b>Nota fiscal e faturamento PJ</b><span>Emissão automática, condições em 30/60/90 dias</span></div>
+      <div><svg class="ico" aria-hidden="true"><use href="#i-user" /></svg><b>Consultor dedicado</b><span>Um ponto de contato para frota, peças e treinamento</span></div>
+      <div><svg class="ico" aria-hidden="true"><use href="#i-clock" /></svg><b>SLA de manutenção</b><span>Reparo em até 5 dias úteis com equipamento reserva</span></div>
+      <div><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg><b>Treinamento de pilotos</b><span>Turmas presenciais ou remotas com certificado</span></div>
+      <div><svg class="ico" aria-hidden="true"><use href="#i-shield" /></svg><b>Regularização ANAC</b><span>Cadastro SISANT e apoio documental por aeronave</span></div>
+      <div><svg class="ico" aria-hidden="true"><use href="#i-truck" /></svg><b>Volume e licitação</b><span>Propostas para compras públicas e grandes frotas</span></div>
     </div>
   </section>
   <section class="wrap sec" id="contato" style="padding-bottom: 40px">
@@ -84,9 +84,17 @@
           agenda uma demonstração na sua área.
         </p>
         <div class="chan">
-          <div><span class="mono">(63) 3214-2200</span></div>
-          <div><span class="mono">empresas&#64;aeria.com.br</span></div>
-          <div>Segunda a sexta, 8h às 18h</div>
+          <div>
+            <svg class="ico" aria-hidden="true"><use href="#i-phone" /></svg
+            ><span class="mono">(63) 3214-2200</span>
+          </div>
+          <div>
+            <svg class="ico" aria-hidden="true"><use href="#i-mail" /></svg
+            ><span class="mono">empresas&#64;aeria.com.br</span>
+          </div>
+          <div>
+            <svg class="ico" aria-hidden="true"><use href="#i-clock" /></svg>Segunda a sexta, 8h às 18h
+          </div>
         </div>
       </div>
       <form class="panel" [formGroup]="form" (ngSubmit)="enviar()" novalidate>

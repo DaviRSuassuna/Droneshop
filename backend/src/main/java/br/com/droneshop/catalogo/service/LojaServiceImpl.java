@@ -69,6 +69,9 @@ public class LojaServiceImpl implements LojaService {
     @Inject
     PromocaoRepository promocaoRepository;
 
+    @Inject
+    VendasRecentes vendasRecentes;
+
     /** Item da vitrine: a versão que representa o grupo (a mais barata) e o que vale para o grupo todo. */
     private record Item(Produto representante, BigDecimal precoMinimo, boolean disponivel) {
     }
@@ -109,13 +112,16 @@ public class LojaServiceImpl implements LojaService {
                         || (i.precoMinimo() != null && i.precoMinimo().compareTo(filtro.precoMin()) >= 0))
                 .filter(i -> filtro.precoMax() == null
                         || (i.precoMinimo() != null && i.precoMinimo().compareTo(filtro.precoMax()) <= 0))
-                .sorted(ordenacao(ordem))
+                .filter(i -> vazio(filtro.disponibilidade()) == null
+                        || i.disponivel() == "pronta".equals(filtro.disponibilidade().trim()))
                 .toList();
+        VendasRecentes.Retrato vendas = vendasRecentes.consultar();
+        itens = itens.stream().sorted(ordenacao(ordem, vendas)).toList();
         int tamanho = pageSize <= 0 ? 10 : pageSize;
         int pagina = Math.max(page, 0);
         int inicio = Math.min(pagina * tamanho, itens.size());
         List<Item> trecho = itens.subList(inicio, Math.min(inicio + tamanho, itens.size()));
-        return PageResponse.of(trecho, pagina, tamanho, itens.size(), this::paraItem);
+        return PageResponse.of(trecho, pagina, tamanho, itens.size(), i -> paraItem(i, vendas));
     }
 
     @Override
@@ -133,7 +139,87 @@ public class LojaServiceImpl implements LojaService {
         FiltrosLojaDTO.Preco preco = new FiltrosLojaDTO.Preco(
                 precos.stream().min(Comparator.naturalOrder()).orElse(null),
                 precos.stream().max(Comparator.naturalOrder()).orElse(null));
-        return new FiltrosLojaDTO(new ArrayList<>(marcas.values()), preco);
+        List<Produto> todos = itens.stream().flatMap(i -> versoes(i.representante()).stream()).toList();
+        Map<String, FiltrosLojaDTO.Opcao> subcategorias = new LinkedHashMap<>();
+        itens.stream().map(i -> i.representante().getSubcategoria()).filter(Objects::nonNull)
+                .sorted(Comparator.comparing(Subcategoria::getOrdemExibicao, Comparator.nullsLast(Integer::compare))
+                        .thenComparing(Subcategoria::getNome))
+                .forEach(s -> subcategorias.merge(s.getSlug(), new FiltrosLojaDTO.Opcao(s.getSlug(), s.getNome(), 1),
+                        (a, b) -> new FiltrosLojaDTO.Opcao(a.valor(), a.nome(), a.quantidade() + 1)));
+        Map<String, FiltrosLojaDTO.Opcao> compativeis = new LinkedHashMap<>();
+        todos.stream().filter(Acessorio.class::isInstance).map(Acessorio.class::cast)
+                .flatMap(a -> a.getCompativeis().stream()
+                        .filter(c -> c instanceof Drone && c.getStatus() == StatusProduto.ATIVO)
+                        .map(c -> c.getGrupo() != null ? List.of(c.getGrupo().getSlug(), c.getGrupo().getNome())
+                                : List.of(c.getSlug(), c.getNome()))
+                        .distinct())
+                .forEach(c -> compativeis.merge(c.get(0), new FiltrosLojaDTO.Opcao(c.get(0), c.get(1), 1),
+                        (a, b) -> new FiltrosLojaDTO.Opcao(a.valor(), a.nome(), a.quantidade() + 1)));
+        return new FiltrosLojaDTO(new ArrayList<>(marcas.values()), preco, new ArrayList<>(subcategorias.values()),
+                contar(Vitrine.ALCANCES, itens, Vitrine::faixaAlcance),
+                contar(Vitrine.AUTONOMIAS, itens, Vitrine::faixaAutonomia),
+                contar(Vitrine.ANAC, itens, Vitrine::anac),
+                compativeis.values().stream()
+                        .sorted(Comparator.comparingLong(FiltrosLojaDTO.Opcao::quantidade).reversed()).toList(),
+                Vitrine.DISPONIBILIDADE.stream().map(f -> new FiltrosLojaDTO.Opcao(f.valor(), f.nome(),
+                        itens.stream().filter(i -> i.disponivel() == "pronta".equals(f.valor())).count())).toList());
+    }
+
+    @Override
+    @Transactional
+    public List<ProdutoLojaItemDTO> recomendacoes(List<Long> idsProdutos, int limite) {
+        if (idsProdutos.isEmpty())
+            return List.of();
+        List<Produto> base = produtoRepository.list("id in ?1", idsProdutos);
+        java.util.Set<Long> fora = new java.util.HashSet<>(idsProdutos);
+        java.util.LinkedHashSet<Produto> escolhidos = new java.util.LinkedHashSet<>();
+        // 1. comprados juntos: produtos dos mesmos pedidos (não cancelados), dos mais frequentes aos menos
+        produtoRepository.getEntityManager().createQuery("select o.produto, count(distinct o.pedido) from ItemPedido o"
+                + " where o.pedido.status <> br.com.droneshop.pedido.model.StatusPedido.CANCELADO"
+                + " and o.produto.id not in :ids and o.pedido in (select i.pedido from ItemPedido i where i.produto.id in :ids)"
+                + " group by o.produto order by count(distinct o.pedido) desc", Object[].class)
+                .setParameter("ids", idsProdutos).setMaxResults(limite * 3).getResultList().stream()
+                .map(l -> (Produto) l[0]).forEach(escolhidos::add);
+        // 2. sem histórico suficiente: acessórios compatíveis com os produtos do carrinho
+        for (Produto p : base)
+            acessoriosCompativeisCom(p).forEach(escolhidos::add);
+        // 3. completa com os acessórios mais vendidos e, por fim, os em destaque
+        VendasRecentes.Retrato vendas = vendasRecentes.consultar();
+        if (escolhidos.size() < limite + fora.size())
+            produtoRepository.getEntityManager().createQuery("select a from Acessorio a where a.status = :s",
+                    Produto.class).setParameter("s", StatusProduto.ATIVO).getResultList().stream()
+                    .sorted(Comparator.<Produto>comparingLong(a -> vendas.de(a.getId())).reversed()
+                            .thenComparing(Produto::isDestaque, Comparator.reverseOrder())
+                            .thenComparing(Produto::getNome))
+                    .forEach(escolhidos::add);
+        return escolhidos.stream()
+                .filter(p -> p.getStatus() == StatusProduto.ATIVO && !fora.contains(p.getId()) && p.getPreco() != null)
+                .limit(limite)
+                .map(p -> paraItem(item(List.of(p)), vendas))
+                .toList();
+    }
+
+    private List<Produto> acessoriosCompativeisCom(Produto p) {
+        return produtoRepository.getEntityManager().createQuery("select a from Acessorio a join a.compativeis c"
+                + " where c.id = :id or (c.grupo is not null and c.grupo = :grupo)", Produto.class)
+                .setParameter("id", p.getId()).setParameter("grupo", p.getGrupo()).getResultList();
+    }
+
+    /** Conta os itens (um por grupo) que têm alguma versão em cada faixa; faixa vazia some do filtro. */
+    private List<FiltrosLojaDTO.Opcao> contar(List<Vitrine.Faixa> faixas, List<Item> itens,
+            java.util.function.Function<Produto, String> faixaDe) {
+        return faixas.stream()
+                .map(f -> new FiltrosLojaDTO.Opcao(f.valor(), f.nome(), itens.stream()
+                        .filter(i -> versoes(i.representante()).stream().anyMatch(v -> f.valor().equals(faixaDe.apply(v))))
+                        .count()))
+                .filter(o -> o.quantidade() > 0)
+                .toList();
+    }
+
+    /** Versões ativas do grupo do produto, ou só ele. */
+    private static List<Produto> versoes(Produto p) {
+        return p.getGrupo() == null ? List.of(p)
+                : p.getGrupo().getProdutos().stream().filter(v -> v.getStatus() == StatusProduto.ATIVO).toList();
     }
 
     @Override
@@ -227,6 +313,14 @@ public class LojaServiceImpl implements LojaService {
             if (f.alcanceMin() != null && !(p instanceof Drone d && d.getAlcanceMetros() != null
                     && d.getAlcanceMetros() >= f.alcanceMin()))
                 continue;
+            if (vazio(f.alcance()) != null && !f.alcance().trim().equals(Vitrine.faixaAlcance(p)))
+                continue;
+            if (vazio(f.autonomia()) != null && !f.autonomia().trim().equals(Vitrine.faixaAutonomia(p)))
+                continue;
+            if (vazio(f.anac()) != null && !f.anac().trim().equals(Vitrine.anac(p)))
+                continue;
+            if (vazio(f.compativel()) != null && !Vitrine.compativelCom(p, f.compativel().trim()))
+                continue;
             String chave = p.getGrupo() != null ? "g" + p.getGrupo().getId() : "p" + p.getId();
             grupos.computeIfAbsent(chave, k -> new ArrayList<>()).add(p);
         }
@@ -242,7 +336,7 @@ public class LojaServiceImpl implements LojaService {
         return new Item(representante, representante.getPreco(), disponivel);
     }
 
-    private ProdutoLojaItemDTO paraItem(Item i) {
+    private ProdutoLojaItemDTO paraItem(Item i, VendasRecentes.Retrato vendas) {
         Produto p = i.representante();
         String nome = p.getGrupo() != null && p.getGrupo().getNome() != null ? p.getGrupo().getNome() : p.getNome();
         List<Produto> versoes = p.getGrupo() == null ? List.of(p)
@@ -261,11 +355,27 @@ public class LojaServiceImpl implements LojaService {
         }
         return new ProdutoLojaItemDTO(p.getId(), nome, p.getSlug(), p.getTipo(),
                 p.getMarca() == null ? null : new ProdutoLojaItemDTO.Marca(p.getMarca().getNome()),
-                preco, p.getImagemPrincipal(), i.disponivel(), rotulos, resumo(p, versoes), precoDe);
+                preco, p.getImagemPrincipal(), i.disponivel(), rotulos, resumo(p, versoes), precoDe,
+                selo(versoes, vendas, promocao));
+    }
+
+    /**
+     * Prioridade: OFERTA (promoção vigente com o selo ligado), MAIS VENDIDO, NOVO, depois o selo
+     * técnico das tags (RTK, FPV, AGRO).
+     */
+    private static String selo(List<Produto> versoes, VendasRecentes.Retrato vendas, Promocao promocao) {
+        if (promocao != null && promocao.isSeloOferta())
+            return "OFERTA";
+        if (versoes.stream().anyMatch(v -> vendas.campeoes().contains(v.getId())))
+            return "MAIS VENDIDO";
+        LocalDate hoje = LocalDate.now();
+        if (versoes.stream().anyMatch(v -> Vitrine.novo(v, hoje)))
+            return "NOVO";
+        return versoes.stream().map(Vitrine::seloTecnico).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     private Promocao promocaoVigente(Produto p) {
-        return promocaoRepository.findBySituacao("VIGENTE", LocalDateTime.now()).list().stream()
+        return promocaoRepository.vigentes(LocalDateTime.now()).stream()
                 .filter(pr -> pr.getEscopo() == EscopoPromocao.PRODUTO)
                 .filter(pr -> pr.getProdutos().stream().anyMatch(x -> x.getId().equals(p.getId())))
                 .findFirst().orElse(null);
@@ -280,7 +390,7 @@ public class LojaServiceImpl implements LojaService {
     }
 
     /** Linha do card como no protótipo: "até 43 min · até 15 km · 4K" no grupo, sem "até" no avulso. */
-    private static String resumo(Produto p, List<Produto> versoes) {
+    static String resumo(Produto p, List<Produto> versoes) {
         if (!(p instanceof Drone))
             return p.getDescricaoCurta();
         List<Drone> drones = versoes.stream().filter(Drone.class::isInstance).map(Drone.class::cast).toList();
@@ -301,7 +411,7 @@ public class LojaServiceImpl implements LojaService {
         return partes.isEmpty() ? null : String.join(" · ", partes);
     }
 
-    private Comparator<Item> ordenacao(String ordem) {
+    private Comparator<Item> ordenacao(String ordem, VendasRecentes.Retrato vendas) {
         Comparator<Item> porNome = Comparator.comparing(i -> normalizar(i.representante().getNome()),
                 Comparator.nullsLast(Comparator.<String>naturalOrder()));
         Comparator<Item> porPreco = Comparator.comparing(Item::precoMinimo,
@@ -310,10 +420,35 @@ public class LojaServiceImpl implements LojaService {
         return switch (o) {
             case "preco" -> porPreco.thenComparing(porNome);
             case "-preco" -> porPreco.reversed().thenComparing(porNome);
-            case "lancamento" -> Comparator.<Item, LocalDate>comparing(i -> i.representante().getDataLancamento(),
-                    Comparator.nullsLast(Comparator.<LocalDate>reverseOrder())).thenComparing(porNome);
+            case "vendidos" -> Comparator.<Item>comparingLong(i -> versoes(i.representante()).stream()
+                    .mapToLong(v -> vendas.de(v.getId())).sum()).reversed().thenComparing(porNome);
+            case "-autonomia" -> Comparator.<Item, Integer>comparing(i -> versoes(i.representante()).stream()
+                    .filter(Drone.class::isInstance).map(v -> ((Drone) v).getAutonomiaMinutos())
+                    .filter(Objects::nonNull).max(Integer::compare).orElse(null),
+                    Comparator.nullsLast(Comparator.<Integer>reverseOrder())).thenComparing(porNome);
+            case "lancamento" -> porLancamento(porNome);
+            // capa da loja: o que está em promoção com "Destacar no banner da home" vem primeiro
+            case "home" -> {
+                java.util.Set<Long> naCapa = idsNaCapa();
+                yield Comparator.<Item>comparingInt(i -> versoes(i.representante()).stream()
+                        .anyMatch(v -> naCapa.contains(v.getId())) ? 0 : 1)
+                        .thenComparing(porLancamento(porNome));
+            }
             default -> porNome;
         };
+    }
+
+    private static Comparator<Item> porLancamento(Comparator<Item> porNome) {
+        return Comparator.<Item, LocalDate>comparing(i -> i.representante().getDataLancamento(),
+                Comparator.nullsLast(Comparator.<LocalDate>reverseOrder())).thenComparing(porNome);
+    }
+
+    private java.util.Set<Long> idsNaCapa() {
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        for (Promocao pr : promocaoRepository.vigentes(LocalDateTime.now()))
+            if (pr.isDestaqueHome() && pr.getEscopo() == EscopoPromocao.PRODUTO)
+                pr.getProdutos().forEach(x -> ids.add(x.getId()));
+        return ids;
     }
 
     /** Tipo pelo nome (DRONE, ACESSORIO, KIT); nome desconhecido não casa com nenhum produto. */

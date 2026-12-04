@@ -129,3 +129,31 @@ from produto p join (values
     ('ACC-MAL-0301', '16'), ('ACC-MOC-0302', '17'), ('ACC-ND-0303', '18'), ('ACC-CAR-0304', '19'),
     ('ACC-ANT-0305', '20'), ('ACC-RCP-0306', '21'), ('ACC-GMB-0307', '22'), ('ACC-CTL-0308', '23')
 ) as f(sku, n) on f.sku = p.sku;
+
+-- Selos técnicos dos cards (RTK, FPV, AGRO) vêm das tags do produto, como no protótipo (drones.html)
+update produto set tags = coalesce(tags || ',', '') || 'rtk' where slug = 'heron-survey-pro';
+update produto set tags = coalesce(tags || ',', '') || 'fpv' where slug = 'vortex-fpv-racer';
+update produto set tags = coalesce(tags || ',', '') || 'agro' where slug = 'atlas-agro-10l';
+
+-- Avaliações aprovadas de exemplo (protótipo produto.html): três pilotos de vitrine, sem login
+insert into usuario (nome, email, keycloak_sub, ativo) values
+    ('Renata Lima', 'renata.avaliacao@aeria.invalid', 'semente-avaliador-1', true),
+    ('Marcos Souza', 'marcos.avaliacao@aeria.invalid', 'semente-avaliador-2', true),
+    ('Juliana Prado', 'juliana.avaliacao@aeria.invalid', 'semente-avaliador-3', true);
+insert into perfil_cliente (tipo_pessoa, nome, documento, telefone, usuario_id)
+select 1, u.nome, d.doc, '63999990001', u.id from usuario u join (values
+    ('renata.avaliacao@aeria.invalid', '11144477735'),
+    ('marcos.avaliacao@aeria.invalid', '39053344705'),
+    ('juliana.avaliacao@aeria.invalid', '12345678909')) d(email, doc) on d.email = u.email;
+insert into avaliacao (status, nota, titulo, comentario, uso_principal, compraVerificada, id_produto, id_perfil_cliente, dataCadastro)
+select 2, a.nota, a.titulo, a.comentario, a.uso, true, p.id, pc.id, now() - (a.dias || ' days')::interval
+from (values
+    ('falcon-x2-pro', 'renata.avaliacao@aeria.invalid', 5, 'Imagem impecável', 'Estável no vento e a câmera entrega muito detalhe. A bateria dura o que promete.', 'Fotografia', 12),
+    ('falcon-x2-pro', 'marcos.avaliacao@aeria.invalid', 4, 'Ótimo para obras', 'Uso para acompanhar obras. Só senti falta de um case melhor na caixa.', 'Inspeção', 30),
+    ('falcon-x2-standard', 'juliana.avaliacao@aeria.invalid', 5, 'Primeiro drone e acertei', 'Fácil de pilotar e o suporte me ajudou com o registro no SISANT.', 'Recreativo', 45),
+    ('heron-survey-pro', 'marcos.avaliacao@aeria.invalid', 5, 'Precisão de verdade', 'O RTK fecha os levantamentos sem ponto de apoio. Valeu cada real.', 'Mapeamento', 20),
+    ('atlas-agro-10l', 'renata.avaliacao@aeria.invalid', 4, 'Rende no talhão', 'Cobertura uniforme na pulverização. Recarga das baterias poderia ser mais rápida.', 'Agricultura', 60)
+) a(slug, email, nota, titulo, comentario, uso, dias)
+join produto p on p.slug = a.slug
+join usuario u on u.email = a.email
+join perfil_cliente pc on pc.usuario_id = u.id;
