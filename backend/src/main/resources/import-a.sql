@@ -18,12 +18,12 @@ insert into regra_frete (modalidade, custo_fixo, prazo_dias, cep_origem, dataCad
   (2, 39.90, 8, '77001000', now()),
   (3, 0.00, 1, '77001000', now());
 
--- Cliente de teste com e-mail que chega de verdade (D57): o Gmail entrega o "+cliente" na caixa da loja.
--- Login aeriadrones.ecommerce+cliente@gmail.com / aeria123, igual no realm do Keycloak (sub aeria-cliente-gmail).
+-- Cliente de teste com e-mail que chega de verdade (D57), para testar verificação, "esqueci minha senha" e avisos.
+-- Login davirsu09@gmail.com / aeria123, igual no realm do Keycloak (sub aeria-cliente-gmail).
 insert into usuario (nome, email, keycloak_sub, ativo)
-values ('Piloto Teste', 'aeriadrones.ecommerce+cliente@gmail.com', 'aeria-cliente-gmail', true);
+values ('Piloto Teste', 'davirsu09@gmail.com', 'aeria-cliente-gmail', true);
 insert into perfil_cliente (tipo_pessoa, nome, documento, telefone, usuario_id)
-select 1, 'Piloto Teste', '11144477735', '63999991111', id from usuario where email = 'aeriadrones.ecommerce+cliente@gmail.com';
+select 1, 'Piloto Teste', '11144477735', '63999991111', id from usuario where email = 'davirsu09@gmail.com';
 insert into endereco_cliente (apelido, principal, cep, logradouro, numero, complemento, bairro, id_municipio, id_perfil_cliente, dataCadastro)
 select 'Casa', true, '77001002', 'Quadra 104 Norte', '12', null, 'Plano Diretor Norte',
        (select id from municipio where codigo_ibge = 1721000),
