@@ -3,5 +3,5 @@ export const environment = {
   production: false,
   apiUrl: 'http://localhost:8090',
   // Public Key de teste do Mercado Pago: é pública por natureza (o SDK roda no navegador).
-  mercadoPagoPublicKey: 'TEST-150822b7-a958-410a-bb72-104349b3f0bf',
+  mercadoPagoPublicKey: 'TEST-a2b8f1af-920f-4b6e-9de4-b2628bc2c41d',
 };
