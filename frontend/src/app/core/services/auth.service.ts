@@ -35,13 +35,24 @@ export class AuthService {
     }
   }
 
-  login(email: string, senha: string, codigoOtp?: string): Observable<LoginResponse> {
+  /** manterConectado false: o cookie de renovação vale só até fechar o navegador. */
+  login(
+    email: string,
+    senha: string,
+    codigoOtp?: string,
+    manterConectado = true,
+  ): Observable<LoginResponse> {
     return defer(() => {
       const versao = ++this.versao;
       return this.http
         .post<LoginResponse>(
           `${this.baseUrl}/login`,
-          { email, senha, ...(codigoOtp === undefined ? {} : { codigoOtp }) },
+          {
+            email,
+            senha,
+            ...(codigoOtp === undefined ? {} : { codigoOtp }),
+            ...(manterConectado ? {} : { manterConectado: false }),
+          },
           { ...this.credenciais, headers: this.headersCarrinho() },
         )
         .pipe(

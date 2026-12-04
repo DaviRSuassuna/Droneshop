@@ -36,6 +36,7 @@
                 <span class="stage"
                   ><img [src]="f.url" [alt]="f.altText || p.nome" loading="lazy"
                 /></span>
+                <small>{{ legenda(f.altText, i) }}</small>
               </button>
             }
           </div>
@@ -53,6 +54,7 @@
         <h1>{{ p.nome }}</h1>
         <div class="price">
           <b class="num">{{ p.preco | preco }}</b>
+          <div>{{ condicoes(p.preco) }}</div>
         </div>
         @if (p.grupo && p.grupo.versoes.length > 1) {
           <div>
@@ -109,7 +111,7 @@
           @for (r of ficha(); track r.rotulo) {
             <div class="read">
               <span class="lbl">{{ r.rotulo }}</span
-              ><strong
+              ><strong appSorteio
                 >{{ r.valor }}<span>{{ r.unidade }}</span></strong
               >
             </div>
@@ -143,7 +145,12 @@
     @if (p.tipo.nome !== 'ACESSORIO') {
       <app-comparar [idProduto]="p.id" [nome]="p.grupo?.nome || p.nome" [grupo]="p.grupo?.slug ?? null" />
     }
-    <app-avaliacoes [slug]="p.slug" [nome]="p.nome" [drone]="p.tipo.nome !== 'ACESSORIO'" />
+    <app-avaliacoes
+      [slug]="p.slug"
+      [nome]="p.nome"
+      [drone]="p.tipo.nome !== 'ACESSORIO'"
+      [versao]="versaoAtual()"
+    />
     <app-perguntas [slug]="p.slug" />
     <section class="wrap sec" style="padding-bottom: 40px">
       <div class="shead">

@@ -29,6 +29,13 @@ describe('AvaliacaoService', () => {
     post.flush({});
   });
 
+  it('filtra só a versão aberta com somenteEsta', () => {
+    service.doProduto('falcon-x2-pro', true).subscribe();
+    const get = http.expectOne((r) => r.url === `${api}/loja/produtos/falcon-x2-pro/avaliacoes`);
+    expect(get.request.params.get('somenteEsta')).toBe('true');
+    get.flush({ media: null, quantidade: 0, itens: [] });
+  });
+
   it('lista e modera no admin', () => {
     service.listarAdmin(1, 2, 10).subscribe();
     const lista = http.expectOne((r) => r.url === `${api}/admin/avaliacoes`);

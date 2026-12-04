@@ -17,8 +17,6 @@
   background: var(--ok);
   color: var(--ok);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .fx-live::before {
-    animation: adm-pulso 1.8s ease-out infinite;
-  }
+.fx-live::before {
+  animation: adm-pulso 1.8s ease-out infinite;
 }

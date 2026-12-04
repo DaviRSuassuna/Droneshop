@@ -42,6 +42,8 @@ export class UsuarioCadastro implements OnInit {
     senha: [''],
     idPapel: [0, Validators.min(1)],
     ativo: [true],
+    enviarConvite: [true],
+    exigirDoisFatores: [true],
   });
 
   private readonly valores = toSignal(
@@ -218,6 +220,9 @@ export class UsuarioCadastro implements OnInit {
       senha: valor.senha || undefined,
       idPapel: valor.idPapel,
       ativo: valor.ativo,
+      // só valem na criação: o back manda um e-mail com as ações escolhidas
+      enviarConvite: this.modoEdicao() ? undefined : valor.enviarConvite,
+      exigirDoisFatores: this.modoEdicao() ? undefined : valor.exigirDoisFatores,
       permissoes: this.permissoes()
         .filter((p) => idsAlterados.has(p.modulo.id))
         .map((p) => ({

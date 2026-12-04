@@ -74,3 +74,9 @@
 app-account-menu {
   display: contents;
 }
+
+// telefone do cartão, como no protótipo (mono, 13px, mute)
+.acard .fone {
+  font-size: 13px;
+  color: var(--mute);
+}

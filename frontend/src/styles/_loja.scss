@@ -604,13 +604,87 @@
     cursor: pointer;
   }
 
-  // reduzir movimento (site.css): sem transição nem animação na loja; só a mudança de estado
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      transition: none !important;
-      animation: none !important;
+}
+
+// Peças genéricas do site.css do protótipo usadas em várias páginas (suporte, conta, carrinho).
+// :where() deixa a especificidade de uma classe só: estilo de componente e da capa continuam valendo.
+:where(:root.loja) {
+  // .chip do admin (caixinha cinza) também é global; na loja o selo é a pílula âmbar do site.css
+  .chip {
+    display: inline-block;
+    font: 500 10.5px var(--mono);
+    letter-spacing: 0.12em;
+    color: var(--amber);
+    background: none;
+    border: 1px solid rgba(232, 168, 107, 0.35);
+    border-radius: 999px;
+    padding: 3px 10px;
+    white-space: nowrap;
+  }
+  .chip.n {
+    color: var(--ink2);
+    border-color: var(--line2);
+  }
+  .tlink {
+    color: var(--ink2);
+    font-size: 14px;
+  }
+  .tlink:hover {
+    color: var(--ink);
+  }
+  .arrow::after {
+    content: ' \2192';
+    display: inline-block;
+    transition: transform 0.3s;
+  }
+  a.arrow:hover::after,
+  a:hover .arrow::after,
+  button:hover .arrow::after {
+    transform: translateX(4px);
+  }
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+  }
+  .panel ~ .panel {
+    margin-top: 14px;
+  }
+  .ph2 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ph2 h2 {
+    margin: 0;
+    font: 300 22px var(--display);
+  }
+  .ph2 .tlink {
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  @media (max-width: 640px) {
+    .panel {
+      padding: 18px;
     }
+  }
+}
+
+// 18. Espaçamento entre seções padronizado (spell.css): 56px; logo após a faixa de números, 44px.
+:root.loja {
+  section.block,
+  section.sec {
+    padding-top: 56px !important;
+  }
+  .tele + section.block,
+  .tele + section.sec,
+  .wrap:has(> .ostats) + section.sec {
+    padding-top: 44px !important;
   }
 }

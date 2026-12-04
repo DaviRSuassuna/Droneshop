@@ -28,9 +28,4 @@
   .ac-glow:hover::before {
     opacity: 1;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .ac-glow::before {
-      transition: none;
-    }
-  }
 }

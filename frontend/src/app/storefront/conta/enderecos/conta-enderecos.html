@@ -31,6 +31,9 @@
                 <span class="chip">PADRÃO</span>
               }
             </div>
+            @if (e.destinatario) {
+              <span>{{ e.destinatario }}</span>
+            }
             <span
               >{{ e.logradouro }}, {{ e.numero
               }}{{ e.complemento ? ', ' + e.complemento : '' }}</span
@@ -39,6 +42,9 @@
               >{{ e.bairro }} · {{ e.municipio.nome }} / {{ e.municipio.estado.sigla }} ·
               {{ e.cep | cep }}</span
             >
+            @if (e.telefone) {
+              <span class="mono fone">{{ e.telefone | telefone }}</span>
+            }
             <div class="acts">
               <button type="button" (click)="editar(e)">Editar</button>
               @if (!e.principal) {
@@ -62,14 +68,18 @@
             </button>
           </div>
           <div class="fg">
-            <div class="f w6">
-              <label for="ea">Apelido do endereço</label>
+            <div class="f">
+              <label for="ea">Apelido do endereço <span class="req">*</span></label>
               <input
                 id="ea"
                 type="text"
                 placeholder="Ex.: Fazenda, Escritório"
                 formControlName="apelido"
               />
+            </div>
+            <div class="f">
+              <label for="eq">Quem recebe <span class="req">*</span></label>
+              <input id="eq" type="text" autocomplete="name" formControlName="destinatario" />
             </div>
             <div class="f w2">
               <label for="ec">CEP <span class="req">*</span></label>
@@ -118,9 +128,24 @@
                 }
               </select>
             </div>
+            <div class="f w6">
+              <label for="et">Telefone para entrega <span class="req">*</span></label>
+              <input
+                id="et"
+                type="text"
+                inputmode="tel"
+                placeholder="(00) 00000-0000"
+                formControlName="telefone"
+                appMascara="telefone"
+              />
+            </div>
             <label class="check">
               <input class="ck" type="checkbox" formControlName="principal" />Definir como endereço
               padrão de entrega
+            </label>
+            <label class="check">
+              <input class="ck" type="checkbox" formControlName="cobranca" />Usar também como
+              endereço de cobrança
             </label>
           </div>
           <p class="pwmsg" [class.err]="erroDialogo()" role="status">{{ erroDialogo() }}</p>

@@ -4,11 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { reais } from '../../../core/utils/moeda';
+import { CepPipe } from '../../../shared/pipes/cep.pipe';
 
 /** Pedido confirmado (#26, protótipo 02 confirmacao.html). O id vem da rota. */
 @Component({
   selector: 'app-confirmacao',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, CepPipe],
   templateUrl: './confirmacao.html',
   styleUrl: './confirmacao.scss',
 })
@@ -44,5 +45,11 @@ export class Confirmacao implements OnInit {
         : m === 'CARTAO'
           ? 'Cartão de crédito'
           : (m ?? '');
+  }
+
+  /** "Pix · à vista", "Cartão de crédito · 12× sem juros", como no resumo do protótipo. */
+  formaPagamento(): string {
+    const n = this.pedido()?.parcelas ?? 1;
+    return `${this.metodo()} · ${n > 1 ? `${n}× sem juros` : 'à vista'}`;
   }
 }

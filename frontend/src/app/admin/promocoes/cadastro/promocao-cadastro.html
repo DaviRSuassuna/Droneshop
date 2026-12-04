@@ -34,6 +34,7 @@
               </div>
               <span class="hint">Produto desconta itens selecionados · Carrinho desconta o total · Frete zera ou reduz o frete</span>
             </div>
+            <label class="toggle" style="grid-column: span 6"><input type="checkbox" formControlName="encerrarSemEstoque" />Encerrar automaticamente quando o estoque dos produtos acabar</label>
           </div>
         </section>
 
@@ -106,7 +107,7 @@
                 </select>
               </div>
             } @else {
-              <button class="btn sm addrow" type="button" (click)="escolhendoProduto.set(true)">Adicionar produto</button>
+              <button class="btn sm addrow" type="button" (click)="escolhendoProduto.set(true)"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Adicionar produto</button>
             }
             <p class="note">
               {{ produtosSelecionados().length }} {{ produtosSelecionados().length === 1 ? 'produto selecionado' : 'produtos selecionados' }}.
@@ -129,6 +130,9 @@
                   <label><input type="radio" formControlName="status" value="ATIVA" />Ativa</label>
                 </div>
                 <span class="hint">Agendada e Ativa publicam; a vigência decide quando aparece</span>
+                <label class="toggle" style="margin-top: 8px"><input type="checkbox" formControlName="exibirEmOfertas" />Exibir na página Ofertas</label>
+                <label class="toggle" style="margin-top: 8px"><input type="checkbox" formControlName="seloOferta" />Selo Oferta nos cards</label>
+                <label class="toggle" style="margin-top: 8px"><input type="checkbox" formControlName="destaqueHome" />Destacar no banner da home</label>
               </div>
             </div>
           </div>

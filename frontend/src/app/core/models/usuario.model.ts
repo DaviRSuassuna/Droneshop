@@ -38,5 +38,7 @@ export interface UsuarioAdministrativoDTO {
   senha?: string;
   idPapel: number;
   ativo: boolean;
+  enviarConvite?: boolean;
+  exigirDoisFatores?: boolean;
   permissoes?: PermissaoItemDTO[];
 }

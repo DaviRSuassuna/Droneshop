@@ -23,6 +23,8 @@ export interface Carrinho {
   itens: ItemCarrinho[];
   subtotal: number;
   desconto: number;
+  /** Desconto das promoções de produto vigentes (o total já vem com ele). */
+  promocoes: number;
   total: number;
   cupom: { codigo: string; desconto: number } | null;
   avisos: string[];
@@ -30,7 +32,7 @@ export interface Carrinho {
 
 export interface ItemCarrinho {
   id: number;
-  produto: { id: number; sku: string; nome: string; slug: string };
+  produto: { id: number; sku: string; nome: string; slug: string; imagemPrincipal?: string | null };
   quantidade: number;
   precoUnitario: number;
   subtotal: number;
@@ -66,6 +68,8 @@ export interface CheckoutDTO {
   idModalidadeEntrega: number;
   codigoServicoTransportadora: string | null;
   idMetodoPagamento: number;
+  /** Só no cartão: 1 (à vista) até o máximo sem juros da faixa do total. */
+  parcelas?: number | null;
 }
 
 /** POST /conta/desejos/mover-para-carrinho (#86). */
@@ -95,12 +99,16 @@ export interface PagamentoDTO {
   tokenCartao?: string | null;
   idCartaoSalvo?: number | null;
   salvarCartao?: boolean;
+  /** Cartão novo: só os 4 últimos dígitos, bandeira e validade; o número nunca sai do navegador (RN11). */
+  ultimosDigitos?: string | null;
+  bandeira?: string | null;
+  validade?: string | null;
 }
 
 /** GET /conta/drones (#88). */
 export interface DroneDaConta {
   idUnidade: number;
-  produto: { id: number; nome: string; slug: string };
+  produto: { id: number; nome: string; slug: string; imagemPrincipal?: string | null };
   numeroSerie: string;
   registroAnac: string | null;
   dataCompra: string;

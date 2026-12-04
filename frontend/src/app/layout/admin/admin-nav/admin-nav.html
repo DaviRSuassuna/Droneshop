@@ -53,7 +53,27 @@
         </svg>
         Buscar no painel<kbd>/</kbd>
       </div>
-      <button class="btn sm" type="button" [disabled]="saindo()" (click)="sairDaConta()">Sair</button>
+      <a class="store" routerLink="/">Ver loja ↗</a>
+      <div class="conta">
+        <button
+          class="avatar"
+          type="button"
+          [attr.aria-expanded]="contaAberta()"
+          [attr.aria-label]="'Conta de ' + (nome() || 'administrador')"
+          [title]="nome()"
+          (click)="contaAberta.set(!contaAberta())"
+        >
+          {{ iniciais() }}
+        </button>
+        @if (contaAberta()) {
+          <div class="conta-menu" role="menu">
+            <b>{{ nome() }}</b>
+            <button type="button" role="menuitem" [disabled]="saindo()" (click)="sairDaConta()">
+              Sair da conta
+            </button>
+          </div>
+        }
+      </div>
     </div>
   </div>
   <nav class="mnav" aria-label="Painel (celular)">

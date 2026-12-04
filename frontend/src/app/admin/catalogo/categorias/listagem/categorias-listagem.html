@@ -13,12 +13,12 @@
         [disabled]="carregando() || reordenando()"
       >
         Reordenar</button
-      ><a class="btn p" routerLink="/admin/categorias/novo">Nova categoria</a>
+      ><a class="btn p" routerLink="/admin/categorias/novo"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Nova categoria</a>
     </div>
   </div>
   <div class="toolbar">
     <label class="field-s grow"
-      ><input
+      ><svg class="ico" aria-hidden="true"><use href="#i-search" /></svg><input
         type="search"
         [disabled]="reordenando()"
         placeholder="Buscar por nome"
