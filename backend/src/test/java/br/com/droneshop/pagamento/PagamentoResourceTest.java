@@ -58,7 +58,8 @@ class PagamentoResourceTest {
                 .statusCode(200)
                 .body("external_reference", equalTo(Long.toString(pedido)))
                 .body("payer.email", equalTo(cliente.email()))
-                .body("auto_return", equalTo("approved"))
+                // a URL da loja nos testes é http://localhost, onde o Mercado Pago recusa auto_return
+                .body("auto_return", nullValue())
                 .body("back_urls", equalTo(Map.of("success", retorno, "failure", retorno, "pending", retorno)))
                 .body("items", hasSize(1))
                 .body("items[0].title", equalTo("Pedido Aeria #" + pedido))

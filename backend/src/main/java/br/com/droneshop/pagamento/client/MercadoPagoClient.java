@@ -39,6 +39,7 @@ public interface MercadoPagoClient {
             @JsonProperty("external_reference") String externalReference) {
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record NovaPreferencia(List<ItemPreferencia> items, @JsonProperty("external_reference") String externalReference,
             @JsonProperty("back_urls") UrlsRetorno backUrls, @JsonProperty("auto_return") String autoReturn,
             Pagador payer, @JsonProperty("payment_methods") MetodosPreferencia paymentMethods) {

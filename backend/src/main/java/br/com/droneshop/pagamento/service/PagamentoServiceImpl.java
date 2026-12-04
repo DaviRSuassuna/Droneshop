@@ -1,5 +1,6 @@
 package br.com.droneshop.pagamento.service;
 
+import java.util.UUID;
 import java.util.List;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -181,14 +182,17 @@ public class PagamentoServiceImpl implements PagamentoService {
         String retorno = urlLoja.replaceFirst("/+$", "") + "/pedido-confirmado/" + idPedido;
         NovaPreferencia preferencia = new NovaPreferencia(
                 List.of(new ItemPreferencia("Pedido Aeria #" + idPedido, 1, "BRL", pedido.getValorTotal())),
-                idPedido.toString(), new UrlsRetorno(retorno, retorno, retorno), "approved",
+                // O Mercado Pago recusa auto_return com back_url em http://localhost; fora do https o cliente volta pelo botão
+                idPedido.toString(), new UrlsRetorno(retorno, retorno, retorno), retorno.startsWith("https://") ? "approved" : null,
                 new Pagador(pedido.getCliente().getUsuario().getEmail()), new MetodosPreferencia(excluidos, parcelas));
-        String chave = "checkout-pro-" + idPedido + "-" + (tentativas.isEmpty() ? 0L : tentativas.getLast().getId());
+        // Uma chave por tentativa: o Mercado Pago devolve a resposta guardada quando a chave se repete, inclusive um erro
+        String chave = "checkout-pro-" + idPedido + "-" + UUID.randomUUID();
         PreferenciaGateway resposta;
         try {
             resposta = gateway.criarPreferencia(chave, preferencia);
         } catch (ProcessingException | WebApplicationException e) {
-            LOG.errorf("Falha ao criar preferência no Mercado Pago para o pedido %d: %s", idPedido, e.getMessage());
+            LOG.errorf("Falha ao criar preferência no Mercado Pago para o pedido %d: %s %s", idPedido, e.getMessage(),
+                    corpoDoErro(e));
             throw new ServicoExternoIndisponivelException("O meio de pagamento está fora do ar. Tente de novo.", e);
         }
         if (resposta == null || resposta.id() == null || resposta.id().isBlank()
@@ -299,5 +303,15 @@ public class PagamentoServiceImpl implements PagamentoService {
         if (p == null)
             throw new ResourceNotFoundException("Pagamento não encontrado.");
         return p;
+    }
+
+    private static String corpoDoErro(Exception e) {
+        if (!(e instanceof WebApplicationException w) || w.getResponse() == null || !w.getResponse().hasEntity())
+            return "";
+        try {
+            return w.getResponse().readEntity(String.class);
+        } catch (RuntimeException ignorada) {
+            return "";
+        }
     }
 }
