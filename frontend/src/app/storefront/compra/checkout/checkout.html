@@ -97,82 +97,6 @@
         </div>
         @if (metodo() === METODO.CARTAO) {
           <div class="fg pgbox">
-            @if (cartoes().length) {
-              <div class="f w6">
-                <label for="cartao">Cartão <span class="req">*</span></label>
-                <select
-                  id="cartao"
-                  [value]="idCartao() ?? ''"
-                  (change)="idCartao.set(+$any($event.target).value || null)"
-                >
-                  @for (c of cartoes(); track c.id) {
-                    <option [value]="c.id">
-                      {{ c.bandeira || 'Cartão' }} final {{ c.ultimosDigitos }}
-                    </option>
-                  }
-                  <option value="">Outro cartão</option>
-                </select>
-              </div>
-            }
-            @if (!idCartao()) {
-              <div class="f w4">
-                <label for="ccn">Número do cartão <span class="req">*</span></label>
-                <input
-                  id="ccn"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="cc-number"
-                  placeholder="0000 0000 0000 0000"
-                  [value]="cartaoNovo().numero"
-                  (input)="campoCartao('numero', $any($event.target).value)"
-                />
-              </div>
-              <div class="f w1">
-                <label for="val">Validade <span class="req">*</span></label>
-                <input
-                  id="val"
-                  type="text"
-                  autocomplete="cc-exp"
-                  placeholder="MM/AA"
-                  [value]="cartaoNovo().validade"
-                  (input)="campoCartao('validade', $any($event.target).value)"
-                />
-              </div>
-              <div class="f w1">
-                <label for="cvv">CVV <span class="req">*</span></label>
-                <input
-                  id="cvv"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="cc-csc"
-                  placeholder="123"
-                  [value]="cartaoNovo().cvv"
-                  (input)="campoCartao('cvv', $any($event.target).value)"
-                />
-              </div>
-              <div class="f">
-                <label for="nm">Nome impresso no cartão <span class="req">*</span></label>
-                <input
-                  id="nm"
-                  type="text"
-                  autocomplete="cc-name"
-                  placeholder="Como está no cartão"
-                  [value]="cartaoNovo().nome"
-                  (input)="campoCartao('nome', $any($event.target).value)"
-                />
-              </div>
-              <div class="f">
-                <label for="cpf">CPF do titular <span class="req">*</span></label>
-                <input
-                  id="cpf"
-                  type="text"
-                  inputmode="numeric"
-                  placeholder="000.000.000-00"
-                  [value]="cartaoNovo().cpf"
-                  (input)="campoCartao('cpf', $any($event.target).value)"
-                />
-              </div>
-            }
             <div class="f w6">
               <label for="parc">Parcelamento <span class="req">*</span></label>
               <select id="parc" [value]="parcelas() ?? maxParcelas()" (change)="parcelas.set(+$any($event.target).value)">
@@ -187,7 +111,7 @@
             <b class="b5">Total no Pix: {{ reais(totalNoPix()) }}</b>
             <p class="formnote">O QR Code aparece depois de confirmar. Aprovação na hora.</p>
           </div>
-        } @else {
+        } @else if (metodo() === METODO.BOLETO) {
           <div class="panel pgbox">
             <b class="b5">Boleto de {{ reais(bruto()) }}</b>
             <p class="formnote">
@@ -250,14 +174,13 @@
         @if (erro(); as e) {
           <p class="login-error" role="alert">{{ e }}</p>
         }
-        <button
-          class="btn p block pagar"
-          type="button"
-          [disabled]="enviando()"
-          (click)="confirmar()"
-        >
-          {{ enviando() ? 'Confirmando…' : 'Pagar ' + reais(total()) }}
-        </button>
+        @if (pedidoCriado() && erro()) {
+          <a class="btn p block pagar" routerLink="/conta/pedidos">Pagar em Meus pedidos</a>
+        } @else {
+          <button class="btn p block pagar" type="button" [disabled]="enviando()" (click)="confirmar()">
+            {{ enviando() ? 'Confirmando…' : rotuloPagamento() }}
+          </button>
+        }
         <a class="tlink voltar" routerLink="/carrinho">← Voltar ao carrinho</a>
         <div class="trust-mini">
           <div>
@@ -274,6 +197,12 @@
     <div>
       <span>Total do pedido</span><b class="num">{{ reais(total()) }}</b>
     </div>
-    <button class="btn p" type="button" [disabled]="enviando()" (click)="confirmar()">Pagar</button>
+    @if (pedidoCriado() && erro()) {
+      <a class="btn p" routerLink="/conta/pedidos">Meus pedidos</a>
+    } @else {
+      <button class="btn p" type="button" [disabled]="enviando()" (click)="confirmar()">
+        {{ enviando() ? 'Confirmando…' : rotuloPagamento() }}
+      </button>
+    }
   </div>
 </main>

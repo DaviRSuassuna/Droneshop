@@ -152,6 +152,8 @@ O backend em produção usa `AERIA_KEYCLOAK_URL` para a URL do realm e `AERIA_KE
 | POST · CRUD | `/frete/cotacao` · `/admin/regras-frete` | Calcular frete (CEP + itens; agregador com fallback, D4) | #30 | a fazer |
 | POST | `/checkout` | Finalizar compra: cria o pedido a partir do carrinho reservado | #26, #29 | a fazer |
 | POST | `/pedidos/{id}/pagamentos` · `/webhooks/mercadopago` | pagar (sandbox, D2) e receber a confirmação | #27 | a fazer |
+| POST | `/pedidos/{id}/pagamentos/checkout-pro` | cliente dono inicia Checkout Pro com o método e o total do pedido; devolve `{ urlPagamento }` | #27 | entregue |
+| POST | `/pedidos/{id}/pagamentos/sincronizar` | cliente dono envia `{ idPagamentoGateway }`; consulta o Mercado Pago e devolve o pagamento atualizado | #27 | entregue |
 | GET POST DELETE · PATCH | `/conta/cartoes` · `/conta/cartoes/{id}` · `/conta/cartoes/{id}/padrao` | Meios de pagamento (token do gateway) | #28 | a fazer |
 | GET | `/conta/pedidos` · `/conta/pedidos/{id}` | Meus pedidos, Pedido confirmado | #29 | a fazer |
 

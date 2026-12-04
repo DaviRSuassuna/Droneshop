@@ -46,6 +46,7 @@ class Pagamento {
   -valor: BigDecimal
   -vigente: boolean
   -gatewayTransacaoId: String
+  -gatewayPreferenciaId: String
 }
 note bottom of Pagamento
   Gateway: Mercado Pago em modo sandbox

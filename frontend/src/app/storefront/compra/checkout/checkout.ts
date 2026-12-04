@@ -3,7 +3,6 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { EnderecoCliente } from '../../../core/models/cliente.model';
 import {
-  CartaoSalvo,
   Carrinho,
   CotacaoFrete,
   METODO_PAGAMENTO,
@@ -13,7 +12,6 @@ import { ProblemDetail } from '../../../core/models/problem.model';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
-import { ContaService } from '../../../core/services/conta.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
 import { reais } from '../../../core/utils/moeda';
 import {
@@ -34,8 +32,7 @@ const NOME_MODALIDADE: Record<number, string> = {
 
 /**
  * Checkout (#26, protótipo 02 checkout.html): ao entrar reserva o estoque (#23), cota o frete
- * do endereço escolhido (#30) e confirma criando o pedido; PIX, boleto e cartão salvo
- * já abrem o pagamento (#27).
+ * do endereço escolhido (#30) e cria o pedido antes de abrir o Checkout Pro.
  */
 @Component({
   selector: 'app-checkout',
@@ -47,7 +44,6 @@ export class Checkout implements OnInit {
   private readonly carrinhos = inject(CarrinhoService);
   private readonly checkout = inject(CheckoutService);
   private readonly enderecosService = inject(EnderecoClienteService);
-  private readonly conta = inject(ContaService);
   private readonly pedidos = inject(ContaPedidoService);
   private readonly router = inject(Router);
 
@@ -58,17 +54,17 @@ export class Checkout implements OnInit {
   readonly carrinho = signal<Carrinho | null>(null);
   readonly enderecos = signal<EnderecoCliente[]>([]);
   readonly cotacoes = signal<CotacaoFrete[]>([]);
-  readonly cartoes = signal<CartaoSalvo[]>([]);
   readonly idEndereco = signal<number | null>(null);
   readonly modalidade = signal<number | null>(null);
   readonly metodo = signal<number>(METODO_PAGAMENTO.CARTAO);
-  /** Cartão salvo escolhido; null = digitar outro cartão (formulário do protótipo). */
-  readonly idCartao = signal<number | null>(null);
-  readonly cartaoNovo = signal({ numero: '', validade: '', cvv: '', nome: '', cpf: '' });
   /** null = o máximo sem juros, primeira opção do protótipo. */
   readonly parcelas = signal<number | null>(null);
   readonly erro = signal<string | null>(null);
   readonly enviando = signal(false);
+  readonly pedidoCriado = signal(false);
+  readonly rotuloPagamento = computed(() =>
+    this.metodo() === METODO_PAGAMENTO.FATURAMENTO_PJ ? 'Confirmar pedido' : 'Pagar com Mercado Pago',
+  );
 
   readonly cotacao = computed(
     () => this.cotacoes().find((c) => c.modalidade.id === this.modalidade()) ?? null,
@@ -103,13 +99,6 @@ export class Checkout implements OnInit {
       const principal = lista.find((e) => e.principal) ?? lista[0];
       if (principal) this.escolherEndereco(principal);
     });
-    this.conta.cartoes().subscribe({
-      next: (c) => {
-        this.cartoes.set(c);
-        this.idCartao.set(c.find((x) => x.padrao)?.id ?? c[0]?.id ?? null);
-      },
-      error: () => this.cartoes.set([]),
-    });
   }
 
   escolherEndereco(e: EnderecoCliente): void {
@@ -133,23 +122,14 @@ export class Checkout implements OnInit {
   }
 
   confirmar(): void {
+    if (this.enviando() || this.pedidoCriado()) return;
     const idEndereco = this.idEndereco();
     const cot = this.cotacao();
-    if (!idEndereco || !cot || this.enviando()) {
+    if (!idEndereco || !cot) {
       this.erro.set('Escolha o endereço e a entrega.');
       return;
     }
     const metodo = this.metodo();
-    const novo = this.cartaoNovo();
-    const digitos = novo.numero.replace(/\D/g, '');
-    if (
-      metodo === METODO_PAGAMENTO.CARTAO &&
-      !this.idCartao() &&
-      (digitos.length < 13 || !/^\d{2}\/\d{2}$/.test(novo.validade) || !/^\d{3,4}$/.test(novo.cvv) || !novo.nome.trim())
-    ) {
-      this.erro.set('Preencha os dados do cartão.');
-      return;
-    }
     const parcelas = metodo === METODO_PAGAMENTO.CARTAO ? Math.min(this.parcelas() ?? this.maxParcelas(), this.maxParcelas()) : null;
     this.enviando.set(true);
     this.erro.set(null);
@@ -163,36 +143,29 @@ export class Checkout implements OnInit {
       })
       .subscribe({
         next: (pedido) => {
+          this.pedidoCriado.set(true);
           this.carrinhos.esquecer();
-          // Sandbox: o token viria do SDK do Mercado Pago; o número do cartão não sai do navegador (RN11)
-          const pagamento =
-            metodo !== METODO_PAGAMENTO.CARTAO
-              ? { idMetodo: metodo }
-              : this.idCartao()
-                ? { idMetodo: metodo, idCartaoSalvo: this.idCartao() }
-                : {
-                    idMetodo: metodo,
-                    tokenCartao: `card_tok_${Date.now()}`,
-                    salvarCartao: false,
-                    ultimosDigitos: digitos.slice(-4),
-                    bandeira: digitos.startsWith('4') ? 'Visa' : digitos.startsWith('5') ? 'Mastercard' : null,
-                    validade: novo.validade,
-                  };
-          // o pedido já existe: falha no pagamento não impede de seguir (paga depois em Meus pedidos)
-          this.pedidos.pagar(pedido.id, pagamento).subscribe({
-            complete: () => void this.router.navigate(['/pedido-confirmado', pedido.id]),
-            error: () => void this.router.navigate(['/pedido-confirmado', pedido.id]),
-          });
+          const erroPagamento = (e: HttpErrorResponse) => {
+            this.enviando.set(false);
+            this.erro.set(this.texto(e, 'Não foi possível iniciar o pagamento.'));
+          };
+          if (metodo === METODO_PAGAMENTO.FATURAMENTO_PJ) {
+            this.pedidos.pagar(pedido.id, { idMetodo: metodo }).subscribe({
+              next: () => void this.router.navigate(['/pedido-confirmado', pedido.id]),
+              error: erroPagamento,
+            });
+          } else {
+            this.pedidos.iniciarCheckoutPro(pedido.id).subscribe({
+              next: ({ urlPagamento }) => window.location.assign(urlPagamento),
+              error: erroPagamento,
+            });
+          }
         },
         error: (e: HttpErrorResponse) => {
           this.enviando.set(false);
           this.erro.set(this.texto(e, 'Não foi possível confirmar o pedido.'));
         },
       });
-  }
-
-  campoCartao(campo: 'numero' | 'validade' | 'cvv' | 'nome' | 'cpf', valor: string): void {
-    this.cartaoNovo.update((c) => ({ ...c, [campo]: valor }));
   }
 
   private texto(e: HttpErrorResponse, padrao: string): string {

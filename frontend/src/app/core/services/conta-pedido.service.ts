@@ -50,6 +50,16 @@ export class ContaPedidoService {
     return this.http.post<PagamentoPedido>(`${this.api}/pedidos/${id}/pagamentos`, dto);
   }
 
+  iniciarCheckoutPro(id: number): Observable<{ urlPagamento: string }> {
+    return this.http.post<{ urlPagamento: string }>(`${this.api}/pedidos/${id}/pagamentos/checkout-pro`, null);
+  }
+
+  sincronizarPagamento(id: number, idPagamentoGateway: string): Observable<PagamentoPedido> {
+    return this.http.post<PagamentoPedido>(`${this.api}/pedidos/${id}/pagamentos/sincronizar`, {
+      idPagamentoGateway,
+    });
+  }
+
   devolucoes(): Observable<Devolucao[]> {
     return this.http.get<Devolucao[]>(`${this.api}/conta/devolucoes`);
   }

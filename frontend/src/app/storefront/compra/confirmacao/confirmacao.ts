@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
+import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
+import { PagamentoPedido, Pedido } from '../../../core/models/pedido.model';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { reais } from '../../../core/utils/moeda';
 import { CepPipe } from '../../../shared/pipes/cep.pipe';
@@ -18,22 +19,64 @@ export class Confirmacao implements OnInit {
 
   private readonly rota = inject(ActivatedRoute);
   readonly pedido = signal<Pedido | null>(null);
+  readonly pedidoIndisponivel = signal(false);
+  readonly sincronizando = signal(false);
+  readonly erroSincronizacao = signal(false);
+  private readonly pagamento = signal<PagamentoPedido | null>(null);
   protected readonly reais = reais;
 
-  readonly pago = computed(() => this.pedido()?.status.id === STATUS_PEDIDO.PAGO);
-  readonly pagamento = computed(() => this.pedido()?.pagamentos.find((p) => p.vigente) ?? null);
+  readonly faturamento = computed(
+    () => this.pedido()?.metodoPagamento?.id === METODO_PAGAMENTO.FATURAMENTO_PJ,
+  );
+  readonly statusPagamento = computed(() => this.pagamento()?.status.nome);
+  readonly pago = computed(() => this.statusPagamento() === 'APROVADO');
+  readonly tituloPagamento = computed(() => {
+    if (this.sincronizando()) return 'Consultando pagamento…';
+    if (this.erroSincronizacao()) return 'Não foi possível confirmar o pagamento';
+    switch (this.statusPagamento()) {
+      case 'APROVADO':
+        return 'Pagamento aprovado';
+      case 'PENDENTE':
+        return this.faturamento() ? 'Faturamento em análise' : 'Pagamento pendente';
+      case 'RECUSADO':
+        return 'Pagamento não aprovado';
+      case 'ESTORNADO':
+        return 'Pagamento estornado';
+      case 'ESTORNADO_PARCIAL':
+        return 'Pagamento parcialmente estornado';
+      default:
+        return 'Pagamento não concluído';
+    }
+  });
   readonly unidades = computed(
     () => this.pedido()?.itens.reduce((s, i) => s + i.quantidade, 0) ?? 0,
   );
 
   ngOnInit(): void {
-    this.pedidos
-      .buscar(Number(this.rota.snapshot.paramMap.get('id')))
-      .subscribe((p) => this.pedido.set(p));
-  }
-
-  primeiroNome(): string {
-    return this.pedido()?.cliente.nome.split(' ')[0] ?? '';
+    const id = Number(this.rota.snapshot.paramMap.get('id'));
+    const idPagamento = this.rota.snapshot.queryParamMap.get('payment_id')?.trim();
+    const temPagamento = !!idPagamento && idPagamento !== 'null';
+    this.sincronizando.set(temPagamento);
+    this.pedidos.buscar(id).subscribe({
+      next: (pedido) => {
+        this.pedido.set(pedido);
+        if (temPagamento) {
+          this.pedidos.sincronizarPagamento(id, idPagamento).subscribe({
+            next: (pagamento) => {
+              this.pagamento.set(pagamento);
+              this.sincronizando.set(false);
+            },
+            error: () => {
+              this.erroSincronizacao.set(true);
+              this.sincronizando.set(false);
+            },
+          });
+        } else if (this.faturamento()) {
+          this.pagamento.set(pedido.pagamentos.find((p) => p.vigente) ?? null);
+        }
+      },
+      error: () => this.pedidoIndisponivel.set(true),
+    });
   }
 
   metodo(): string {

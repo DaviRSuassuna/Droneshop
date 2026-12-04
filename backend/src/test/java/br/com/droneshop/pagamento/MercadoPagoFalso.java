@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import jakarta.annotation.security.PermitAll;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -39,6 +40,36 @@ public class MercadoPagoFalso {
 
     private static final AtomicLong SEQ = new AtomicLong(9_000_000);
     private static final Map<String, Map<String, Object>> PAGAMENTOS = new ConcurrentHashMap<>();
+    private static final Map<String, Map<String, Object>> PREFERENCIAS = new ConcurrentHashMap<>();
+    private static final Map<String, String> IDS_POR_CHAVE = new ConcurrentHashMap<>();
+
+    @POST
+    @Path("/checkout/preferences")
+    public Response criarPreferencia(@HeaderParam("X-Idempotency-Key") String chave, Map<String, Object> corpo) {
+        if (chave == null || chave.isBlank() || !(corpo.get("payer") instanceof Map<?, ?> pagador)
+                || !(pagador.get("email") instanceof String email) || email.isBlank()
+                || !(corpo.get("external_reference") instanceof String referencia) || referencia.isBlank())
+            return Response.status(400).build();
+        String id = IDS_POR_CHAVE.computeIfAbsent(chave, ignorada -> "pref-" + SEQ.incrementAndGet());
+        PREFERENCIAS.putIfAbsent(id, corpo);
+        return Response.status(201).entity(Map.of("id", id, "init_point", "https://pagamento.example/" + id)).build();
+    }
+
+    @GET
+    @Path("/teste/preferencias/{id}")
+    public Response consultarPreferencia(@PathParam("id") String id) {
+        Map<String, Object> preferencia = PREFERENCIAS.get(id);
+        return preferencia == null ? Response.status(404).build() : Response.ok(preferencia).build();
+    }
+
+    @POST
+    @Path("/teste/pagamentos/{id}")
+    public Response registrarPagamento(@PathParam("id") String id, Map<String, Object> corpo) {
+        Map<String, Object> pagamento = new ConcurrentHashMap<>(corpo);
+        pagamento.put("id", id);
+        PAGAMENTOS.put(id, pagamento);
+        return Response.noContent().build();
+    }
 
     @POST
     @Path("/v1/payments")

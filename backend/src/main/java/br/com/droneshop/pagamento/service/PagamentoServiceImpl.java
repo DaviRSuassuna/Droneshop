@@ -2,6 +2,7 @@ package br.com.droneshop.pagamento.service;
 
 import java.util.List;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.logging.Logger;
 
@@ -13,6 +14,14 @@ import br.com.droneshop.exception.ValidationException;
 import br.com.droneshop.identidade.model.TipoPessoa;
 import br.com.droneshop.model.OrigemRegistro;
 import br.com.droneshop.pagamento.client.MercadoPagoClient;
+import br.com.droneshop.pagamento.client.MercadoPagoClient.ItemPreferencia;
+import br.com.droneshop.pagamento.client.MercadoPagoClient.MetodosPreferencia;
+import br.com.droneshop.pagamento.client.MercadoPagoClient.NovaPreferencia;
+import br.com.droneshop.pagamento.client.MercadoPagoClient.Pagador;
+import br.com.droneshop.pagamento.client.MercadoPagoClient.PagamentoGateway;
+import br.com.droneshop.pagamento.client.MercadoPagoClient.PreferenciaGateway;
+import br.com.droneshop.pagamento.client.MercadoPagoClient.TipoPagamento;
+import br.com.droneshop.pagamento.client.MercadoPagoClient.UrlsRetorno;
 import br.com.droneshop.pagamento.dto.CartaoSalvoRequestDTO;
 import br.com.droneshop.pagamento.dto.PagamentoRequestDTO;
 import br.com.droneshop.pagamento.model.CartaoSalvo;
@@ -27,6 +36,7 @@ import br.com.droneshop.pedido.repository.PedidoRepository;
 import br.com.droneshop.pedido.service.PedidoService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
@@ -35,6 +45,8 @@ import jakarta.ws.rs.WebApplicationException;
 public class PagamentoServiceImpl implements PagamentoService {
 
     private static final Logger LOG = Logger.getLogger(PagamentoServiceImpl.class);
+    private static final List<String> TIPOS_CHECKOUT = List.of(
+            "bank_transfer", "ticket", "credit_card", "debit_card", "prepaid_card", "digital_currency");
 
     @Inject
     @RestClient
@@ -57,6 +69,9 @@ public class PagamentoServiceImpl implements PagamentoService {
 
     @Inject
     ReservaService reservas;
+
+    @ConfigProperty(name = "aeria.loja.url")
+    String urlLoja;
 
     static String metodoNoGateway(MetodoPagamento m) {
         return switch (m) {
@@ -141,6 +156,87 @@ public class PagamentoServiceImpl implements PagamentoService {
         return pagamento;
     }
 
+    @Override
+    @Transactional
+    public String iniciarCheckoutPro(Long idUsuario, Long idPedido) {
+        Pedido pedido = pedidoDoUsuarioComBloqueio(idUsuario, idPedido);
+        List<Pagamento> tentativas = pedido.getPagamentos();
+        if (pedido.getStatus() != StatusPedido.PENDENTE
+                || tentativas.stream().anyMatch(p -> p.getStatus() == StatusPagamento.APROVADO))
+            throw new ConflitoException("Este pedido não está aguardando pagamento.");
+
+        MetodoPagamento metodo = pedido.getMetodoPagamento();
+        if (metodo == null || metodo == MetodoPagamento.FATURAMENTO_PJ)
+            throw ValidationException.of("idMetodo", "Método de pagamento indisponível no Checkout Pro (back)");
+
+        String tipo = switch (metodo) {
+            case PIX -> "bank_transfer";
+            case BOLETO -> "ticket";
+            case CARTAO -> "credit_card";
+            case FATURAMENTO_PJ -> throw new IllegalStateException();
+        };
+        List<TipoPagamento> excluidos = TIPOS_CHECKOUT.stream()
+                .filter(t -> !t.equals(tipo)).map(TipoPagamento::new).toList();
+        Integer parcelas = metodo == MetodoPagamento.CARTAO ? pedido.getParcelas() : null;
+        String retorno = urlLoja.replaceFirst("/+$", "") + "/pedido-confirmado/" + idPedido;
+        NovaPreferencia preferencia = new NovaPreferencia(
+                List.of(new ItemPreferencia("Pedido Aeria #" + idPedido, 1, "BRL", pedido.getValorTotal())),
+                idPedido.toString(), new UrlsRetorno(retorno, retorno, retorno), "approved",
+                new Pagador(pedido.getCliente().getUsuario().getEmail()), new MetodosPreferencia(excluidos, parcelas));
+        String chave = "checkout-pro-" + idPedido + "-" + (tentativas.isEmpty() ? 0L : tentativas.getLast().getId());
+        PreferenciaGateway resposta;
+        try {
+            resposta = gateway.criarPreferencia(chave, preferencia);
+        } catch (ProcessingException | WebApplicationException e) {
+            LOG.errorf("Falha ao criar preferência no Mercado Pago para o pedido %d: %s", idPedido, e.getMessage());
+            throw new ServicoExternoIndisponivelException("O meio de pagamento está fora do ar. Tente de novo.", e);
+        }
+        if (resposta == null || resposta.id() == null || resposta.id().isBlank()
+                || resposta.initPoint() == null || resposta.initPoint().isBlank())
+            throw new ServicoExternoIndisponivelException("Mercado Pago não retornou o link de pagamento.", null);
+
+        tentativas.forEach(p -> p.setVigente(false));
+        Pagamento pagamento = new Pagamento();
+        pagamento.setPedido(pedido);
+        pagamento.setMetodo(metodo);
+        pagamento.setValor(pedido.getValorTotal());
+        pagamento.setVigente(true);
+        pagamento.setGatewayPreferenciaId(resposta.id());
+        pagamento.setStatus(StatusPagamento.PENDENTE);
+        pagamentos.persist(pagamento);
+        tentativas.add(pagamento);
+        return resposta.initPoint();
+    }
+
+    @Override
+    @Transactional
+    public Pagamento sincronizar(Long idUsuario, Long idPedido, String idPagamentoGateway) {
+        Pedido pedido = pedidoDoUsuarioComBloqueio(idUsuario, idPedido);
+        PagamentoGateway atual = consultarGateway(idPagamentoGateway, true);
+        if (!idPedido.toString().equals(atual.externalReference()))
+            throw ValidationException.of("idPagamentoGateway", "O pagamento não pertence a este pedido (back)");
+
+        Pagamento vigente = pedido.getPagamentos().stream().filter(Pagamento::isVigente).findFirst()
+                .orElseThrow(() -> new ConflitoException("Este pedido não tem um pagamento vigente."));
+        if (vigente.getGatewayTransacaoId() == null) {
+            if (pagamentos.porGateway(idPagamentoGateway) != null)
+                throw new ConflitoException("Esta transação já pertence a outra tentativa de pagamento.");
+            vigente.setGatewayTransacaoId(idPagamentoGateway);
+        } else if (!idPagamentoGateway.equals(vigente.getGatewayTransacaoId())) {
+            throw new ConflitoException("O pagamento vigente já possui outra transação.");
+        }
+        // O método do pedido também vale quando o gateway recebe saldo em conta.
+        aplicarStatus(vigente, atual);
+        return vigente;
+    }
+
+    private Pedido pedidoDoUsuarioComBloqueio(Long idUsuario, Long idPedido) {
+        Pedido pedido = pedidos.doUsuarioComBloqueio(idPedido, idUsuario);
+        if (pedido == null)
+            throw new ResourceNotFoundException("Pedido não encontrado.");
+        return pedido;
+    }
+
     // Pedido PAGO (origem INTEGRACAO), reservas confirmadas e baixa do físico (#23, RF14)
     private void aprovado(Pagamento pagamento) {
         Pedido pedido = pagamento.getPedido();
@@ -162,13 +258,24 @@ public class PagamentoServiceImpl implements PagamentoService {
             LOG.warnf("Webhook do Mercado Pago para pagamento desconhecido: %s", gatewayTransacaoId);
             return;
         }
-        MercadoPagoClient.PagamentoGateway atual;
+        pedidos.findById(pagamento.getPedido().getId(), LockModeType.PESSIMISTIC_WRITE);
+        pagamentos.getEntityManager().refresh(pagamento);
+        aplicarStatus(pagamento, consultarGateway(gatewayTransacaoId, false));
+    }
+
+    private PagamentoGateway consultarGateway(String gatewayTransacaoId, boolean sincronizacao) {
         try {
-            atual = gateway.consultar(gatewayTransacaoId);
+            return gateway.consultar(gatewayTransacaoId);
         } catch (ProcessingException | WebApplicationException e) {
+            if (sincronizacao && e instanceof WebApplicationException resposta
+                    && resposta.getResponse().getStatus() == 404)
+                throw ValidationException.of("idPagamentoGateway", "Pagamento não encontrado no Mercado Pago (back)");
             LOG.errorf("Falha de integração ao consultar o pagamento %s: %s", gatewayTransacaoId, e.getMessage());
             throw new ServicoExternoIndisponivelException("Mercado Pago fora do ar.", e);
         }
+    }
+
+    private void aplicarStatus(Pagamento pagamento, PagamentoGateway atual) {
         StatusPagamento novo = status(atual.status());
         if (novo == pagamento.getStatus() || pagamento.getStatus() != StatusPagamento.PENDENTE)
             return;

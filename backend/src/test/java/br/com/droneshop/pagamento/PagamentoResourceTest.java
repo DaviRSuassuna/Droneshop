@@ -4,22 +4,31 @@ import static br.com.droneshop.testes.Api.anonimo;
 import static br.com.droneshop.testes.Api.como;
 import static br.com.droneshop.testes.Api.given;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+
+import org.eclipse.microprofile.config.ConfigProvider;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import br.com.droneshop.testes.Dados;
 import br.com.droneshop.testes.Fixtures;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import io.restassured.response.ValidatableResponse;
 
 /**
  * #27 Pagamento via Mercado Pago sandbox com webhook (RF22, RF23, RF13, D2, D34).
@@ -28,6 +37,114 @@ import io.restassured.http.ContentType;
 @QuarkusTest
 @Tag("issue-27")
 class PagamentoResourceTest {
+
+    @ParameterizedTest
+    @CsvSource({"1, bank_transfer", "2, credit_card", "3, ticket"})
+    void preferenciaUsaMetodoEValorTotalDoPedido(long metodo, String tipo) {
+        Fixtures.Cliente cliente = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(300.0, 10).id();
+        long pedido = Fixtures.pedidoPendente(cliente, produto, 2, metodo);
+        var dados = given().when().get("/pedidos/{id}", pedido).then().statusCode(200).extract().jsonPath();
+        float total = dados.getFloat("valorTotal");
+        String url = iniciarCheckoutPro(cliente, pedido).statusCode(200)
+                .body("urlPagamento", startsWith("https://pagamento.example/pref-"))
+                .extract().path("urlPagamento");
+        String idPreferencia = url.substring(url.lastIndexOf('/') + 1);
+        String retorno = ConfigProvider.getConfig().getValue("aeria.loja.url", String.class)
+                .replaceFirst("/+$", "") + "/pedido-confirmado/" + pedido;
+        var excluidos = List.of("bank_transfer", "credit_card", "ticket", "prepaid_card", "debit_card",
+                "digital_currency").stream().filter(t -> !t.equals(tipo)).toArray(String[]::new);
+        anonimo().when().get("/mercadopago-falso/teste/preferencias/{id}", idPreferencia).then()
+                .statusCode(200)
+                .body("external_reference", equalTo(Long.toString(pedido)))
+                .body("payer.email", equalTo(cliente.email()))
+                .body("auto_return", equalTo("approved"))
+                .body("back_urls", equalTo(Map.of("success", retorno, "failure", retorno, "pending", retorno)))
+                .body("items", hasSize(1))
+                .body("items[0].title", equalTo("Pedido Aeria #" + pedido))
+                .body("items[0].currency_id", equalTo("BRL"))
+                .body("items[0].quantity", equalTo(1))
+                .body("items[0].unit_price", equalTo(total))
+                .body("payment_methods.excluded_payment_types.id", containsInAnyOrder(excluidos))
+                .body("payment_methods.installments", metodo == Fixtures.CARTAO
+                        ? equalTo(dados.getInt("parcelas")) : nullValue());
+        given().when().get("/pedidos/{id}/pagamentos", pedido).then().statusCode(200)
+                .body("$", hasSize(1))
+                .body("[0].vigente", equalTo(true))
+                .body("[0].status.nome", equalTo("PENDENTE"))
+                .body("[0].gatewayTransacaoId", nullValue());
+    }
+
+    @Test
+    void checkoutProESincronizacaoExigemDonoECheckoutProRejeitaPedidoPago() {
+        Fixtures.Cliente dono = Fixtures.novoCliente();
+        Fixtures.Cliente outro = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(300.0, 10).id();
+        long pedido = Fixtures.pedidoPendente(dono, produto, 1, Fixtures.CARTAO);
+        iniciarCheckoutPro(outro, pedido).statusCode(404);
+        sincronizar(outro, pedido, "123").statusCode(404);
+
+        Fixtures.pagarComCartao(dono, pedido, MercadoPagoFalso.CARTAO_APROVADO).then().statusCode(200);
+        iniciarCheckoutPro(dono, pedido).statusCode(409);
+    }
+
+    @Test
+    void sincronizacaoAprovaUmaVezMesmaTransacaoMesmoComSaldoEmConta() {
+        Fixtures.Cliente cliente = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(300.0, 10).id();
+        long pedido = Fixtures.pedidoPendente(cliente, produto, 2, Fixtures.PIX);
+        iniciarCheckoutPro(cliente, pedido).statusCode(200);
+        String transacao = registrarTransacao(pedido, "approved");
+        Integer id = sincronizar(cliente, pedido, transacao).statusCode(200)
+                .body("status.nome", equalTo("APROVADO"))
+                .body("metodo.nome", equalTo("PIX"))
+                .body("gatewayTransacaoId", equalTo(transacao))
+                .extract().path("id");
+        sincronizar(cliente, pedido, transacao).statusCode(200)
+                .body("status.nome", equalTo("APROVADO")).body("id", equalTo(id));
+        given().when().get("/pedidos/{id}", pedido).then().statusCode(200).body("status.nome", equalTo("PAGO"));
+        given().queryParam("idProduto", produto).queryParam("idTipo", Fixtures.MOV_SAIDA).when()
+                .get("/estoque/movimentos").then().statusCode(200).body("totalItems", equalTo(1));
+        org.junit.jupiter.api.Assertions.assertEquals(8, estoque(produto));
+    }
+
+    @Test
+    void rejeitaTransacaoDeOutroPedidoESincronizacaoPendenteHabilitaWebhook() {
+        Fixtures.Cliente cliente = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(300.0, 10).id();
+        long pedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.BOLETO);
+        long outroPedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.BOLETO);
+        iniciarCheckoutPro(cliente, pedido).statusCode(200);
+        sincronizar(cliente, pedido, registrarTransacao(outroPedido, "approved")).statusCode(400)
+                .body("errors.field", hasItem("idPagamentoGateway"));
+
+        String transacao = registrarTransacao(pedido, "pending");
+        sincronizar(cliente, pedido, transacao).statusCode(200)
+                .body("status.nome", equalTo("PENDENTE"))
+                .body("gatewayTransacaoId", equalTo(transacao));
+        anonimo().contentType(ContentType.JSON).body(Map.of("status", "approved"))
+                .when().post("/mercadopago-falso/teste/{id}/status", transacao).then().statusCode(204);
+        webhook(transacao);
+        given().when().get("/pedidos/{id}", pedido).then().statusCode(200).body("status.nome", equalTo("PAGO"));
+    }
+
+    private static ValidatableResponse iniciarCheckoutPro(Fixtures.Cliente cliente, long pedido) {
+        return como(cliente.token()).when().post("/pedidos/{id}/pagamentos/checkout-pro", pedido).then();
+    }
+
+    private static ValidatableResponse sincronizar(Fixtures.Cliente cliente, long pedido, String transacao) {
+        return como(cliente.token()).contentType(ContentType.JSON).body(Map.of("idPagamentoGateway", transacao))
+                .when().post("/pedidos/{id}/pagamentos/sincronizar", pedido).then();
+    }
+
+    private static String registrarTransacao(long pedido, String status) {
+        String id = UUID.randomUUID().toString();
+        anonimo().contentType(ContentType.JSON)
+                .body(Map.of("status", status, "external_reference", Long.toString(pedido),
+                        "payment_type_id", "account_money"))
+                .when().post("/mercadopago-falso/teste/pagamentos/{id}", id).then().statusCode(204);
+        return id;
+    }
 
     @Test
     void semTokenDa401() {
