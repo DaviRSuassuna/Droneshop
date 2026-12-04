@@ -4,11 +4,14 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
+import br.com.droneshop.atendimento.dto.AvaliacaoDTOs;
 import br.com.droneshop.atendimento.dto.AvaliacaoDTOs.AvaliacaoRequestDTO;
 import br.com.droneshop.atendimento.dto.AvaliacaoDTOs.AvaliacaoResponseDTO;
 import br.com.droneshop.atendimento.dto.AvaliacaoDTOs.AvaliacoesProdutoDTO;
+import br.com.droneshop.atendimento.model.AnexoAtendimento;
 import br.com.droneshop.atendimento.model.Avaliacao;
 import br.com.droneshop.atendimento.model.StatusModeracao;
+import br.com.droneshop.atendimento.repository.AnexoAtendimentoRepository;
 import br.com.droneshop.atendimento.repository.AvaliacaoRepository;
 import br.com.droneshop.catalogo.model.Produto;
 import br.com.droneshop.catalogo.model.StatusProduto;
@@ -34,6 +37,12 @@ public class AvaliacaoServiceImpl implements AvaliacaoService {
     @Inject
     AvaliacaoRepository avaliacoes;
 
+    @Inject
+    AnexoService anexoService;
+
+    @Inject
+    AnexoAtendimentoRepository anexos;
+
     private Produto ativo(String slug) {
         return em.createQuery("select p from Produto p where p.slug = :s and p.status = :st", Produto.class)
                 .setParameter("s", slug).setParameter("st", StatusProduto.ATIVO).getResultStream().findFirst()
@@ -58,22 +67,45 @@ public class AvaliacaoServiceImpl implements AvaliacaoService {
         a.setCliente(cliente);
         a.setNota(dto.nota());
         a.setComentario(Textos.nuloSeVazio(dto.comentario()));
+        a.setTitulo(Textos.nuloSeVazio(dto.titulo()));
+        a.setUsoPrincipal(Textos.nuloSeVazio(dto.usoPrincipal()));
         a.setCompraVerificada(entregues > 0);
         a.setStatus(StatusModeracao.PENDENTE);
         avaliacoes.persist(a);
-        return AvaliacaoResponseDTO.from(a);
+        List<AnexoAtendimento> ligados = anexoService.vincular(dto.idsAnexos(), cliente, x -> x.setAvaliacao(a));
+        return AvaliacaoResponseDTO.from(a, anexosDto(ligados));
     }
 
     @Override
     @Transactional
     public AvaliacoesProdutoDTO aprovadas(String slug) {
+        return aprovadas(slug, false);
+    }
+
+    @Override
+    @Transactional
+    public AvaliacoesProdutoDTO aprovadas(String slug, boolean somenteEsta) {
         Produto produto = ativo(slug);
-        List<Avaliacao> itens = avaliacoes.list("produto.id = ?1 and status = ?2", Sort.descending("id"),
-                produto.getId(), StatusModeracao.APROVADA);
+        List<Avaliacao> doGrupo = produto.getGrupo() == null
+                ? avaliacoes.list("produto.id = ?1 and status = ?2", Sort.descending("id"), produto.getId(),
+                        StatusModeracao.APROVADA)
+                : avaliacoes.list("produto.grupo.id = ?1 and status = ?2", Sort.descending("id"),
+                        produto.getGrupo().getId(), StatusModeracao.APROVADA);
+        List<Avaliacao> doProduto = doGrupo.stream().filter(a -> a.getProduto().getId().equals(produto.getId())).toList();
+        List<Avaliacao> itens = somenteEsta ? doProduto : doGrupo;
         Double media = itens.isEmpty() ? null
                 : BigDecimal.valueOf(itens.stream().mapToInt(Avaliacao::getNota).average().orElse(0))
                         .setScale(1, RoundingMode.HALF_UP).doubleValue();
-        return new AvaliacoesProdutoDTO(media, itens.size(), itens.stream().map(AvaliacaoResponseDTO::from).toList());
+        List<Long> distribuicao = java.util.stream.IntStream.iterate(5, n -> n >= 1, n -> n - 1)
+                .mapToObj(n -> itens.stream().filter(a -> a.getNota() == n).count()).toList();
+        return new AvaliacoesProdutoDTO(media, itens.size(),
+                itens.stream().map(a -> AvaliacaoResponseDTO.from(a, anexosDto(anexos.daAvaliacao(a.getId())))).toList(),
+                doProduto.size(), doGrupo.size(), distribuicao);
+    }
+
+    private static List<AvaliacaoDTOs.Anexo> anexosDto(List<AnexoAtendimento> lista) {
+        return lista.stream().map(x -> new AvaliacaoDTOs.Anexo(x.getNomeOriginal(), x.getUrl(), x.getContentType()))
+                .toList();
     }
 
     @Override

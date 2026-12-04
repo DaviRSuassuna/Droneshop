@@ -1,11 +1,11 @@
 import { DOCUMENT, DestroyRef, Directive, ElementRef, afterNextRender, inject } from '@angular/core';
-import { reduzirMovimento } from './reduzir-movimento';
 
 /**
  * 1. Blur Reveal (protótipo: spell.js): o título entra palavra por palavra quando aparece na tela.
  * Uso: <h1 appBlurReveal>Falcon <br />X2 <span>Pro</span></h1>. Só para texto fixo: a diretiva
  * troca os nós de texto por <span class="sp-w">, então não use com interpolação que muda.
- * Com "reduzir movimento" o texto fica como está. Estilo: styles/efeitos/_blur-reveal.scss.
+ * Anima mesmo com "reduzir movimento" ligado, como o protótipo (DESIGN.md, Movimento).
+ * Estilo: styles/efeitos/_blur-reveal.scss.
  */
 @Directive({ selector: '[appBlurReveal]' })
 export class BlurRevealDirective {
@@ -16,7 +16,6 @@ export class BlurRevealDirective {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       const janela = this.doc.defaultView;
-      if (reduzirMovimento(janela)) return;
       const host = this.el.nativeElement;
       // leitor de tela lê o título inteiro, não palavra por palavra
       host.setAttribute('aria-label', (host.textContent ?? '').replace(/\s+/g, ' ').trim());

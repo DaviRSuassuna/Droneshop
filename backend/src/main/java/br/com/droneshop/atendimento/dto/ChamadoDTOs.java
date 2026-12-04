@@ -20,7 +20,9 @@ public final class ChamadoDTOs {
     public record ChamadoRequestDTO(
             @NotBlank(message = "Informe o assunto (back)") @Size(max = 150, message = "Assunto com até 150 caracteres (back)") String assunto,
             Long idPedido,
-            @NotBlank(message = "Escreva a mensagem (back)") @Size(max = 5000, message = "Mensagem com até 5000 caracteres (back)") String mensagem) {
+            @NotBlank(message = "Escreva a mensagem (back)") @Size(max = 5000, message = "Mensagem com até 5000 caracteres (back)") String mensagem,
+            // fotos ou vídeo enviados antes em POST /conta/anexos (protótipo suporte.html)
+            List<Long> idsAnexos) {
     }
 
     public record MensagemRequestDTO(
@@ -33,9 +35,13 @@ public final class ChamadoDTOs {
     public record Ref(Long id, String nome) {
     }
 
-    public record MensagemResponseDTO(Long id, TipoAutorMensagem tipoAutor, String texto, LocalDateTime dataCadastro) {
+    public record MensagemResponseDTO(Long id, TipoAutorMensagem tipoAutor, String texto, LocalDateTime dataCadastro,
+            List<AvaliacaoDTOs.Anexo> anexos) {
         public static MensagemResponseDTO from(MensagemChamado m) {
-            return new MensagemResponseDTO(m.getId(), m.getTipoAutor(), m.getTexto(), m.getDataCadastro());
+            return new MensagemResponseDTO(m.getId(), m.getTipoAutor(), m.getTexto(), m.getDataCadastro(),
+                    m.getAnexos().stream()
+                            .map(a -> new AvaliacaoDTOs.Anexo(a.getNomeOriginal(), a.getUrl(), a.getContentType()))
+                            .toList());
         }
     }
 

@@ -16,6 +16,8 @@ export interface PerguntaFrequente {
 export interface TemaSuporte {
   id: string;
   titulo: string;
+  /** Ícone do sprite da loja (i-truck, i-shield...), como no protótipo. */
+  icone: string;
   resumo: (p: PrazosLoja) => string;
   perguntas: PerguntaFrequente[];
 }
@@ -30,6 +32,7 @@ export const PRAZOS_PADRAO: PrazosLoja = { prazoArrependimentoDias: 7, freteReve
 export const TEMAS: TemaSuporte[] = [
   {
     id: 'pedidos',
+    icone: 'truck',
     titulo: 'Pedidos e entrega',
     resumo: () => 'Prazos, rastreio, alteração de endereço',
     perguntas: [
@@ -52,6 +55,7 @@ export const TEMAS: TemaSuporte[] = [
   },
   {
     id: 'trocas',
+    icone: 'x',
     titulo: 'Trocas e devoluções',
     resumo: (p) => `${p.prazoArrependimentoDias} dias para desistir da compra`,
     perguntas: [
@@ -69,6 +73,7 @@ export const TEMAS: TemaSuporte[] = [
   },
   {
     id: 'garantia',
+    icone: 'shield',
     titulo: 'Garantia e reparo',
     resumo: () => '12 meses e como abrir um chamado',
     perguntas: [
@@ -86,6 +91,7 @@ export const TEMAS: TemaSuporte[] = [
   },
   {
     id: 'anac',
+    icone: 'doc',
     titulo: 'Regras ANAC e SISANT',
     resumo: () => 'Cadastro da aeronave e limites de voo',
     perguntas: [
@@ -103,6 +109,7 @@ export const TEMAS: TemaSuporte[] = [
   },
   {
     id: 'baterias',
+    icone: 'lock',
     titulo: 'Baterias e transporte',
     resumo: () => 'Cuidados, armazenamento e viagem aérea',
     perguntas: [
@@ -120,6 +127,7 @@ export const TEMAS: TemaSuporte[] = [
   },
   {
     id: 'firmware',
+    icone: 'clock',
     titulo: 'Firmware e apps',
     resumo: () => 'Atualização, calibração e erros comuns',
     perguntas: [

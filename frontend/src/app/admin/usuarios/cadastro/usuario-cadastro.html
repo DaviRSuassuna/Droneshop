@@ -171,6 +171,10 @@
                 >
               </div>
             </div>
+            @if (!modoEdicao()) {
+              <label class="toggle" style="margin-top: 8px"><input type="checkbox" formControlName="enviarConvite" />Enviar convite ao criar</label>
+              <label class="toggle" style="margin-top: 8px"><input type="checkbox" formControlName="exigirDoisFatores" />Exigir 2FA no primeiro acesso</label>
+            }
           </div>
         </section>
         @if (camposObrigatoriosPendentes().length > 0) {

@@ -32,6 +32,10 @@ export interface Promocao {
   valorDesconto: number | null;
   valorMinimoCarrinho: number | null;
   ativa: boolean;
+  encerrarSemEstoque: boolean;
+  exibirEmOfertas: boolean;
+  seloOferta: boolean;
+  destaqueHome: boolean;
   situacao: 'VIGENTE' | 'AGENDADA' | 'ENCERRADA' | 'INATIVA' | string;
   produtos: ProdutoPromocao[];
 }
@@ -46,5 +50,9 @@ export interface PromocaoDTO {
   valorDesconto: number | null;
   valorMinimoCarrinho: number | null;
   ativa: boolean;
+  encerrarSemEstoque?: boolean;
+  exibirEmOfertas?: boolean;
+  seloOferta?: boolean;
+  destaqueHome?: boolean;
   idsProdutos: number[];
 }

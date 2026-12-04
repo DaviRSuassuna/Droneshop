@@ -168,18 +168,19 @@ public class DashboardServiceImpl implements DashboardService {
     // receita = quantidade x preço congelado do item (RN06)
     private List<DashboardResponseDTO.MaisVendido> maisVendidos(LocalDateTime inicio, LocalDateTime fim,
             BigDecimal faturamento) {
-        return em.createQuery("select i.produto.id, i.produto.nome, i.produto.sku, sum(i.quantidade),"
+        return em.createQuery("select i.produto.id, i.produto.nome, i.produto.sku, i.produto.imagemPrincipal, sum(i.quantidade),"
                 + " sum(i.quantidade * i.precoUnitarioCongelado) from ItemPedido i where i.pedido.status in :s"
                 + " and i.pedido.dataCadastro >= :i and i.pedido.dataCadastro < :f"
-                + " group by i.produto.id, i.produto.nome, i.produto.sku"
+                + " group by i.produto.id, i.produto.nome, i.produto.sku, i.produto.imagemPrincipal"
                 + " order by sum(i.quantidade * i.precoUnitarioCongelado) desc", Object[].class)
                 .setParameter("s", FATURADOS).setParameter("i", inicio).setParameter("f", fim)
                 .setMaxResults(5).getResultList().stream()
                 .map(l -> {
-                    BigDecimal receita = ((BigDecimal) l[4]).setScale(2, RoundingMode.HALF_UP);
+                    BigDecimal receita = ((BigDecimal) l[5]).setScale(2, RoundingMode.HALF_UP);
                     return new DashboardResponseDTO.MaisVendido(
-                            new DashboardResponseDTO.ProdutoVendido((Long) l[0], (String) l[1], (String) l[2]),
-                            ((Number) l[3]).longValue(), receita, participacao(receita, faturamento));
+                            new DashboardResponseDTO.ProdutoVendido((Long) l[0], (String) l[1], (String) l[2],
+                                    (String) l[3]),
+                            ((Number) l[4]).longValue(), receita, participacao(receita, faturamento));
                 }).toList();
     }
 

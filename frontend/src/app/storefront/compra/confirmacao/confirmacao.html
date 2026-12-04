@@ -60,6 +60,11 @@
           <div class="items">
             @for (i of p.itens; track i.id) {
               <div class="item sm">
+                <span class="stage"
+                  >@if (i.produto.imagemPrincipal; as foto) {
+                    <img [src]="foto" alt="" loading="lazy" />
+                  }</span
+                >
                 <div>
                   <h3>{{ i.produto.nome }}</h3>
                   <div class="meta">{{ i.produto.sku }} · {{ i.quantidade }} un</div>
@@ -75,7 +80,7 @@
           <div class="ph2"><h2>Pagamento e entrega</h2></div>
           <div class="sum">
             <div>
-              <span>Forma de pagamento</span><span>{{ metodo() }}</span>
+              <span>Forma de pagamento</span><span>{{ formaPagamento() }}</span>
             </div>
             <div>
               <span>Subtotal</span><span class="num">{{ reais(p.valorProdutos) }}</span>
@@ -101,7 +106,7 @@
                 {{ e.destinatario }}<br />{{ e.logradouro }}, {{ e.numero
                 }}{{ e.complemento ? ', ' + e.complemento : '' }}<br />{{ e.bairro }} ·
                 {{ e.cidade }} / {{ e.uf }} ·
-                {{ e.cep }}
+                {{ e.cep | cep }}
               </p>
               @if (p.entrega; as en) {
                 <p class="prev">Previsão: até {{ en.prazoCongeladoDias }} dias úteis</p>

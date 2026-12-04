@@ -20,6 +20,8 @@ public final class CupomCalculo {
     public static final String LIMITE_TOTAL = "LIMITE_TOTAL_ATINGIDO";
     public static final String LIMITE_CLIENTE = "LIMITE_POR_CLIENTE_ATINGIDO";
     public static final String SEM_ITENS = "SEM_ITENS_ELEGIVEIS";
+    public static final String PRIMEIRO_PEDIDO = "SOMENTE_PRIMEIRO_PEDIDO";
+    public static final String NAO_ACUMULA = "NAO_ACUMULA_COM_PROMOCAO";
 
     private CupomCalculo() {
     }
@@ -48,6 +50,15 @@ public final class CupomCalculo {
      */
     public static BigDecimal desconto(Cupom c, List<ItemCarrinho> itens, long usosTotais, Long usosDoCliente,
             LocalDateTime agora) {
+        return desconto(c, itens, usosTotais, usosDoCliente, false, java.util.Set.of(), agora);
+    }
+
+    /**
+     * Com as opções do cupom: jaComprou recusa o cupom de primeiro pedido; emPromocao (ids dos
+     * produtos em promoção vigente) sai da base quando o cupom não acumula com promoções.
+     */
+    public static BigDecimal desconto(Cupom c, List<ItemCarrinho> itens, long usosTotais, Long usosDoCliente,
+            boolean jaComprou, java.util.Set<Long> emPromocao, LocalDateTime agora) {
         if (c == null || !c.isAtivo())
             throw new CupomRecusadoException(INEXISTENTE, "Cupom não encontrado.");
         if (agora.isBefore(c.getDataInicio()) || (c.getDataFim() != null && agora.isAfter(c.getDataFim())))
@@ -60,7 +71,16 @@ public final class CupomCalculo {
             throw new CupomRecusadoException(LIMITE_TOTAL, "Este cupom já foi usado o máximo de vezes.");
         if (usosDoCliente != null && c.getLimitePorCliente() != null && usosDoCliente >= c.getLimitePorCliente())
             throw new CupomRecusadoException(LIMITE_CLIENTE, "Você já usou este cupom.");
-        BigDecimal base = itens.stream().filter(i -> elegivel(c, i.getProduto()))
+        if (c.isPrimeiroPedido() && jaComprou)
+            throw new CupomRecusadoException(PRIMEIRO_PEDIDO, "Este cupom vale só para o primeiro pedido.");
+        List<ItemCarrinho> elegiveis = itens.stream().filter(i -> elegivel(c, i.getProduto())).toList();
+        if (elegiveis.isEmpty())
+            throw new CupomRecusadoException(SEM_ITENS, "Nenhum item do carrinho vale para este cupom.");
+        if (!c.isAcumulaComPromocoes())
+            elegiveis = elegiveis.stream().filter(i -> !emPromocao.contains(i.getProduto().getId())).toList();
+        if (elegiveis.isEmpty())
+            throw new CupomRecusadoException(NAO_ACUMULA, "Este cupom não vale para itens já em promoção.");
+        BigDecimal base = elegiveis.stream()
                 .map(i -> i.getPrecoUnitarioMomento().multiply(BigDecimal.valueOf(i.getQuantidade())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (base.signum() == 0)

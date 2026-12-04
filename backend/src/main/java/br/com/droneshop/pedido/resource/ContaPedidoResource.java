@@ -6,6 +6,7 @@ import br.com.droneshop.identidade.resource.UsuarioAtual;
 
 import br.com.droneshop.dto.PageResponse;
 import br.com.droneshop.exception.ResourceNotFoundException;
+import br.com.droneshop.pedido.dto.HistoricoStatusPedidoResponseDTO;
 import br.com.droneshop.pedido.dto.NotaFiscalResponseDTO;
 import br.com.droneshop.pedido.dto.PedidoListagemResponseDTO;
 import br.com.droneshop.pedido.dto.RastreioResponseDTO;
@@ -66,6 +67,17 @@ public class ContaPedidoResource {
     @Transactional
     public PedidoResponseDTO buscar(@PathParam("id") Long id) {
         return PedidoResponseMapper.toResponse(doCliente(id));
+    }
+
+    // Linha do tempo do pedido para o cliente: sem o autor das mudanças manuais
+    @GET
+    @Path("{id}/historico")
+    @Transactional
+    public List<HistoricoStatusPedidoResponseDTO> historico(@PathParam("id") Long id) {
+        return doCliente(id).getHistorico().stream().map(PedidoResponseMapper::toHistorico)
+                .map(h -> new HistoricoStatusPedidoResponseDTO(h.statusAnterior(), h.statusNovo(), h.origem(), null,
+                        h.observacao(), h.dataCadastro()))
+                .toList();
     }
 
     @GET

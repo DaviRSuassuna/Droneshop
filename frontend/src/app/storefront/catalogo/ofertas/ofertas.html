@@ -14,6 +14,9 @@
           <a class="btn p" href="#todas">Ver ofertas</a
           ><a class="btn" routerLink="/empresas">Condições para empresas</a>
         </div>
+        @for (c of cupons(); track c.codigo) {
+          <p class="cupom-oferta"><span class="chip">{{ c.codigo }}</span> {{ textoCupom(c) }}</p>
+        }
         @if (fim()) {
           <div class="count" aria-label="Tempo restante">
             <div>
@@ -36,11 +39,28 @@
           <div class="row">
             <span class="lbl">Oferta relâmpago</span><span class="chip">−{{ desconto(d) }}%</span>
           </div>
-          <div class="stage"></div>
+          <div class="stage">
+            @if (helices(d); as m) {
+              <app-drone-helices [modelo]="m" [alt]="d.produto.nome" />
+            } @else if (d.produto.imagemPrincipal) {
+              <img [src]="d.produto.imagemPrincipal" [alt]="d.produto.nome" />
+            }
+          </div>
           <h2>{{ d.produto.nome }}</h2>
+          @if (d.produto.resumo) {
+            <div class="sub">{{ d.produto.resumo }}</div>
+          }
           <div class="pr">
             {{ d.precoPor | preco }}<s>{{ d.precoDe | preco }}</s>
           </div>
+          <div class="cond">{{ condicoes(d.precoPor) }}</div>
+          @if (vendido(d); as v) {
+            <div class="bar"><i [style.width.%]="v.pct"></i></div>
+            <div class="row">
+              <span>{{ v.pct }}% vendido</span
+              ><span>{{ v.resta === 1 ? 'Resta 1 unidade' : 'Restam ' + v.resta + ' unidades' }} neste preço</span>
+            </div>
+          }
           <div style="display: flex; gap: 8px; margin-top: 10px">
             <a class="btn p" style="flex: 1" [routerLink]="['/produto', d.produto.slug]"
               >Comprar agora</a
@@ -53,14 +73,14 @@
   <div class="wrap">
     <div class="ostats">
       <div>
-        <span class="lbl">Desconto máximo</span><b>{{ descontoMaximo() }}%</b>
+        <span class="lbl">Desconto máximo</span><b [appContar]="descontoMaximo()" sufixo="%"></b>
       </div>
       <div>
-        <span class="lbl">Produtos em oferta</span><b>{{ ofertas().length }}</b>
+        <span class="lbl">Produtos em oferta</span><b [appContar]="ofertas().length"></b>
       </div>
       <div>
         <span class="lbl">Duração da campanha</span
-        ><b>{{ fim() ? restante().dias + ' dias' : '—' }}</b>
+        ><b [appContar]="diasRestantes()" sufixo=" dias"></b>
       </div>
     </div>
   </div>
@@ -73,7 +93,12 @@
     </div>
     <div class="pgrid">
       @for (o of ofertas(); track o.produto.id) {
-        <article appPcard [produto]="card(o)" [precoDe]="o.precoDe"></article>
+        <article
+          appPcard
+          [produto]="card(o)"
+          [precoDe]="o.precoDe"
+          [selo]="desconto(o) ? '−' + desconto(o) + '%' : null"
+        ></article>
       }
     </div>
   </section>

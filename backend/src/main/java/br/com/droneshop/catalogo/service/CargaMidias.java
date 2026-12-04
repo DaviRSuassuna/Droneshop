@@ -3,6 +3,7 @@ package br.com.droneshop.catalogo.service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.Map;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
@@ -45,6 +46,17 @@ public class CargaMidias {
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d22.webp",
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d23.webp");
 
+    /**
+     * Produtos com a mesma foto: o arquivo do produto (chave) é gravado a partir de outra foto de
+     * midias-carga/ (valor). Cada produto continua com o seu arquivo no armazenamento, para a exclusão
+     * de uma mídia não apagar a foto de outro; só o repositório guarda uma cópia.
+     */
+    static final Map<String, String> MESMA_FOTO = Map.of(
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d02.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d01.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d03.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d01.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d05.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d04.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d15.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d13.webp");
+
     @Inject
     MidiaProdutoService midias;
 
@@ -52,7 +64,7 @@ public class CargaMidias {
         int gravados = 0;
         for (String nome : ARQUIVOS) {
             try (InputStream in = Thread.currentThread().getContextClassLoader()
-                    .getResourceAsStream(PASTA + nome)) {
+                    .getResourceAsStream(PASTA + MESMA_FOTO.getOrDefault(nome, nome))) {
                 if (in == null) {
                     Log.warnf("Foto da carga ausente: %s", nome);
                     continue;

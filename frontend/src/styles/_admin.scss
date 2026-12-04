@@ -194,7 +194,6 @@ td.r,th.r{text-align:right}
   .ph h1{font-size:28px}
 }
 @media (max-width:480px){.kpi strong{font-size:32px}.tabs{display:none}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ---- componentes adicionais (telas 5 a 20) ---- */
 div.info{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;margin-bottom:14px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);font-size:13px;color:var(--ink2)}

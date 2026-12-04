@@ -7,13 +7,13 @@
     </div>
     <div class="acts">
       <button class="btn" type="button" (click)="exportarCsv()" [disabled]="carregando()">
-        Exportar CSV</button
-      ><a class="btn p" routerLink="/admin/marcas/novo">Nova marca</a>
+        <svg class="ico" aria-hidden="true"><use href="#i-down" /></svg>Exportar CSV</button
+      ><a class="btn p" routerLink="/admin/marcas/novo"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Nova marca</a>
     </div>
   </div>
   <div class="toolbar">
     <label class="field-s grow"
-      ><input
+      ><svg class="ico" aria-hidden="true"><use href="#i-search" /></svg><input
         type="search"
         placeholder="Buscar por nome"
         aria-label="Buscar"

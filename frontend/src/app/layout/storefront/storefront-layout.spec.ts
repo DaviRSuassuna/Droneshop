@@ -22,6 +22,7 @@ describe('StorefrontLayout', () => {
       'app-storefront-nav',
       'router-outlet',
       'app-storefront-footer',
+      'div',
     ]);
   });
 });

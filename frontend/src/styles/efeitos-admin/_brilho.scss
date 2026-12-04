@@ -27,8 +27,3 @@ app-admin-layout main .card::before {
 app-admin-layout main .card:hover::before {
   opacity: 1;
 }
-@media (prefers-reduced-motion: reduce) {
-  app-admin-layout main .card::before {
-    transition: none;
-  }
-}

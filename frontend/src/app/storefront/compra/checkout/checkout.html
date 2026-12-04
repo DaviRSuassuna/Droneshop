@@ -24,7 +24,7 @@
                   <b>{{ e.apelido || 'Endereço' }}{{ e.principal ? ' · principal' : '' }}</b>
                   <span
                     >{{ linhaEndereco(e) }}<br />{{ e.bairro }} · {{ e.municipio.nome }} /
-                    {{ e.municipio.estado.sigla }} · {{ e.cep }}</span
+                    {{ e.municipio.estado.sigla }} · {{ e.cep | cep }}</span
                   >
                 </div>
               </label>
@@ -74,7 +74,7 @@
               [checked]="metodo() === METODO.CARTAO"
               (change)="metodo.set(METODO.CARTAO)"
             />
-            <div><b>Cartão de crédito</b><span>cartão salvo na sua conta</span></div>
+            <div><b>Cartão de crédito</b><span>{{ maxParcelas() > 1 ? 'até ' + maxParcelas() + '× sem juros' : 'à vista' }}</span></div>
           </label>
           <label class="choice">
             <input
@@ -83,7 +83,7 @@
               [checked]="metodo() === METODO.PIX"
               (change)="metodo.set(METODO.PIX)"
             />
-            <div><b>Pix</b><span>aprovação na hora</span></div>
+            <div><b>Pix</b><span>5% de desconto</span></div>
           </label>
           <label class="choice">
             <input
@@ -103,30 +103,93 @@
                 <select
                   id="cartao"
                   [value]="idCartao() ?? ''"
-                  (change)="idCartao.set(+$any($event.target).value)"
+                  (change)="idCartao.set(+$any($event.target).value || null)"
                 >
                   @for (c of cartoes(); track c.id) {
                     <option [value]="c.id">
                       {{ c.bandeira || 'Cartão' }} final {{ c.ultimosDigitos }}
                     </option>
                   }
+                  <option value="">Outro cartão</option>
                 </select>
               </div>
-            } @else {
-              <p class="formnote">
-                Nenhum cartão salvo.
-                <a class="tlink" routerLink="/conta/pagamentos">Cadastrar cartão</a>
-              </p>
             }
+            @if (!idCartao()) {
+              <div class="f w4">
+                <label for="ccn">Número do cartão <span class="req">*</span></label>
+                <input
+                  id="ccn"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="cc-number"
+                  placeholder="0000 0000 0000 0000"
+                  [value]="cartaoNovo().numero"
+                  (input)="campoCartao('numero', $any($event.target).value)"
+                />
+              </div>
+              <div class="f w1">
+                <label for="val">Validade <span class="req">*</span></label>
+                <input
+                  id="val"
+                  type="text"
+                  autocomplete="cc-exp"
+                  placeholder="MM/AA"
+                  [value]="cartaoNovo().validade"
+                  (input)="campoCartao('validade', $any($event.target).value)"
+                />
+              </div>
+              <div class="f w1">
+                <label for="cvv">CVV <span class="req">*</span></label>
+                <input
+                  id="cvv"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="cc-csc"
+                  placeholder="123"
+                  [value]="cartaoNovo().cvv"
+                  (input)="campoCartao('cvv', $any($event.target).value)"
+                />
+              </div>
+              <div class="f">
+                <label for="nm">Nome impresso no cartão <span class="req">*</span></label>
+                <input
+                  id="nm"
+                  type="text"
+                  autocomplete="cc-name"
+                  placeholder="Como está no cartão"
+                  [value]="cartaoNovo().nome"
+                  (input)="campoCartao('nome', $any($event.target).value)"
+                />
+              </div>
+              <div class="f">
+                <label for="cpf">CPF do titular <span class="req">*</span></label>
+                <input
+                  id="cpf"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="000.000.000-00"
+                  [value]="cartaoNovo().cpf"
+                  (input)="campoCartao('cpf', $any($event.target).value)"
+                />
+              </div>
+            }
+            <div class="f w6">
+              <label for="parc">Parcelamento <span class="req">*</span></label>
+              <select id="parc" [value]="parcelas() ?? maxParcelas()" (change)="parcelas.set(+$any($event.target).value)">
+                @for (o of opcoesParcelas(); track o.n) {
+                  <option [value]="o.n">{{ o.rotulo }}</option>
+                }
+              </select>
+            </div>
           </div>
         } @else if (metodo() === METODO.PIX) {
           <div class="panel pgbox">
-            <b class="b5">Total no Pix: {{ reais(total()) }}</b>
+            <b class="b5">Total no Pix: {{ reais(totalNoPix()) }}</b>
             <p class="formnote">O QR Code aparece depois de confirmar. Aprovação na hora.</p>
           </div>
         } @else {
           <div class="panel pgbox">
-            <b class="b5">Boleto de {{ reais(total()) }}</b>
+            <b class="b5">Boleto de {{ reais(bruto()) }}</b>
             <p class="formnote">
               Vence em 3 dias. O pedido é separado após a compensação, em até 2 dias úteis.
             </p>
@@ -144,6 +207,11 @@
         <div class="items">
           @for (i of carrinho()?.itens ?? []; track i.id) {
             <div class="item sm">
+              <a class="stage" [routerLink]="['/produto', i.produto.slug]" [attr.aria-label]="i.produto.nome"
+                >@if (i.produto.imagemPrincipal; as foto) {
+                  <img [src]="foto" alt="" loading="lazy" />
+                }</a
+              >
               <div>
                 <h3>{{ i.produto.nome }}</h3>
                 <div class="meta">{{ i.quantidade }} un</div>
@@ -156,6 +224,11 @@
           <div>
             <span>Subtotal</span><span class="num">{{ reais(carrinho()?.subtotal) }}</span>
           </div>
+          @if (carrinho()?.promocoes) {
+            <div class="neg">
+              <span>Promoções</span><span class="num">− {{ reais(carrinho()?.promocoes ?? 0) }}</span>
+            </div>
+          }
           @if (carrinho()?.cupom; as cupom) {
             <div class="neg">
               <span>Cupom {{ cupom.codigo }}</span
@@ -165,6 +238,11 @@
           <div>
             <span>Frete</span><span class="num">{{ frete() ? reais(frete()) : 'Grátis' }}</span>
           </div>
+          @if (descontoPix()) {
+            <div class="neg">
+              <span>Desconto Pix</span><span class="num">− {{ reais(descontoPix()) }}</span>
+            </div>
+          }
           <div class="tot">
             <span>Total</span><b class="num">{{ reais(total()) }}</b>
           </div>
@@ -187,6 +265,7 @@
             Aeria.
           </div>
           <div>Garantia de 12 meses + 30 dias para troca</div>
+          <div>5% de desconto no Pix</div>
         </div>
       </div>
     </aside>

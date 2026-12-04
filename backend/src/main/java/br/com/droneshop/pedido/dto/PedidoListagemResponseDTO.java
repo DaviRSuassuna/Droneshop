@@ -2,6 +2,7 @@ package br.com.droneshop.pedido.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import br.com.droneshop.pagamento.model.MetodoPagamento;
 import br.com.droneshop.pedido.model.StatusPedido;
@@ -16,6 +17,10 @@ public record PedidoListagemResponseDTO(
     int quantidadeItens,
     LocalDateTime dataCadastro,
     // método do pagamento vigente (#89); null sem pagamento
-    MetodoPagamento metodoPagamento
+    MetodoPagamento metodoPagamento,
+    // nome e foto de cada item, para as miniaturas de "Meus pedidos" (protótipo conta-pedidos.html)
+    List<ItemResumo> itens
 ) {
+    public record ItemResumo(Long idProduto, String nome, String imagemPrincipal, int quantidade) {
+    }
 }
