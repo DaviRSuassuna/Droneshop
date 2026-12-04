@@ -55,15 +55,18 @@
               />
             </div>
             <div class="f w6">
-              <label for="senha">Senha <span class="req">*</span></label
-              ><input
-                id="senha"
-                name="senha"
-                type="password"
-                autocomplete="current-password"
-                [(ngModel)]="senha"
-                required
-              />
+              <label for="senha">Senha <span class="req">*</span></label>
+              <app-senha-visivel>
+                <input
+                  #campoSenha
+                  id="senha"
+                  name="senha"
+                  type="password"
+                  autocomplete="current-password"
+                  [(ngModel)]="senha"
+                  required
+                />
+              </app-senha-visivel>
             </div>
             @if (otpNecessario()) {
               <div class="f w6">
@@ -153,14 +156,17 @@
               </div>
               <div class="f">
                 <label for="senha-nova">Senha <span class="req">*</span></label>
-                <input
-                  id="senha-nova"
-                  name="senhaNova"
-                  type="password"
-                  autocomplete="new-password"
-                  [(ngModel)]="novo.senha"
-                  required
-                />
+                <app-senha-visivel>
+                  <input
+                    #campoSenha
+                    id="senha-nova"
+                    name="senhaNova"
+                    type="password"
+                    autocomplete="new-password"
+                    [(ngModel)]="novo.senha"
+                    required
+                  />
+                </app-senha-visivel>
                 @if (erroCampo('senha'); as m) {
                   <span class="hint login-error" role="alert">{{ m }}</span>
                 } @else {
@@ -169,14 +175,17 @@
               </div>
               <div class="f">
                 <label for="confirmar-senha">Confirmar senha <span class="req">*</span></label>
-                <input
-                  id="confirmar-senha"
-                  name="confirmarSenha"
-                  type="password"
-                  autocomplete="new-password"
-                  [(ngModel)]="novo.confirmar"
-                  required
-                />
+                <app-senha-visivel>
+                  <input
+                    #campoSenha
+                    id="confirmar-senha"
+                    name="confirmarSenha"
+                    type="password"
+                    autocomplete="new-password"
+                    [(ngModel)]="novo.confirmar"
+                    required
+                  />
+                </app-senha-visivel>
                 @if (erroCampo('confirmar'); as m) {
                   <span class="hint login-error" role="alert">{{ m }}</span>
                 }

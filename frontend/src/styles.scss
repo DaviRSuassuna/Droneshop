@@ -10,3 +10,12 @@
 @use 'styles/loja-produto';
 @use 'styles/efeitos';
 @use 'styles/efeitos-admin';
+
+.f app-senha-visivel > input,
+:root.loja .f app-senha-visivel > input {
+  padding-inline-end: calc(var(--largura-botao-senha) + 8px);
+}
+
+app-senha-visivel > input::-ms-reveal {
+  display: none;
+}
