@@ -142,3 +142,12 @@ app-account-menu {
     align-items: center;
   }
 }
+.order .la .pagar {
+  color: var(--amber);
+  font-weight: 500;
+}
+#rastreio .sum {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}

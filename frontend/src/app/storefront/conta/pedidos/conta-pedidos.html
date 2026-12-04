@@ -68,6 +68,8 @@
                     @if (finalizado(o)) {
                       <a href="#" (click)="comprarDeNovo($event, o)">Comprar de novo</a>
                       <a routerLink="/suporte">Garantia</a>
+                    } @else if (aguardandoPagamento(o)) {
+                      <a href="#" class="pagar" (click)="rastrear($event, o.id)">Pagar pedido</a>
                     } @else {
                       <a href="#" (click)="rastrear($event, o.id)">Rastrear pedido</a>
                     }
