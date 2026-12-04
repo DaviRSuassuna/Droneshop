@@ -128,6 +128,24 @@
       ]
     },
     {
+      "id": "aeria-cliente-gmail",
+      "username": "aeriadrones.ecommerce+cliente@gmail.com",
+      "firstName": "Piloto",
+      "lastName": "Teste",
+      "email": "aeriadrones.ecommerce+cliente@gmail.com",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "CLIENTE"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "aeria123"
+        }
+      ]
+    },
+    {
       "id": "aeria-cliente",
       "username": "cliente@aeria.com.br",
       "firstName": "Cliente",
