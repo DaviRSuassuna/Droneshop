@@ -100,7 +100,13 @@
   "smtpServer": {
     "host": "${AERIA_SMTP_HOST}",
     "port": "${AERIA_SMTP_PORT}",
-    "from": "${AERIA_SMTP_FROM}"
+    "from": "${AERIA_SMTP_FROM}",
+    "fromDisplayName": "Aeria Drones",
+    "auth": "${AERIA_SMTP_AUTH}",
+    "user": "${AERIA_SMTP_USER}",
+    "password": "${AERIA_SMTP_PASSWORD}",
+    "starttls": "${AERIA_SMTP_STARTTLS}",
+    "ssl": "false"
   },
   "users": [
     {
