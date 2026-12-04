@@ -14,6 +14,7 @@ public final class EnderecoClienteMapper {
         Endereco end = e.getEndereco();
         return new EnderecoClienteResponseDTO(e.getId(), e.getApelido(), end.getCep(), end.getLogradouro(),
                 end.getNumero(), end.getComplemento(), end.getBairro(),
-                MunicipioResponseMapper.toResponse(end.getMunicipio()), e.isPrincipal());
+                MunicipioResponseMapper.toResponse(end.getMunicipio()), e.isPrincipal(), e.getDestinatario(),
+                e.getTelefone(), e.isCobranca());
     }
 }

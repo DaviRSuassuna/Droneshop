@@ -40,6 +40,10 @@ public record CupomRequestDTO(
         Boolean ativo,
         List<Long> idsCategorias,
         List<Long> idsMarcas,
-        List<Long> idsProdutos
+        List<Long> idsProdutos,
+
+        Boolean primeiroPedido,
+        Boolean acumulaComPromocoes,
+        Boolean exibirEmOfertas
 ) {
 }

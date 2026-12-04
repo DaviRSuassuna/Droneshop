@@ -30,7 +30,7 @@ public interface MercadoPagoClient {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record NovoPagamento(@JsonProperty("transaction_amount") BigDecimal transactionAmount,
             @JsonProperty("payment_method_id") String paymentMethodId, String token,
-            @JsonProperty("external_reference") String externalReference) {
+            @JsonProperty("external_reference") String externalReference, Integer installments) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -63,10 +63,16 @@ public class LojaResource {
             @QueryParam("alcanceMin") Integer alcanceMin,
             @QueryParam("nome") String nome,
             @QueryParam("ordem") String ordem,
+            @QueryParam("alcance") String alcance,
+            @QueryParam("autonomia") String autonomia,
+            @QueryParam("anac") String anac,
+            @QueryParam("compativel") String compativel,
+            @QueryParam("disponibilidade") String disponibilidade,
             @QueryParam("page") @DefaultValue("0") int page,
             @QueryParam("pageSize") @DefaultValue("12") int pageSize) {
         return service.listarProdutos(new LojaService.Filtro(categoria, subcategoria, marca, tipo, precoMin, precoMax,
-                autonomiaMin, alcanceMin, nome, null), ordem, page, pageSize);
+                autonomiaMin, alcanceMin, nome, null, alcance, autonomia, anac, compativel, disponibilidade),
+                ordem, page, pageSize);
     }
 
     @GET
@@ -103,8 +109,24 @@ public class LojaResource {
     }
 
     @GET
+    @Path("/recomendacoes")
+    public List<ProdutoLojaItemDTO> recomendacoes(@QueryParam("produtos") String produtos,
+            @QueryParam("limite") @DefaultValue("4") int limite) {
+        List<Long> ids = produtos == null ? List.of()
+                : java.util.Arrays.stream(produtos.split(",")).map(String::trim).filter(s -> s.matches("\\d+"))
+                        .map(Long::valueOf).toList();
+        return service.recomendacoes(ids, Math.min(Math.max(limite, 1), 12));
+    }
+
+    @GET
     @Path("/ofertas")
     public List<OfertaLojaResponseDTO> buscarOfertas() {
         return complementoService.buscarOfertas();
+    }
+
+    @GET
+    @Path("/cupons")
+    public List<br.com.droneshop.catalogo.dto.CupomLojaDTO> cuponsDasOfertas() {
+        return complementoService.cuponsDasOfertas();
     }
 }

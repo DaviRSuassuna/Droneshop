@@ -24,6 +24,13 @@ public class Avaliacao extends DefaultEntity {
     @Column(length = 2000)
     private String comentario;
 
+    // Título e uso principal do formulário do protótipo (produto.html, "Avaliar este drone")
+    @Column(length = 120)
+    private String titulo;
+
+    @Column(name = "uso_principal", length = 40)
+    private String usoPrincipal;
+
     @Column(nullable = false)
     private boolean compraVerificada;
 
@@ -41,6 +48,10 @@ public class Avaliacao extends DefaultEntity {
     public void setNota(int nota) { this.nota = nota; }
     public String getComentario() { return comentario; }
     public void setComentario(String comentario) { this.comentario = comentario; }
+    public String getTitulo() { return titulo; }
+    public void setTitulo(String titulo) { this.titulo = titulo; }
+    public String getUsoPrincipal() { return usoPrincipal; }
+    public void setUsoPrincipal(String usoPrincipal) { this.usoPrincipal = usoPrincipal; }
     public boolean isCompraVerificada() { return compraVerificada; }
     public void setCompraVerificada(boolean compraVerificada) { this.compraVerificada = compraVerificada; }
     public Produto getProduto() { return produto; }

@@ -129,7 +129,9 @@ class CatalogoComplementosResourceTest {
         anonimo().when().get("/loja/produtos/{slug}/compativeis", drone.slug())
                 .then().statusCode(200)
                 .body("id", hasItem((int) sugerido))
-                .body("id", not(hasItem((int) naoSugerido)));
+                .body("id", not(hasItem((int) naoSugerido)))
+                // card com marca (ofertas e compatíveis usam o mesmo resumo)
+                .body("find { it.id == " + sugerido + " }.marca", startsWith("Marca "));
     }
 
     @Test

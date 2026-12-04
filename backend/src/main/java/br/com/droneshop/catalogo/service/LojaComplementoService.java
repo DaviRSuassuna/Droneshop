@@ -10,4 +10,6 @@ public interface LojaComplementoService {
     List<ProdutoLojaResumoDTO> buscarCompativeis(String slug);
 
     List<OfertaLojaResponseDTO> buscarOfertas();
+
+    List<br.com.droneshop.catalogo.dto.CupomLojaDTO> cuponsDasOfertas();
 }

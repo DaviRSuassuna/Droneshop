@@ -136,6 +136,21 @@ public class UsuarioAdministrativoService {
             usuario.setKeycloakSub(keycloak.criar(nome, emailNorm, dto.senha(), usuario.isAtivo(), true,
                     papelKeycloak(papel)));
             usuarioRepository.persist(usuario);
+            // Opções do protótipo (usuario-novo): o convite pede a troca da senha provisória e o
+            // 2FA entra como ação obrigatória no mesmo e-mail
+            List<String> acoes = new ArrayList<>();
+            if (Boolean.TRUE.equals(dto.enviarConvite()))
+                acoes.add("UPDATE_PASSWORD");
+            if (Boolean.TRUE.equals(dto.exigirDoisFatores()))
+                acoes.add("CONFIGURE_TOTP");
+            // sem SMTP no Keycloak o e-mail falha: o usuário fica criado e o erro vai para o log
+            if (!acoes.isEmpty())
+                try {
+                    keycloak.enviarAcoes(usuario.getKeycloakSub(), acoes);
+                } catch (RuntimeException e) {
+                    org.jboss.logging.Logger.getLogger(UsuarioAdministrativoService.class)
+                            .warn("Convite não enviado para " + emailNorm + ": " + e.getMessage());
+                }
         } else {
             perfilAdministrativoRepository.persist(perfil);
             keycloak.papelAdministrativo(usuario.getKeycloakSub(), papelKeycloak(papel));

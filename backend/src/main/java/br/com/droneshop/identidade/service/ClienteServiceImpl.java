@@ -1,10 +1,13 @@
 package br.com.droneshop.identidade.service;
 
+import java.time.LocalDateTime;
+
 import br.com.droneshop.exception.ValidationException;
 import br.com.droneshop.identidade.dto.ContaRequestDTO;
 import br.com.droneshop.identidade.dto.PerfilRequestDTO;
 import br.com.droneshop.identidade.dto.SenhaRequestDTO;
 import br.com.droneshop.identidade.model.PerfilCliente;
+import br.com.droneshop.identidade.model.PerfilPiloto;
 import br.com.droneshop.identidade.model.TipoPessoa;
 import br.com.droneshop.identidade.model.Usuario;
 import br.com.droneshop.identidade.repository.PerfilClienteRepository;
@@ -84,6 +87,10 @@ public class ClienteServiceImpl implements ClienteService {
         PerfilCliente perfil = perfilDoUsuario(idUsuario);
         perfil.setNome(dto.nome().trim());
         perfil.setTelefone(Documentos.somenteDigitosOuNulo(dto.telefone()));
+        perfil.setDataNascimento(dto.dataNascimento());
+        if (dto.idPerfilPiloto() != null && PerfilPiloto.valueOf(dto.idPerfilPiloto()) == null)
+            throw ValidationException.of("idPerfilPiloto", "Perfil de piloto inválido (back)");
+        perfil.setPerfilPiloto(PerfilPiloto.valueOf(dto.idPerfilPiloto()));
         Usuario usuario = perfil.getUsuario();
         usuario.setNome(dto.nome().trim());
         keycloak.atualizar(usuario.getKeycloakSub(), usuario.getNome(), usuario.getEmail(), usuario.isAtivo());
@@ -96,5 +103,6 @@ public class ClienteServiceImpl implements ClienteService {
         if (!keycloak.confirmarSenha(usuario.getEmail(), dto.senhaAtual()))
             throw ValidationException.of("senhaAtual", "Senha atual incorreta.");
         keycloak.trocarSenha(usuario.getKeycloakSub(), dto.senhaNova());
+        usuario.setSenhaAlteradaEm(LocalDateTime.now());
     }
 }

@@ -11,6 +11,9 @@ public record EnderecoClienteResponseDTO(
     String complemento,
     String bairro,
     MunicipioResponseDTO municipio,
-    boolean principal
+    boolean principal,
+    String destinatario,
+    String telefone,
+    boolean cobranca
 ) {
 }
