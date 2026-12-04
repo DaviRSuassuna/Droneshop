@@ -31,40 +31,50 @@ public interface MercadoPagoClient {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record NovoPagamento(@JsonProperty("transaction_amount") BigDecimal transactionAmount,
             @JsonProperty("payment_method_id") String paymentMethodId, String token,
-            @JsonProperty("external_reference") String externalReference, Integer installments) {
+            @JsonProperty("issuer_id") String issuerId, Integer installments,
+            @JsonProperty("external_reference") String externalReference, String description, Pagador payer) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PagamentoGateway(String id, String status,
-            @JsonProperty("external_reference") String externalReference) {
-    }
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record NovaPreferencia(List<ItemPreferencia> items, @JsonProperty("external_reference") String externalReference,
-            @JsonProperty("back_urls") UrlsRetorno backUrls, @JsonProperty("auto_return") String autoReturn,
-            Pagador payer, @JsonProperty("payment_methods") MetodosPreferencia paymentMethods) {
-    }
-
-    record ItemPreferencia(String title, int quantity, @JsonProperty("currency_id") String currencyId,
-            @JsonProperty("unit_price") BigDecimal unitPrice) {
-    }
-
-    record UrlsRetorno(String success, String failure, String pending) {
-    }
-
-    record Pagador(String email) {
-    }
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record MetodosPreferencia(@JsonProperty("excluded_payment_types") List<TipoPagamento> excludedPaymentTypes,
-            Integer installments) {
-    }
-
-    record TipoPagamento(String id) {
+            @JsonProperty("external_reference") String externalReference,
+            @JsonProperty("status_detail") String statusDetail,
+            @JsonProperty("point_of_interaction") Interacao pointOfInteraction,
+            @JsonProperty("transaction_details") DetalhesTransacao transactionDetails, CodigoBarras barcode) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record PreferenciaGateway(String id, @JsonProperty("init_point") String initPoint) {
+    record Interacao(@JsonProperty("transaction_data") DadosTransacao transactionData) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record DadosTransacao(@JsonProperty("qr_code") String qrCode,
+            @JsonProperty("qr_code_base64") String qrCodeBase64, @JsonProperty("ticket_url") String ticketUrl) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record DetalhesTransacao(@JsonProperty("external_resource_url") String externalResourceUrl) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record CodigoBarras(String content) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Pagador(String email, Identificacao identification, @JsonProperty("first_name") String firstName,
+            @JsonProperty("last_name") String lastName, EnderecoPagador address) {
+    }
+
+    record Identificacao(String type, String number) {
+    }
+
+    record EnderecoPagador(@JsonProperty("zip_code") String zipCode,
+            @JsonProperty("street_name") String streetName, @JsonProperty("street_number") String streetNumber,
+            String neighborhood, String city, @JsonProperty("federal_unit") String federalUnit) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record MetodoGateway(String id, @JsonProperty("payment_type_id") String paymentTypeId) {
     }
 
     record NovoEstorno(BigDecimal amount) {
@@ -80,13 +90,13 @@ public interface MercadoPagoClient {
         return t.isBlank() ? null : "Bearer " + t;
     }
 
-    @POST
-    @Path("/checkout/preferences")
-    PreferenciaGateway criarPreferencia(@HeaderParam("X-Idempotency-Key") String chave, NovaPreferencia preferencia);
+    @GET
+    @Path("/v1/payment_methods")
+    List<MetodoGateway> listarMetodos();
 
     @POST
     @Path("/v1/payments")
-    PagamentoGateway criar(NovoPagamento pagamento);
+    PagamentoGateway criar(@HeaderParam("X-Idempotency-Key") String chave, NovoPagamento pagamento);
 
     @GET
     @Path("/v1/payments/{id}")

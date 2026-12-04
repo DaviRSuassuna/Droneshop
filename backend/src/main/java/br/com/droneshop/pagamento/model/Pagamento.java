@@ -39,9 +39,6 @@ public class Pagamento extends DefaultEntity {
     @Column(name = "gateway_transacao_id", length = 60)
     private String gatewayTransacaoId;
 
-    @Column(name = "gateway_preferencia_id", length = 100)
-    private String gatewayPreferenciaId;
-
     @ManyToOne
     @JoinColumn(name = "id_cartao_salvo")
     private CartaoSalvo cartao;
@@ -96,14 +93,6 @@ public class Pagamento extends DefaultEntity {
 
     public void setGatewayTransacaoId(String gatewayTransacaoId) {
         this.gatewayTransacaoId = gatewayTransacaoId;
-    }
-
-    public String getGatewayPreferenciaId() {
-        return gatewayPreferenciaId;
-    }
-
-    public void setGatewayPreferenciaId(String gatewayPreferenciaId) {
-        this.gatewayPreferenciaId = gatewayPreferenciaId;
     }
 
     public CartaoSalvo getCartao() {

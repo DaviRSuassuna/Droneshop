@@ -6,7 +6,8 @@ import br.com.droneshop.identidade.resource.UsuarioAtual;
 
 import br.com.droneshop.administracao.ModuloAdmin;
 import br.com.droneshop.administracao.model.ModuloSistema;
-import br.com.droneshop.pagamento.dto.CheckoutProResponseDTO;
+import br.com.droneshop.pagamento.dto.PagamentoBrickRequestDTO;
+import br.com.droneshop.pagamento.dto.PagamentoBrickResponseDTO;
 import br.com.droneshop.pagamento.dto.PagamentoRequestDTO;
 import br.com.droneshop.pagamento.dto.PagamentoResponseDTO;
 import br.com.droneshop.pagamento.dto.SincronizarPagamentoRequestDTO;
@@ -43,10 +44,12 @@ public class PagamentoResource {
     }
 
     @POST
-    @Path("checkout-pro")
+    @Path("brick")
     @RolesAllowed("CLIENTE")
-    public CheckoutProResponseDTO iniciarCheckoutPro(@PathParam("id") Long idPedido) {
-        return new CheckoutProResponseDTO(pagamentos.iniciarCheckoutPro(usuarioAtual.id(), idPedido));
+    @Consumes(MediaType.APPLICATION_JSON)
+    public PagamentoBrickResponseDTO pagarComBrick(@PathParam("id") Long idPedido,
+            @NotNull(message = "Informe o pagamento (back)") @Valid PagamentoBrickRequestDTO dto) {
+        return pagamentos.pagarComBrick(usuarioAtual.id(), idPedido, dto);
     }
 
     @POST

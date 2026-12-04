@@ -1,6 +1,5 @@
 package br.com.droneshop.pagamento;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -40,55 +39,60 @@ public class MercadoPagoFalso {
 
     private static final AtomicLong SEQ = new AtomicLong(9_000_000);
     private static final Map<String, Map<String, Object>> PAGAMENTOS = new ConcurrentHashMap<>();
-    private static final Map<String, Map<String, Object>> PREFERENCIAS = new ConcurrentHashMap<>();
     private static final Map<String, String> IDS_POR_CHAVE = new ConcurrentHashMap<>();
-
-    @POST
-    @Path("/checkout/preferences")
-    public Response criarPreferencia(@HeaderParam("X-Idempotency-Key") String chave, Map<String, Object> corpo) {
-        if (chave == null || chave.isBlank() || !(corpo.get("payer") instanceof Map<?, ?> pagador)
-                || !(pagador.get("email") instanceof String email) || email.isBlank()
-                || !(corpo.get("external_reference") instanceof String referencia) || referencia.isBlank())
-            return Response.status(400).build();
-        String id = IDS_POR_CHAVE.computeIfAbsent(chave, ignorada -> "pref-" + SEQ.incrementAndGet());
-        PREFERENCIAS.putIfAbsent(id, corpo);
-        return Response.status(201).entity(Map.of("id", id, "init_point", "https://pagamento.example/" + id)).build();
-    }
+    private static final Map<String, String> TIPOS = Map.of(
+            "visa", "credit_card", "master", "credit_card", "credit_card", "credit_card",
+            "bolbradesco", "ticket", "outro_ticket", "ticket", "pix", "bank_transfer",
+            "account_money", "account_money");
 
     @GET
-    @Path("/teste/preferencias/{id}")
-    public Response consultarPreferencia(@PathParam("id") String id) {
-        Map<String, Object> preferencia = PREFERENCIAS.get(id);
-        return preferencia == null ? Response.status(404).build() : Response.ok(preferencia).build();
-    }
-
-    @POST
-    @Path("/teste/pagamentos/{id}")
-    public Response registrarPagamento(@PathParam("id") String id, Map<String, Object> corpo) {
-        Map<String, Object> pagamento = new ConcurrentHashMap<>(corpo);
-        pagamento.put("id", id);
-        PAGAMENTOS.put(id, pagamento);
-        return Response.noContent().build();
+    @Path("/v1/payment_methods")
+    public Response listarMetodos() {
+        return Response.ok(TIPOS.entrySet().stream()
+                .map(m -> Map.of("id", m.getKey(), "payment_type_id", m.getValue())).toList()).build();
     }
 
     @POST
     @Path("/v1/payments")
-    public Response criar(Map<String, Object> corpo) {
+    public Response criar(@HeaderParam("X-Idempotency-Key") String chave, Map<String, Object> corpo) {
+        if (chave == null || chave.isBlank() || !(corpo.get("payer") instanceof Map<?, ?> pagador)
+                || !(pagador.get("email") instanceof String email) || email.isBlank()
+                || !(corpo.get("external_reference") instanceof String referencia) || referencia.isBlank())
+            return Response.status(400).build();
         String metodo = String.valueOf(corpo.get("payment_method_id"));
+        String tipo = TIPOS.get(metodo);
+        if (tipo == null)
+            return Response.status(400).build();
         String token = String.valueOf(corpo.get("token"));
         if (GATEWAY_FORA.equals(token))
             return Response.serverError().build();
-        String status;
-        if ("pix".equals(metodo) || "bolbradesco".equals(metodo) || "account_money".equals(metodo))
-            status = "pending";
-        else
-            status = CARTAO_RECUSADO.equals(token) ? "rejected" : "approved";
-        String id = String.valueOf(SEQ.incrementAndGet());
-        Map<String, Object> p = new HashMap<>(corpo);
-        p.put("id", id);
-        p.put("status", status);
-        PAGAMENTOS.put(id, p);
-        return Response.ok(p).build();
+        String id = IDS_POR_CHAVE.computeIfAbsent(chave, ignorada -> String.valueOf(SEQ.incrementAndGet()));
+        Map<String, Object> pagamento = PAGAMENTOS.computeIfAbsent(id, ignorado -> resposta(id, metodo, tipo, token, corpo));
+        return Response.ok(pagamento).build();
+    }
+
+    private static Map<String, Object> resposta(String id, String metodo, String tipo, String token,
+            Map<String, Object> corpo) {
+        Map<String, Object> pagamento = new ConcurrentHashMap<>(corpo);
+        pagamento.put("id", id);
+        if ("credit_card".equals(tipo)) {
+            boolean recusado = CARTAO_RECUSADO.equals(token);
+            pagamento.put("status", recusado ? "rejected" : "approved");
+            pagamento.put("status_detail", recusado ? "cc_rejected_other_reason" : "accredited");
+        } else {
+            pagamento.put("status", "pending");
+            pagamento.put("status_detail", "pending_waiting_payment");
+        }
+        if ("pix".equals(metodo)) {
+            pagamento.put("point_of_interaction", Map.of("transaction_data", Map.of(
+                    "qr_code", "pix-falso-" + id, "qr_code_base64", "cGl4LWZhbHNv",
+                    "ticket_url", "https://pagamento.example/pix/" + id)));
+        }
+        if ("ticket".equals(tipo)) {
+            pagamento.put("transaction_details", Map.of("external_resource_url", "https://pagamento.example/boleto/" + id));
+            pagamento.put("barcode", Map.of("content", "1234567890"));
+        }
+        return pagamento;
     }
 
     @GET
