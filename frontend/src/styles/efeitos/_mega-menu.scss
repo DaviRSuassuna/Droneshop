@@ -88,13 +88,4 @@
       display: none;
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .ac-mega,
-    .ac-mega .feat img {
-      transition: none;
-    }
-    .ac-mega .feat:hover img {
-      transform: none;
-    }
-  }
 }

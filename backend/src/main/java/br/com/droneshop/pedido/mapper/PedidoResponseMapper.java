@@ -39,7 +39,10 @@ public final class PedidoResponseMapper {
                 p.getItens().size(),
                 p.getDataCadastro(),
                 p.getPagamentos().stream().filter(pg -> pg.isVigente()).map(pg -> pg.getMetodo())
-                        .findFirst().orElse(null));
+                        .findFirst().orElse(null),
+                p.getItens().stream().map(i -> new PedidoListagemResponseDTO.ItemResumo(i.getProduto().getId(),
+                        i.getProduto().getNome(),
+                        i.getProduto().getImagemPrincipal(), i.getQuantidade())).toList());
     }
 
     public static PedidoResponseDTO toResponse(Pedido p) {
@@ -56,6 +59,7 @@ public final class PedidoResponseMapper {
                 endereco(p.getEnderecoEntrega()),
                 p.getDescontos().stream().map(DescontoPedidoResponseDTO::de).toList(),
                 p.getMetodoPagamento(),
+                p.getParcelas(),
                 p.getPagamentos().stream().map(PagamentoResumoDTO::de).toList(),
                 EntregaResponseDTO.de(p.getEntrega()),
                 p.getDataCadastro());

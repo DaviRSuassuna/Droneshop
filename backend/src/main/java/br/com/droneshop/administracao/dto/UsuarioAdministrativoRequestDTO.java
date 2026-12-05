@@ -18,5 +18,7 @@ public record UsuarioAdministrativoRequestDTO(
     String senha,
     Long idPapel,
     Boolean ativo,
-    List<@Valid PermissaoItemRequestDTO> permissoes
+    List<@Valid PermissaoItemRequestDTO> permissoes,
+    Boolean enviarConvite,
+    Boolean exigirDoisFatores
 ) {}

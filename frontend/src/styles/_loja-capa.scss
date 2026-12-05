@@ -940,12 +940,6 @@
       font-size: 11px;
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    * {
-      animation: none !important;
-      transition: none !important;
-    }
-  }
 
   /* Seção "O que você vai voar?": 5 versões no tema escuro */
   .vblk[hidden] {

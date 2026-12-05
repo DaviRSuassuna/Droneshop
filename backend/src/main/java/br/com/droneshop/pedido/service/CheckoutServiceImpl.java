@@ -29,6 +29,7 @@ import br.com.droneshop.identidade.model.TipoPessoa;
 import br.com.droneshop.identidade.repository.EnderecoClienteRepository;
 import br.com.droneshop.identidade.repository.PerfilClienteRepository;
 import br.com.droneshop.model.OrigemRegistro;
+import br.com.droneshop.pagamento.model.CondicoesPagamento;
 import br.com.droneshop.pagamento.model.MetodoPagamento;
 import br.com.droneshop.pedido.dto.CheckoutRequestDTO;
 import br.com.droneshop.pedido.dto.CotacaoFreteResponseDTO;
@@ -145,8 +146,21 @@ public class CheckoutServiceImpl implements CheckoutService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add).min(pedido.getValorProdutos());
         pedido.setValorDesconto(desconto.setScale(2, RoundingMode.HALF_UP));
         pedido.setValorFrete(cotacao.custo());
-        pedido.setValorTotal(pedido.getValorProdutos().add(cotacao.custo()).subtract(desconto)
-                .setScale(2, RoundingMode.HALF_UP));
+        BigDecimal total = pedido.getValorProdutos().add(cotacao.custo()).subtract(desconto);
+        // Pix: 5% sobre o total já com frete e os outros descontos (protótipo: "Desconto Pix")
+        if (metodo == MetodoPagamento.PIX) {
+            DescontoPedido pix = new DescontoPedido();
+            pix.setPedido(pedido);
+            pix.setOrigem(OrigemDesconto.PIX);
+            pix.setDescricao("Desconto Pix");
+            pix.setValor(CondicoesPagamento.descontoPix(total));
+            pedido.getDescontos().add(pix);
+            desconto = desconto.add(pix.getValor());
+            total = total.subtract(pix.getValor());
+            pedido.setValorDesconto(desconto.setScale(2, RoundingMode.HALF_UP));
+        }
+        pedido.setParcelas(parcelas(metodo, dto.parcelas(), total));
+        pedido.setValorTotal(total.setScale(2, RoundingMode.HALF_UP));
 
         HistoricoStatusPedido h = new HistoricoStatusPedido();
         h.setPedido(pedido);
@@ -166,6 +180,15 @@ public class CheckoutServiceImpl implements CheckoutService {
         }
         carrinho.setStatus(StatusCarrinho.CONVERTIDO);
         return pedido;
+    }
+
+    private static int parcelas(MetodoPagamento metodo, Integer pedidas, BigDecimal total) {
+        if (metodo != MetodoPagamento.CARTAO || pedidas == null)
+            return 1;
+        int max = CondicoesPagamento.maxParcelas(total);
+        if (pedidas < 1 || pedidas > max)
+            throw ValidationException.of("parcelas", "Parcelas entre 1 e " + max + " para este valor (back)");
+        return pedidas;
     }
 
     // Cota de novo no servidor: o preço vem da cotação, nunca do corpo (RN07)
@@ -188,7 +211,8 @@ public class CheckoutServiceImpl implements CheckoutService {
     private static EnderecoPedido congelar(EnderecoCliente ec, PerfilCliente cliente) {
         Endereco e = ec.getEndereco();
         EnderecoPedido p = new EnderecoPedido();
-        p.setDestinatario(cliente.getNome());
+        // quem recebe do endereço, se informado; senão o titular da conta
+        p.setDestinatario(ec.getDestinatario() != null ? ec.getDestinatario() : cliente.getNome());
         p.setLogradouro(e.getLogradouro());
         p.setNumero(e.getNumero());
         p.setComplemento(e.getComplemento());
@@ -202,7 +226,7 @@ public class CheckoutServiceImpl implements CheckoutService {
     // Promoção de escopo PRODUTO vigente: um desconto por item, a melhor promoção do produto (RN13)
     private void descontosDePromocao(Pedido pedido) {
         LocalDateTime agora = LocalDateTime.now();
-        List<Promocao> vigentes = promocoes.findBySituacao("VIGENTE", agora).list().stream()
+        List<Promocao> vigentes = promocoes.vigentes(agora).stream()
                 .filter(p -> p.getEscopo() == EscopoPromocao.PRODUTO).toList();
         for (ItemPedido item : pedido.getItens()) {
             Promocao melhor = null;
@@ -228,7 +252,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         }
     }
 
-    static BigDecimal descontoUnitario(Promocao p, BigDecimal preco) {
+    public static BigDecimal descontoUnitario(Promocao p, BigDecimal preco) {
         if (p.getPercentualDesconto() != null)
             return preco.multiply(p.getPercentualDesconto()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         if (p.getValorDesconto() != null)

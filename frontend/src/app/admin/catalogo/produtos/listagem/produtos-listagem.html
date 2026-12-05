@@ -15,11 +15,11 @@
         (click)="exportarCsv()"
         [disabled]="carregando() || total() === 0"
       >
-        Exportar CSV
+        <svg class="ico" aria-hidden="true"><use href="#i-down" /></svg>Exportar CSV
       </button>
-      <a class="btn" routerLink="/admin/kits/novo">Novo kit</a>
-      <a class="btn" routerLink="/admin/acessorios/novo">Novo acessório</a>
-      <a class="btn p" routerLink="/admin/drones/novo">Novo drone</a>
+      <a class="btn" routerLink="/admin/kits/novo"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Novo kit</a>
+      <a class="btn" routerLink="/admin/acessorios/novo"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Novo acessório</a>
+      <a class="btn p" routerLink="/admin/drones/novo"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Novo drone</a>
     </div>
   </div>
 
@@ -33,7 +33,7 @@
   </nav>
 
   <div class="toolbar">
-    <label class="field-s grow">
+    <label class="field-s grow"><svg class="ico" aria-hidden="true"><use href="#i-search" /></svg>
       <input
         type="search"
         placeholder="Buscar por nome ou SKU"
@@ -160,6 +160,9 @@
         (click)="acaoPendente.set('MOVER_SUBCATEGORIA')"
       >
         Mover categoria
+      </button>
+      <button class="btn sm d" type="button" [disabled]="processandoLote()" (click)="excluirLote()">
+        Excluir
       </button>
       @if (acaoPendente() === 'REAJUSTAR_PRECO') {
         <label class="field-s"

@@ -63,10 +63,10 @@ describe('BlurRevealDirective', () => {
     expect(h1.classList.contains('sp-in')).toBe(true);
   });
 
-  it('com "reduzir movimento" deixa o texto como está', async () => {
+  it('anima mesmo com "reduzir movimento" ligado, como o protótipo', async () => {
     reduzir(true);
     const h1 = await montar();
-    expect(h1.querySelector('.sp-w')).toBeNull();
-    expect(h1.textContent?.replace(/\s+/g, ' ').trim()).toBe('Falcon X2 Pro');
+    expect(h1.querySelectorAll('.sp-w').length).toBe(3);
+    expect(h1.getAttribute('aria-label')).toBe('Falcon X2 Pro');
   });
 });

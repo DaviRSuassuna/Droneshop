@@ -18,6 +18,8 @@ import { Pcard } from '../pcard/pcard';
 import { Perguntas } from '../perguntas/perguntas';
 import { Avaliacoes } from '../avaliacoes/avaliacoes';
 import { PrecoPipe } from '../preco.pipe';
+import { textoCondicoes } from '../../../core/utils/pagamento';
+import { SorteioDirective } from '../../../shared/directives/sorteio.directive';
 
 interface Linha {
   rotulo: string;
@@ -32,10 +34,13 @@ const sim = (v: boolean | null | undefined, texto: string) => (v ? texto : null)
  */
 @Component({
   selector: 'app-produto',
-  imports: [RouterLink, Pcard, PrecoPipe, Comparar, Avaliacoes, Perguntas],
+  imports: [RouterLink, Pcard, PrecoPipe, Comparar, Avaliacoes, Perguntas, SorteioDirective],
   templateUrl: './produto.html',
 })
 export class Produto {
+  /** "12× R$ 1.041 sem juros · R$ 11.874 no Pix" abaixo do preço (protótipo, #pinst). */
+  readonly condicoes = textoCondicoes;
+
   private readonly loja = inject(LojaService);
   private readonly titulo = inject(Title);
   private readonly meta = inject(Meta);
@@ -84,6 +89,19 @@ export class Produto {
       { rotulo: 'Peso de decolagem', valor: p.pesoGramas, unidade: 'g' },
     ];
     return leituras.filter((l) => l.valor !== null && l.valor !== undefined);
+  });
+
+  /** Legenda da miniatura ("vista frontal" em "Falcon X2 Pro, vista frontal"), como "Frente" no protótipo. */
+  legenda(alt: string | null, i: number): string {
+    const texto = alt?.includes(',') ? alt.slice(alt.lastIndexOf(',') + 1).trim() : '';
+    return texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : `Foto ${i + 1}`;
+  }
+
+  /** Rótulo da versão aberta dentro do grupo ("Pro"); null sem grupo. */
+  readonly versaoAtual = computed(() => {
+    const p = this.produto();
+    if (!p?.grupo || p.grupo.versoes.length < 2) return null;
+    return p.grupo.versoes.find((v) => v.slug === p.slug)?.rotulo ?? null;
   });
 
   readonly grupos = computed(() => {
@@ -170,10 +188,11 @@ export class Produto {
       nome: c.nome,
       slug: c.slug,
       tipo: { id: 2, nome: 'ACESSORIO' },
-      marca: null,
+      marca: c.marca ? { nome: c.marca } : null,
       precoMinimo: c.precoMinimo,
-      imagemPrincipal: null,
+      imagemPrincipal: c.imagemPrincipal ?? null,
       disponivel: true,
+      resumo: c.resumo ?? null,
     };
   }
 

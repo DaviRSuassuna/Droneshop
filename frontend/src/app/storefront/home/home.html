@@ -429,19 +429,19 @@
   <section class="tele" aria-label="Ficha rápida">
     <div class="wrap">
       <div class="read">
-        <span class="lbl">Autonomia de voo</span><strong>43<span>min</span></strong>
+        <span class="lbl">Autonomia de voo</span><strong appSorteio>43<span>min</span></strong>
         <div class="bar"><i style="width: 100%"></i></div>
       </div>
       <div class="read">
-        <span class="lbl">Alcance de transmissão</span><strong>15<span>km</span></strong>
+        <span class="lbl">Alcance de transmissão</span><strong appSorteio>15<span>km</span></strong>
         <div class="bar"><i style="width: 75%"></i></div>
       </div>
       <div class="read">
-        <span class="lbl">Vídeo</span><strong>4K<span>60 fps</span></strong>
+        <span class="lbl">Vídeo</span><strong appSorteio>4K<span>60 fps</span></strong>
         <div class="bar"><i style="width: 60%"></i></div>
       </div>
       <div class="read">
-        <span class="lbl">Peso de decolagem</span><strong>895<span>g</span></strong>
+        <span class="lbl">Peso de decolagem</span><strong appSorteio>895<span>g</span></strong>
         <div class="bar"><i style="width: 45%"></i></div>
       </div>
     </div>
@@ -460,11 +460,16 @@
     </div>
     <div class="rail" id="rail" #rail>
       @for (p of destaques(); track p.id) {
+        @let versoes = p.versoes ?? [];
         <article class="card" appCardSpotlight>
           <div class="top">
             <span class="lbl">{{ p.marca?.nome }}</span>
-            @if (!p.disponivel) {
+            @if (p.precoDe) {
+              <span class="chip">OFERTA</span>
+            } @else if (!p.disponivel) {
               <span class="chip n">ESGOTADO</span>
+            } @else if (versoes.length > 1) {
+              <span class="lbl">{{ versoes.length }} VERSÕES</span>
             }
           </div>
           <div class="imgbox">
@@ -473,9 +478,31 @@
             }
           </div>
           <h3>{{ p.nome }}</h3>
-          <div class="pr">{{ p.precoMinimo | preco }}</div>
+          @if (p.resumo) {
+            <div class="specs">{{ p.resumo }}</div>
+          }
+          <div class="pr" [class.sale]="!!p.precoDe">
+            {{ p.precoMinimo | preco }}
+            @if (p.precoDe) {
+              <s>{{ p.precoDe | preco }}</s>
+            }
+          </div>
           <div class="row2">
-            <a class="btn" [routerLink]="['/produto', p.slug]">Ver detalhes</a>
+            <a class="btn" [routerLink]="['/produto', p.slug]">{{
+              versoes.length > 1 ? 'Escolher versão' : 'Ver detalhes'
+            }}</a>
+            @if (p.disponivel && versoes.length <= 1) {
+              <button
+                type="button"
+                class="btn sq"
+                appPopButton
+                aria-label="Adicionar ao carrinho"
+                [disabled]="adicionando() === p.id"
+                (click)="adicionar(p.id, p.slug, p.nome)"
+              >
+                <svg class="ico" aria-hidden="true"><use href="#i-bag" /></svg>
+              </button>
+            }
           </div>
         </article>
       }
@@ -491,18 +518,61 @@
       <a class="more" routerLink="/drones">Comparativo completo</a>
     </div>
     <div class="cmp">
-      @for (p of comparar(); track p.id) {
+      @for (c of comparar(); track c.p.id) {
+        @let p = c.p;
+        @let versoes = p.versoes ?? [];
         <article class="col">
           <div class="top">
             <span class="lbl">{{ p.marca?.nome }}</span>
+            @if (p.precoDe) {
+              <span class="chip">OFERTA</span>
+            }
           </div>
           @if (p.imagemPrincipal) {
             <img [src]="p.imagemPrincipal" [alt]="p.nome" loading="lazy" />
           }
           <h3>{{ p.nome }}</h3>
-          <div class="pr">{{ p.precoMinimo | preco }}</div>
+          <div class="pr" [class.sale]="!!p.precoDe">
+            {{ p.precoMinimo | preco }}
+            @if (p.precoDe) {
+              <s>{{ p.precoDe | preco }}</s>
+            }
+          </div>
+          <div class="spec">
+            @if (c.autonomia !== null) {
+              <div class="row">
+                Autonomia<b>{{ c.autonomia }}<small>min</small></b>
+                <div class="track"><i [style.width.%]="c.autonomiaPct"></i></div>
+              </div>
+            }
+            @if (c.alcance) {
+              <div class="row">
+                Transmissão<b>{{ c.alcance.valor }}<small>{{ c.alcance.unidade }}</small></b>
+                <div class="track"><i [style.width.%]="c.alcancePct"></i></div>
+              </div>
+            }
+            @if (c.video) {
+              <div class="row">
+                Câmera<b>{{ c.video.base }}<small>{{ c.video.detalhe }}</small></b>
+              </div>
+            }
+          </div>
           <div class="colact">
-            <a class="btn" [routerLink]="['/produto', p.slug]">Ver detalhes</a>
+            <a class="btn" [routerLink]="['/produto', p.slug]">{{
+              versoes.length > 1 ? 'Escolher versão' : 'Ver detalhes'
+            }}</a>
+            @if (p.disponivel && versoes.length <= 1) {
+              <button
+                type="button"
+                class="btn sq"
+                appPopButton
+                aria-label="Adicionar ao carrinho"
+                [disabled]="adicionando() === p.id"
+                (click)="adicionar(p.id, p.slug, p.nome)"
+              >
+                <svg class="ico" aria-hidden="true"><use href="#i-bag" /></svg>
+              </button>
+            }
           </div>
         </article>
       }
@@ -517,13 +587,24 @@
       </div>
       <a class="more" routerLink="/drones">Todos os drones</a>
     </div>
-    <div class="usos">
-      @for (c of categorias(); track c.id) {
-        @for (s of c.subcategorias; track s.id) {
-          <a class="btn" routerLink="/drones" [queryParams]="{ subcategoria: s.slug }">{{
-            s.nome
-          }}</a>
-        }
+    <div class="dA">
+      @for (u of usos; track u.desenho) {
+        <a class="dcard" routerLink="/drones">
+          <div class="stage"><app-desenho [tipo]="u.desenho" /></div>
+          <div class="body">
+            <h3>{{ u.titulo }}</h3>
+            <p>{{ u.texto }}</p>
+            <div class="meta">
+              <span
+                >@if (u.aPartirDe) {
+                  a partir de <b>{{ u.aPartirDe }}</b>
+                } @else {
+                  <b>sob cotação</b>
+                }</span
+              ><span class="arrow">{{ u.modelos }}</span>
+            </div>
+          </div>
+        </a>
       }
     </div>
   </section>

@@ -21,7 +21,7 @@ public class ArquivoMidiaResource {
 
     @GET
     @Path("/{nome}")
-    @Produces({ "image/png", "image/jpeg", "image/webp", "image/svg+xml", "application/pdf" })
+    @Produces({ "image/png", "image/jpeg", "image/webp", "image/svg+xml", "application/pdf", "video/mp4" })
     public Response arquivo(@PathParam("nome") String nome, @QueryParam("download") boolean download) {
         MidiaProdutoService.ArquivoMidia arquivo = service.buscarArquivo(nome);
         Response.ResponseBuilder resposta = Response.ok(arquivo.conteudo(), arquivo.contentType())

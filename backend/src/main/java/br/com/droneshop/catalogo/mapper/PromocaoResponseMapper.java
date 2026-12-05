@@ -25,7 +25,11 @@ public final class PromocaoResponseMapper {
                 situacao(promocao, LocalDateTime.now()),
                 promocao.getProdutos().stream()
                         .map(p -> new ProdutoPromocaoResponseDTO(p.getId(), p.getSku(), p.getNome(), p.getImagemPrincipal()))
-                        .toList());
+                        .toList(),
+                promocao.isEncerrarSemEstoque(),
+                promocao.isExibirEmOfertas(),
+                promocao.isSeloOferta(),
+                promocao.isDestaqueHome());
     }
 
     public static String situacao(Promocao promocao, LocalDateTime agora) {
@@ -33,7 +37,8 @@ public final class PromocaoResponseMapper {
             return "INATIVA";
         if (agora.isBefore(promocao.getDataInicio()))
             return "AGENDADA";
-        if (agora.isAfter(promocao.getDataFim()))
+        // "encerrar ao esgotar" ligado e sem estoque: já não vale na loja nem no pedido
+        if (agora.isAfter(promocao.getDataFim()) || promocao.esgotada())
             return "ENCERRADA";
         return "VIGENTE";
     }

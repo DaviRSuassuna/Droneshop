@@ -140,3 +140,15 @@
   opacity: 0.6;
   cursor: default;
 }
+// "Manter conectado" à esquerda e "Esqueci minha senha" à direita (protótipo: login.html)
+.lembrar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lembrar label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+}

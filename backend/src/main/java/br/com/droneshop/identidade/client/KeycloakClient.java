@@ -165,9 +165,14 @@ public class KeycloakClient {
     }
 
     public void enviarAcao(String sub, String acao) {
+        enviarAcoes(sub, List.of(acao));
+    }
+
+    /** Um e-mail com as ações pedidas (ex.: definir senha e configurar o 2FA no convite). */
+    public void enviarAcoes(String sub, List<String> acoes) {
         // Depois da ação no Keycloak, o link "Voltar" leva de volta ao login da loja.
         String volta = "?client_id=" + CLIENTE_OIDC + "&redirect_uri=" + codificar(loja + "/entrar");
-        conferir(admin(tokenAdmin(), "PUT", usuario(sub) + "/execute-actions-email" + volta, List.of(acao)));
+        conferir(admin(tokenAdmin(), "PUT", usuario(sub) + "/execute-actions-email" + volta, acoes));
     }
 
     public void revogarSessoes(String sub) {

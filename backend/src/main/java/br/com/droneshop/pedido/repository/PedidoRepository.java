@@ -13,6 +13,7 @@ import br.com.droneshop.pedido.model.StatusPedido;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.LockModeType;
 
 @ApplicationScoped
 public class PedidoRepository implements PanacheRepository<Pedido> {
@@ -132,5 +133,10 @@ public class PedidoRepository implements PanacheRepository<Pedido> {
 
     public Pedido doUsuario(Long id, Long idUsuario) {
         return find("id = ?1 and cliente.usuario.id = ?2", id, idUsuario).firstResult();
+    }
+
+    public Pedido doUsuarioComBloqueio(Long id, Long idUsuario) {
+        return find("id = ?1 and cliente.usuario.id = ?2", id, idUsuario)
+                .withLock(LockModeType.PESSIMISTIC_WRITE).firstResult();
     }
 }

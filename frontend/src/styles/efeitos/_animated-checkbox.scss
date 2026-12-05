@@ -12,14 +12,6 @@
   .ck:checked::after {
     animation: sp-ckd 0.28s ease-out 0.05s both;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .ck,
-    .ck:checked,
-    .ck:checked::after {
-      transition: none;
-      animation: none;
-    }
-  }
 }
 @keyframes sp-ck {
   40% {

@@ -152,8 +152,24 @@ O backend em produção usa `AERIA_KEYCLOAK_URL` para a URL do realm e `AERIA_KE
 | POST · CRUD | `/frete/cotacao` · `/admin/regras-frete` | Calcular frete (CEP + itens; agregador com fallback, D4) | #30 | a fazer |
 | POST | `/checkout` | Finalizar compra: cria o pedido a partir do carrinho reservado | #26, #29 | a fazer |
 | POST | `/pedidos/{id}/pagamentos` · `/webhooks/mercadopago` | pagar (sandbox, D2) e receber a confirmação | #27 | a fazer |
+| POST | `/pedidos/{id}/pagamentos/brick` | cliente dono envia os dados do Payment Brick e recebe o status da tentativa | #27 | entregue |
+| POST | `/pedidos/{id}/pagamentos/sincronizar` | cliente dono envia `{ idPagamentoGateway }`; consulta o Mercado Pago e devolve o pagamento atualizado | #27 | entregue |
 | GET POST DELETE · PATCH | `/conta/cartoes` · `/conta/cartoes/{id}` · `/conta/cartoes/{id}/padrao` | Meios de pagamento (token do gateway) | #28 | a fazer |
 | GET | `/conta/pedidos` · `/conta/pedidos/{id}` | Meus pedidos, Pedido confirmado | #29 | a fazer |
+
+### Pagamento via Brick (#27)
+
+O corpo aceita `token`, `paymentMethodId` (obrigatório), `issuerId`, `installments` e
+`payer { email, identification { type, number } }`. O e-mail é obrigatório. O backend
+usa o valor total do pedido. O meio deve corresponder ao pedido: `pix` para Pix,
+`bolbradesco` ou outro `ticket` para boleto, e um meio de crédito com token e parcelas
+entre 1 e o limite do pedido para cartão.
+
+A resposta 200 traz `status { id, nome }`, `idPagamentoGateway` e `detalheStatus` quando informado
+pelo gateway. Pix pode trazer `qrCode`, `qrCodeBase64` e `ticketUrl`. Boleto pode trazer
+`ticketUrl` e `codigoBarras`. Entradas inválidas retornam 400 com o campo em `errors[].field`,
+inclusive `idMetodo` para pedido sem método ou com faturamento PJ. Pedido inexistente
+ou de outro cliente retorna 404. Pedido fora de aguardo de pagamento retorna 409.
 
 ## Pós-venda e atendimento
 

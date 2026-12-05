@@ -24,6 +24,7 @@ import br.com.droneshop.catalogo.repository.PromocaoRepository;
 import br.com.droneshop.exception.ResourceNotFoundException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
 @ApplicationScoped
@@ -40,6 +41,23 @@ public class LojaComplementoServiceImpl implements LojaComplementoService {
 
     @Inject
     PromocaoRepository promocaoRepository;
+
+    @Inject
+    EntityManager em;
+
+    @Override
+    @Transactional
+    public List<br.com.droneshop.catalogo.dto.CupomLojaDTO> cuponsDasOfertas() {
+        return em.createQuery("""
+                select c from Cupom c where c.ativo = true and c.exibirEmOfertas = true
+                and c.dataInicio <= :agora and (c.dataFim is null or c.dataFim >= :agora)
+                and (c.limiteTotalUso is null or size(c.usos) < c.limiteTotalUso)
+                order by c.codigo""", br.com.droneshop.compra.model.Cupom.class)
+                .setParameter("agora", LocalDateTime.now()).getResultList().stream()
+                .map(c -> new br.com.droneshop.catalogo.dto.CupomLojaDTO(c.getCodigo(), c.getTipoDesconto().getNome(),
+                        c.getValor(), c.getValorMinimo(), c.getDataFim(), c.isPrimeiroPedido()))
+                .toList();
+    }
 
     @Override
     @Transactional
@@ -59,7 +77,9 @@ public class LojaComplementoServiceImpl implements LojaComplementoService {
     public List<OfertaLojaResponseDTO> buscarOfertas() {
         List<OfertaLojaResponseDTO> ofertas = new ArrayList<>();
         LocalDateTime agora = LocalDateTime.now();
-        for (Promocao promocao : promocaoRepository.findBySituacao("VIGENTE", agora).list()) {
+        for (Promocao promocao : promocaoRepository.vigentes(agora)) {
+            if (!promocao.isExibirEmOfertas())
+                continue;
             if (promocao.getEscopo() != EscopoPromocao.PRODUTO)
                 continue;
             for (Produto produto : promocao.getProdutos()) {
@@ -69,7 +89,8 @@ public class LojaComplementoServiceImpl implements LojaComplementoService {
                         resumo(produto),
                         produto.getPreco(),
                         precoPromocional(produto.getPreco(), promocao),
-                        new PromocaoLojaResumoDTO(promocao.getId(), promocao.getNome(), promocao.getDataFim())));
+                        new PromocaoLojaResumoDTO(promocao.getId(), promocao.getNome(), promocao.getDataFim()),
+                        vendidasNaPromocao(promocao, produto), KitCalculo.disponivel(produto)));
             }
         }
 
@@ -79,9 +100,18 @@ public class LojaComplementoServiceImpl implements LojaComplementoService {
                             .multiply(BigDecimal.valueOf(componente.getQuantidade())))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             ofertas.add(new OfertaLojaResponseDTO(
-                    resumo(kit), somaComponentes, kit.getPreco(), null));
+                    resumo(kit), somaComponentes, kit.getPreco(), null, null, null));
         }
         return ofertas;
+    }
+
+    /** Unidades do produto em pedidos não cancelados que levaram o desconto desta promoção. */
+    private long vendidasNaPromocao(Promocao promocao, Produto produto) {
+        Long n = em.createQuery("select coalesce(sum(i.quantidade), 0) from ItemPedido i where i.produto = :p"
+                + " and i.pedido.status <> br.com.droneshop.pedido.model.StatusPedido.CANCELADO"
+                + " and exists (select d from DescontoPedido d where d.pedido = i.pedido and d.promocao = :promo)",
+                Long.class).setParameter("p", produto).setParameter("promo", promocao).getSingleResult();
+        return n == null ? 0 : n;
     }
 
     private ProdutoLojaResumoDTO resumo(Produto produto) {
@@ -94,7 +124,9 @@ public class LojaComplementoServiceImpl implements LojaComplementoService {
                     .min(Comparator.naturalOrder())
                     .orElse(precoMinimo);
         }
-        return new ProdutoLojaResumoDTO(produto.getId(), produto.getNome(), produto.getSlug(), precoMinimo);
+        return new ProdutoLojaResumoDTO(produto.getId(), produto.getNome(), produto.getSlug(), precoMinimo,
+                produto.getMarca() == null ? null : produto.getMarca().getNome(), produto.getImagemPrincipal(),
+                LojaServiceImpl.resumo(produto, List.of(produto)));
     }
 
     private BigDecimal precoPromocional(BigDecimal preco, Promocao promocao) {

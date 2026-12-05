@@ -16,6 +16,7 @@ public final class ClienteMapper {
 
     public static PerfilClienteResponseDTO toPerfil(PerfilCliente p) {
         return new PerfilClienteResponseDTO(p.getNome(), p.getUsuario().getEmail(), p.getTipoPessoa(),
-                p.getDocumento(), p.getTelefone());
+                p.getDocumento(), p.getTelefone(), p.getDataNascimento(), p.getPerfilPiloto(),
+                p.getUsuario().getSenhaAlteradaEm());
     }
 }

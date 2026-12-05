@@ -35,7 +35,7 @@ public record DashboardResponseDTO(
             BigDecimal faturamentoAnterior, long quantidadePedidosAnterior) {
     }
 
-    public record ProdutoVendido(Long id, String nome, String sku) {
+    public record ProdutoVendido(Long id, String nome, String sku, String imagemPrincipal) {
     }
 
     public record MaisVendido(ProdutoVendido produto, long unidades, BigDecimal receita, BigDecimal participacao) {

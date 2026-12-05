@@ -17,6 +17,10 @@ public record PromocaoResponseDTO(
         BigDecimal valorMinimoCarrinho,
         boolean ativa,
         String situacao,
-        List<ProdutoPromocaoResponseDTO> produtos
+        List<ProdutoPromocaoResponseDTO> produtos,
+        boolean encerrarSemEstoque,
+        boolean exibirEmOfertas,
+        boolean seloOferta,
+        boolean destaqueHome
 ) {
 }

@@ -106,6 +106,10 @@ public class CupomServiceImpl implements CupomService {
         cupom.setLimiteTotalUso(dto.limiteTotalUso());
         cupom.setLimitePorCliente(dto.limitePorCliente());
         cupom.setAtivo(dto.ativo() == null || dto.ativo());
+        cupom.setPrimeiroPedido(Boolean.TRUE.equals(dto.primeiroPedido()));
+        // sem o campo, acumula como antes das opções do protótipo
+        cupom.setAcumulaComPromocoes(!Boolean.FALSE.equals(dto.acumulaComPromocoes()));
+        cupom.setExibirEmOfertas(Boolean.TRUE.equals(dto.exibirEmOfertas()));
         cupom.setCategorias(buscar(categoriaRepository, dto.idsCategorias(), "idsCategorias"));
         cupom.setMarcas(buscar(marcaRepository, dto.idsMarcas(), "idsMarcas"));
         cupom.setProdutos(buscar(produtoRepository, dto.idsProdutos(), "idsProdutos"));

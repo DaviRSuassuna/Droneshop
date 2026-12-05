@@ -17,11 +17,6 @@
     pointer-events: none;
     opacity: 0.85;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .sp-spin {
-      animation: none;
-    }
-  }
 }
 @keyframes sp-rot {
   to {

@@ -1,5 +1,6 @@
 package br.com.droneshop.identidade.model;
 
+import java.time.LocalDateTime;
 import java.util.Locale;
 
 import br.com.droneshop.administracao.model.PerfilAdministrativo;
@@ -35,6 +36,10 @@ public class Usuario extends DefaultEntity {
 
     @Column(nullable = false)
     private boolean ativo;
+
+    // Última troca de senha pela conta (a senha fica no Keycloak); nula se nunca trocou
+    @Column(name = "senha_alterada_em")
+    private LocalDateTime senhaAlteradaEm;
 
     @OneToOne(mappedBy = "usuario", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private PerfilAdministrativo perfilAdministrativo;
@@ -72,6 +77,14 @@ public class Usuario extends DefaultEntity {
 
     public void setAtivo(boolean ativo) {
         this.ativo = ativo;
+    }
+
+    public LocalDateTime getSenhaAlteradaEm() {
+        return senhaAlteradaEm;
+    }
+
+    public void setSenhaAlteradaEm(LocalDateTime senhaAlteradaEm) {
+        this.senhaAlteradaEm = senhaAlteradaEm;
     }
 
     public PerfilAdministrativo getPerfilAdministrativo() {

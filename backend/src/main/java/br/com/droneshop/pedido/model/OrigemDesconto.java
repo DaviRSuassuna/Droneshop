@@ -7,7 +7,8 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 @JsonFormat(shape = JsonFormat.Shape.OBJECT)
 public enum OrigemDesconto {
     CUPOM(1L, "CUPOM"),
-    PROMOCAO(2L, "PROMOCAO");
+    PROMOCAO(2L, "PROMOCAO"),
+    PIX(3L, "PIX");
 
     private final Long id;
     private final String nome;

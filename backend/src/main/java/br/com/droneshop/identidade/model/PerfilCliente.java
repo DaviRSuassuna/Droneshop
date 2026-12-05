@@ -1,5 +1,7 @@
 package br.com.droneshop.identidade.model;
 
+import java.time.LocalDate;
+
 import br.com.droneshop.model.DefaultEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,6 +26,12 @@ public class PerfilCliente extends DefaultEntity {
 
     @Column(length = 11)
     private String telefone;
+
+    @Column(name = "data_nascimento")
+    private LocalDate dataNascimento;
+
+    @Column(name = "perfil_piloto")
+    private PerfilPiloto perfilPiloto;
 
     @OneToOne(optional = false)
     @JoinColumn(name = "usuario_id", nullable = false, unique = true)
@@ -59,6 +67,22 @@ public class PerfilCliente extends DefaultEntity {
 
     public void setTelefone(String telefone) {
         this.telefone = telefone;
+    }
+
+    public LocalDate getDataNascimento() {
+        return dataNascimento;
+    }
+
+    public void setDataNascimento(LocalDate dataNascimento) {
+        this.dataNascimento = dataNascimento;
+    }
+
+    public PerfilPiloto getPerfilPiloto() {
+        return perfilPiloto;
+    }
+
+    public void setPerfilPiloto(PerfilPiloto perfilPiloto) {
+        this.perfilPiloto = perfilPiloto;
     }
 
     public Usuario getUsuario() {

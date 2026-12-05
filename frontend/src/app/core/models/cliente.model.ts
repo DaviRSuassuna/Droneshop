@@ -33,12 +33,23 @@ export interface PerfilCliente {
   tipoPessoa: StatusRef;
   documento: string;
   telefone: string | null;
+  /** AAAA-MM-DD. */
+  dataNascimento?: string | null;
+  /** PROFISSIONAL, RECREATIVO ou CORPORATIVO (GET /perfis-piloto). */
+  perfilPiloto?: StatusRef | null;
+  /** Última troca de senha pela conta; nula se nunca trocou. */
+  senhaAlteradaEm?: string | null;
 }
+
+/** Ids de PerfilPiloto. */
+export const PERFIL_PILOTO = { PROFISSIONAL: 1, RECREATIVO: 2, CORPORATIVO: 3 } as const;
 
 /** PUT /conta/perfil: documento e tipo de pessoa não mudam. */
 export interface PerfilDTO {
   nome: string;
   telefone: string;
+  dataNascimento?: string | null;
+  idPerfilPiloto?: number | null;
 }
 
 /** PUT /conta/senha. */
@@ -58,6 +69,10 @@ export interface EnderecoCliente {
   bairro: string;
   municipio: Municipio;
   principal: boolean;
+  /** Quem recebe e telefone para a entrega; sem eles vale o do perfil. */
+  destinatario?: string | null;
+  telefone?: string | null;
+  cobranca?: boolean;
 }
 
 /** POST e PUT /conta/enderecos. */
@@ -70,4 +85,7 @@ export interface EnderecoClienteDTO {
   bairro: string;
   idMunicipio: number | null;
   principal: boolean;
+  destinatario?: string | null;
+  telefone?: string | null;
+  cobranca?: boolean;
 }

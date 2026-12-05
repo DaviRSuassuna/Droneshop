@@ -1,5 +1,9 @@
 package br.com.droneshop.identidade.dto;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import br.com.droneshop.identidade.model.PerfilPiloto;
 import br.com.droneshop.identidade.model.TipoPessoa;
 
 public record PerfilClienteResponseDTO(
@@ -7,6 +11,9 @@ public record PerfilClienteResponseDTO(
     String email,
     TipoPessoa tipoPessoa,
     String documento,
-    String telefone
+    String telefone,
+    LocalDate dataNascimento,
+    PerfilPiloto perfilPiloto,
+    LocalDateTime senhaAlteradaEm
 ) {
 }

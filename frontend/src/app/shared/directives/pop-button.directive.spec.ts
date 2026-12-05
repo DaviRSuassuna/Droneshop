@@ -41,12 +41,12 @@ describe('PopButtonDirective', () => {
     expect(document.querySelectorAll('.sp-spark').length).toBe(0);
   });
 
-  it('com "reduzir movimento" só deixa o clique seguir', () => {
+  it('pula mesmo com "reduzir movimento" ligado, como o protótipo', () => {
     reduzir(true);
     const { fixture, botao } = montar();
     botao.click();
-    expect(botao.classList.contains('sp-pop')).toBe(false);
-    expect(document.querySelectorAll('.sp-spark').length).toBe(0);
+    expect(botao.classList.contains('sp-pop')).toBe(true);
+    expect(document.querySelectorAll('.sp-spark').length).toBe(8);
     expect(fixture.componentInstance.cliques).toBe(1);
   });
 });

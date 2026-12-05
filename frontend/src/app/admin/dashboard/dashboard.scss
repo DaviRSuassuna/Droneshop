@@ -14,30 +14,8 @@
 .bloco {
   margin-top: 18px;
 }
-.status-linha {
-  display: grid;
-  grid-template-columns: minmax(0, 170px) minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-}
-.status-linha:first-child {
-  border-top: 0;
-}
-.barra {
-  height: 4px;
-  background: var(--surf2);
-  border-radius: 2px;
-  overflow: hidden;
-}
-.barra i {
-  display: block;
-  height: 100%;
-  background: var(--ink2);
-}
-.qtd {
-  text-align: right;
+.bloco-14 {
+  margin-top: 14px;
 }
 .produto {
   min-width: 0;
@@ -50,6 +28,9 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.numero {
+  font-size: 13px;
+}
 .saldo {
   text-align: right;
 }
@@ -61,6 +42,320 @@
   padding-top: 12px;
   font-size: 12.5px;
   color: var(--mute);
+}
+.thumb.ph {
+  padding: 0;
+  margin: 0;
+  place-content: center;
+}
+
+// B. Linhas desenhadas (gráfico e minigráficos); área e período anterior aparecem depois.
+.desenha {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: dash-desenha 1.6s cubic-bezier(0.4, 0.1, 0.2, 1) var(--dl, 0.5s) forwards;
+}
+@keyframes dash-desenha {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.chart .area {
+  opacity: 0;
+  animation: dash-surge 1s ease 1.1s forwards;
+}
+.chart .ln2 {
+  opacity: 0;
+  animation: dash-surge 0.8s ease 0.4s forwards;
+}
+.chart .pt {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation:
+    dash-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 1.7s forwards,
+    dash-anel 2.4s ease-out 2.4s infinite;
+}
+.chart .area,
+.chart .ln,
+.chart .ln2 {
+  transition: d 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes dash-surge {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes dash-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes dash-anel {
+  0% {
+    stroke-width: 2;
+  }
+  50% {
+    stroke-width: 6;
+    stroke-opacity: 0.35;
+  }
+  100% {
+    stroke-width: 2;
+    stroke-opacity: 1;
+  }
+}
+
+// C. Leitura do gráfico: linha guia, pontos e balão.
+.leitura {
+  position: relative;
+}
+.guia {
+  stroke: var(--line2);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.ponto {
+  fill: var(--amber);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.ponto2 {
+  fill: var(--faint);
+}
+.balao {
+  position: absolute;
+  pointer-events: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(22, 24, 27, 0.96);
+  border: 1px solid var(--line2);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  font: 400 12px var(--body);
+  color: var(--ink2);
+  white-space: nowrap;
+  transform: translate(-50%, -6px);
+  transition: left 0.08s linear;
+}
+.balao b {
+  display: block;
+  font: 500 15px var(--display);
+  color: var(--ink);
+  margin: 2px 0;
+}
+.balao .d {
+  font: 400 10.5px var(--mono);
+  color: var(--mute);
+  letter-spacing: 0.06em;
+}
+.balao .v {
+  color: var(--ok);
+}
+.balao .v.n {
+  color: var(--warn);
+}
+
+// D. Estoque zerado pisca; barras de participação crescem do zero.
+.stock.zerado {
+  animation: dash-pisca 1.6s ease-in-out infinite;
+}
+@keyframes dash-pisca {
+  50% {
+    opacity: 0.45;
+  }
+}
+.tabela {
+  overflow-x: auto;
+}
+.tabela table {
+  min-width: 520px;
+}
+.pos {
+  color: var(--mute);
+  width: 36px;
+}
+.part-col {
+  width: 160px;
+}
+.part {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trilho {
+  flex: 1;
+  height: 3px;
+  background: var(--surf2);
+  border-radius: 2px;
+}
+.enche {
+  height: 100%;
+  background: var(--ink2);
+  border-radius: 2px;
+}
+.enche.primeiro {
+  background: var(--amber);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  animation: dash-cresce 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes dash-cresce {
+  to {
+    transform: scaleX(1);
+  }
+}
+.pct {
+  font-size: 12px;
+  color: var(--mute);
+}
+
+// H. Receita por categoria: rosca + legenda com valores.
+.rosca {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+  padding: 6px 8px;
+}
+.rosca .mid {
+  position: relative;
+  width: 200px;
+  height: 200px;
+}
+.rosca svg {
+  width: 200px;
+  height: 200px;
+  transform: rotate(-90deg);
+}
+.rosca circle {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+  transition:
+    stroke-width 0.2s,
+    opacity 0.2s;
+}
+.rosca circle.trk {
+  stroke: var(--surf2);
+  stroke-linecap: butt;
+}
+.rosca .arco {
+  stroke-dasharray: 0 999;
+  animation: dash-arco 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes dash-arco {
+  to {
+    stroke-dasharray: var(--l) 999;
+  }
+}
+.rosca.hl .arco {
+  opacity: 0.25;
+}
+.rosca.hl .arco.on {
+  opacity: 1;
+  stroke-width: 16;
+}
+.rosca .ctr {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.rosca .ctr span {
+  font: 400 10px var(--mono);
+  color: var(--mute);
+  letter-spacing: 0.12em;
+}
+.rosca .ctr b {
+  font: 300 22px var(--display);
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.rosca .ctr em {
+  font: 400 11px var(--mono);
+  font-style: normal;
+  color: var(--ok);
+}
+.rosca .ctr em.n {
+  color: var(--warn);
+}
+.rosca ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-width: 640px;
+}
+.rosca li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.rosca li:hover {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--line);
+}
+.rosca li > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.rosca .nm {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.rosca .br {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surf2);
+  overflow: hidden;
+}
+.rosca .br b {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  animation: dash-cresce 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.8s forwards;
+}
+.rosca .vl {
+  text-align: right;
+  display: grid;
+  gap: 2px;
+}
+.rosca .vl strong {
+  font: 400 14px var(--body);
+}
+.rosca .vl small {
+  font: 400 11px var(--mono);
+  color: var(--mute);
+}
+
+@media (max-width: 700px) {
+  .rosca {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 20px;
+  }
+  .rosca ul {
+    width: 100%;
+  }
 }
 @media (max-width: 640px) {
   .kpis {
@@ -84,36 +379,4 @@
     flex-wrap: wrap;
     text-align: left;
   }
-  .status-linha {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .status-linha .barra {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-}
-
-.thumb.ph {
-  padding: 0;
-  margin: 0;
-  place-content: center;
-}
-
-.tabela {
-  overflow-x: auto;
-}
-.tabela table {
-  min-width: 520px;
-}
-.pos {
-  color: var(--mute);
-  width: 36px;
-}
-.part {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.part .barra {
-  flex: 1;
 }

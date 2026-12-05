@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { AdminNav } from './admin-nav';
 
@@ -12,7 +13,7 @@ async function montar(url: string) {
     imports: [AdminNav],
     providers: [
       provideRouter([{ path: '**', component: Vazia }]),
-      { provide: AuthService, useValue: { sair: vi.fn() } },
+      { provide: AuthService, useValue: { sair: vi.fn(), eu: vi.fn(() => of({ nome: 'Marina Ribeiro' })) } },
     ],
   });
   await TestBed.inject(Router).navigateByUrl(url);

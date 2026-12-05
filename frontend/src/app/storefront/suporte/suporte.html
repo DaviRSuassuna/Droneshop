@@ -8,6 +8,7 @@
         técnica.
       </p>
       <label class="bigsearch"
+        ><svg class="ico" aria-hidden="true"><use href="#i-search" /></svg
         ><input
           #termo
           placeholder="Ex.: calibrar bússola, garantia"
@@ -42,7 +43,9 @@
           [attr.aria-pressed]="temaAtivo()?.id === t.id"
           (click)="verTema(t)"
         >
-          <span class="pi" aria-hidden="true"></span>
+          <span class="pi" aria-hidden="true"
+            ><svg class="ico"><use [attr.href]="'#i-' + t.icone" /></svg
+          ></span>
           <div>
             <h3>{{ t.titulo }}</h3>
             <p>{{ t.resumo(prazos()) }}</p>
@@ -102,6 +105,9 @@
                     {{ m.dataCadastro | date: 'dd/MM HH:mm' }}</span
                   >
                   <p>{{ m.texto }}</p>
+                  @for (a of m.anexos ?? []; track a.url) {
+                    <a class="tlink anexo" [href]="a.url" target="_blank" rel="noopener">{{ a.nome }}</a>
+                  }
                 </div>
               }
               @if (c.status.nome !== 'ENCERRADO') {
@@ -141,7 +147,9 @@
               <select id="tp" formControlName="idPedido">
                 <option value="">Nenhum</option>
                 @for (p of pedidos(); track p.id) {
-                  <option [value]="p.id">#{{ p.numero }}</option>
+                  <option [value]="p.id">
+                    #{{ p.numero }}{{ p.itens?.[0] ? ' · ' + p.itens![0].nome : '' }}
+                  </option>
                 }
               </select>
             </div>
@@ -153,11 +161,33 @@
                 formControlName="mensagem"
               ></textarea>
             </div>
+            <div class="f w6">
+              <label for="tf">Fotos ou vídeo</label>
+              <label
+                class="soltar"
+                [class.sobre]="arrastando()"
+                (dragover)="$event.preventDefault(); arrastando.set(true)"
+                (dragleave)="arrastando.set(false)"
+                (drop)="$event.preventDefault(); arrastando.set(false); escolherArquivos($event.dataTransfer?.files ?? null)"
+                ><input
+                  id="tf"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf"
+                  multiple
+                  (change)="escolherArquivos($any($event.target).files)"
+                />
+                @if (arquivos().length) {
+                  {{ nomesArquivos() }}
+                } @else {
+                  Arraste arquivos ou clique para enviar · até 50 MB
+                }
+              </label>
+            </div>
             @if (erro(); as e) {
               <p class="formnote erro" role="alert">
                 {{ e }}
                 @if (!logado()) {
-                  <a routerLink="/login">Entrar</a>
+                  <a routerLink="/entrar">Entrar</a>
                 }
               </p>
             }
@@ -168,9 +198,16 @@
           </div>
         </form>
         <div class="contact3">
-          <div><b>Chat</b>Seg a sáb, 8h às 20h</div>
-          <div><b class="mono">(63) 3214-2200</b>Seg a sex, 8h às 18h</div>
-          <div><b>E-mail</b>suporte&#64;aeria.com.br</div>
+          <div>
+            <svg class="ico" aria-hidden="true"><use href="#i-chat" /></svg><b>Chat</b>Seg a sáb, 8h às 20h
+          </div>
+          <div>
+            <svg class="ico" aria-hidden="true"><use href="#i-phone" /></svg
+            ><b class="mono">(63) 3214-2200</b>Seg a sex, 8h às 18h
+          </div>
+          <div>
+            <svg class="ico" aria-hidden="true"><use href="#i-mail" /></svg><b>E-mail</b>suporte&#64;aeria.com.br
+          </div>
         </div>
       </div>
     </div>

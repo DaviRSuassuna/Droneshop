@@ -49,6 +49,23 @@ public class Cupom extends DefaultEntity {
     @Column(nullable = false)
     private boolean ativo = true;
 
+    // Opções do protótipo (cupom-novo): só no primeiro pedido, acumular com promoção e Ofertas
+    @Column(nullable = false, name = "primeiro_pedido", columnDefinition = "boolean default false")
+    private boolean primeiroPedido;
+
+    @Column(nullable = false, name = "acumula_promocoes", columnDefinition = "boolean default true")
+    private boolean acumulaComPromocoes = true;
+
+    @Column(nullable = false, name = "exibir_em_ofertas", columnDefinition = "boolean default false")
+    private boolean exibirEmOfertas;
+
+    public boolean isPrimeiroPedido() { return primeiroPedido; }
+    public void setPrimeiroPedido(boolean v) { this.primeiroPedido = v; }
+    public boolean isAcumulaComPromocoes() { return acumulaComPromocoes; }
+    public void setAcumulaComPromocoes(boolean v) { this.acumulaComPromocoes = v; }
+    public boolean isExibirEmOfertas() { return exibirEmOfertas; }
+    public void setExibirEmOfertas(boolean v) { this.exibirEmOfertas = v; }
+
     @ManyToMany
     @JoinTable(name = "cupom_categoria",
             joinColumns = @JoinColumn(name = "id_cupom"),

@@ -103,7 +103,7 @@ Regras:
 - Duração entre 150 e 700 ms para entrada e resposta a ação; laço contínuo (faixa rolando, borda girando) só em elemento decorativo.
 - Curva padrão `cubic-bezier(.2,.7,.2,1)`.
 - Anime só `transform`, `opacity` e `filter`.
-- **Reduzir movimento:** no protótipo, `spell.js` desliga as regras `prefers-reduced-motion` para a vitrine mostrar os efeitos. No sistema é o contrário: com "reduzir movimento" ligado, laços param, entradas aparecem prontas e só ficam as transições de estado.
+- **Reduzir movimento:** loja e admin seguem o protótipo (`spell.js`, carregado nas duas áreas, desliga as regras `prefers-reduced-motion`): os efeitos rodam mesmo com "reduzir movimento" ligado no sistema.
 - Efeito não carrega informação: sem ele, a tela continua completa.
 
 ## Responsivo
@@ -112,6 +112,6 @@ Toda tela foi desenhada também para 390px (D20). Pontos de quebra: 1100px (menu
 
 ## Faça / não faça
 
-**Faça:** use token em vez de cor; respeite "reduzir movimento"; mantenha o âmbar raro; número grande e leve com unidade em mono; status com texto além da cor; só dados fictícios.
+**Faça:** use token em vez de cor; mantenha o âmbar raro; número grande e leve com unidade em mono; status com texto além da cor; só dados fictícios.
 
 **Não faça:** negrito acima de 500; sombra em card ou bloco da página (sombra só em camada flutuante: menu, mega menu, sugestões da busca, barra do admin); gradiente ou âmbar em botão primário; foto de produto real; desenho de drone feito em CSS.

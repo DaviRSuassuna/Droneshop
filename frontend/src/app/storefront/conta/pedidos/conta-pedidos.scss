@@ -18,3 +18,25 @@ app-account-menu {
   cursor: pointer;
   font: inherit;
 }
+
+// Filtro de período (protótipo: .tags com a etiqueta ativa de borda clara)
+.periodos {
+  margin-bottom: 12px;
+}
+.periodos .tag {
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+}
+.periodos .tag.on {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.resumo {
+  margin-top: 8px;
+  color: var(--ink2);
+}
+.sum .direita {
+  text-align: right;
+}

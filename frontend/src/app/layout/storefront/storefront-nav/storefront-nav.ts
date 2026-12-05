@@ -13,6 +13,7 @@ import { NgOptimizedImage } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { catchError, filter, of } from 'rxjs';
 import { ContaFolha } from '../account-menu/conta-folha';
+import { BuscaSugestoes } from '../busca-sugestoes/busca-sugestoes';
 import { LojaService } from '../../../core/services/loja.service';
 import { MarcaLoja } from '../../../core/models/loja.model';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
@@ -33,12 +34,12 @@ const CONSULTA_CELULAR = '(max-width: 900px)';
  * Menu da loja (protótipo 02, index.html + navbar-aceternity.js): some ao descer, volta ao
  * subir e encolhe depois do topo; mega menu de Drones com as subcategorias de drone e as marcas
  * em destaque da API (/loja/categorias e /loja/marcas, #21); busca que leva para /drones?q=.
- * As sugestões da busca ficam para a #43. O contador da sacola vem do CarrinhoService (#24) e
+ * Sugestões da busca: BuscaSugestoes (protótipo, efeito E). O contador da sacola vem do CarrinhoService (#24) e
  * pula (.sp-bump) quando o número muda.
  */
 @Component({
   selector: 'app-storefront-nav',
-  imports: [RouterLink, RouterLinkActive, NgOptimizedImage, ContaFolha],
+  imports: [RouterLink, RouterLinkActive, NgOptimizedImage, ContaFolha, BuscaSugestoes],
   templateUrl: './storefront-nav.html',
   host: {
     // sem caixa própria: a .navwrap (sticky) precisa da página como contêiner para ficar presa no topo

@@ -83,6 +83,11 @@ public class PromocaoServiceImpl implements PromocaoService {
         promocao.setValorMinimoCarrinho(dto.valorMinimoCarrinho());
         promocao.setAtiva(Boolean.TRUE.equals(dto.ativa()));
         promocao.setProdutos(produtos);
+        // sem o campo no pedido, vale o padrão do protótipo: Ofertas e selo ligados
+        promocao.setEncerrarSemEstoque(Boolean.TRUE.equals(dto.encerrarSemEstoque()));
+        promocao.setExibirEmOfertas(!Boolean.FALSE.equals(dto.exibirEmOfertas()));
+        promocao.setSeloOferta(!Boolean.FALSE.equals(dto.seloOferta()));
+        promocao.setDestaqueHome(Boolean.TRUE.equals(dto.destaqueHome()));
     }
 
     private void validar(PromocaoRequestDTO dto, EscopoPromocao escopo) {

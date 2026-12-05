@@ -22,3 +22,31 @@ div.alerta {
   opacity: 0.5;
   cursor: default;
 }
+
+// Paginação: as telas usam botões (‹ ›) e um <span> com a página atual; aqui ganham a mesma
+// aparência das caixinhas do protótipo (.pages a e .pages a[aria-current]).
+app-admin-layout .pages > button.btn.sm,
+app-admin-layout .pages > span {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+app-admin-layout .pages > span {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+@media (max-width: 640px) {
+  app-admin-layout .pages > button.btn.sm,
+  app-admin-layout .pages > span {
+    min-width: 44px;
+    height: 44px;
+  }
+}

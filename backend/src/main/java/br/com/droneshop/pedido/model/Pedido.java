@@ -65,6 +65,10 @@ public class Pedido extends DefaultEntity {
     @Column(name = "metodo_pagamento")
     private MetodoPagamento metodoPagamento;
 
+    // Parcelas sem juros no cartão; nos outros métodos é 1
+    @Column(name = "parcelas")
+    private Integer parcelas;
+
     @OneToOne(mappedBy = "pedido", cascade = CascadeType.ALL)
     private Entrega entrega;
 
@@ -86,6 +90,14 @@ public class Pedido extends DefaultEntity {
 
     public void setMetodoPagamento(MetodoPagamento metodoPagamento) {
         this.metodoPagamento = metodoPagamento;
+    }
+
+    public Integer getParcelas() {
+        return parcelas;
+    }
+
+    public void setParcelas(Integer parcelas) {
+        this.parcelas = parcelas;
     }
 
     public Entrega getEntrega() {

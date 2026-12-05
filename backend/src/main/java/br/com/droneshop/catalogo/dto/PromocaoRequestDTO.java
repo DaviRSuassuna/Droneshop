@@ -37,6 +37,11 @@ public record PromocaoRequestDTO(
         @NotNull(message = "A situação ativa deve ser informada (back).")
         Boolean ativa,
 
-        List<Long> idsProdutos
+        List<Long> idsProdutos,
+
+        Boolean encerrarSemEstoque,
+        Boolean exibirEmOfertas,
+        Boolean seloOferta,
+        Boolean destaqueHome
 ) {
 }

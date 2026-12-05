@@ -101,14 +101,4 @@
     filter: blur(10px);
     pointer-events: none;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .hero.bleed .art .flt,
-    .hero.bleed .art .flt .parado {
-      animation: none;
-      opacity: 1;
-    }
-    .hero.bleed .art .rotors {
-      display: none;
-    }
-  }
 }

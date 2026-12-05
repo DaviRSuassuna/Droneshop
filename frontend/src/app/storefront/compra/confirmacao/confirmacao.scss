@@ -1,4 +1,54 @@
 // O que o protótipo 02 (confirmacao.html) faz com style inline.
+.okhead {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding-block: 40px 34px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 26px;
+}
+.okmark {
+  display: grid;
+  flex: 0 0 64px;
+  height: 64px;
+  place-items: center;
+  border: 1px solid var(--ok);
+  border-radius: 50%;
+  color: var(--ok);
+  font-size: 28px;
+}
+.okhead h1 {
+  margin: 0;
+  font: 200 clamp(36px, 4vw, 52px) / 1 var(--display);
+}
+.okhead p {
+  margin: 10px 0 0;
+  color: var(--ink2);
+}
+.ordno {
+  margin-left: auto;
+  text-align: right;
+}
+.ordno b {
+  display: block;
+  margin-top: 6px;
+  font: 400 18px var(--mono);
+}
+@media (max-width: 800px) {
+  .okhead {
+    display: grid;
+    gap: 16px;
+    padding-block: 28px 24px;
+  }
+  .okmark {
+    width: 52px;
+    height: 52px;
+  }
+  .ordno {
+    margin-left: 0;
+    text-align: left;
+  }
+}
 .entrega {
   margin-top: 18px;
   padding-top: 16px;

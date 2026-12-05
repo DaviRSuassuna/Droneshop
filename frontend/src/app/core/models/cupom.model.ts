@@ -26,6 +26,9 @@ export interface Cupom {
   limiteTotalUso: number | null;
   limitePorCliente: number | null;
   ativo: boolean;
+  primeiroPedido: boolean;
+  acumulaComPromocoes: boolean;
+  exibirEmOfertas: boolean;
   situacao: 'VIGENTE' | 'AGENDADO' | 'ENCERRADO' | 'ESGOTADO' | 'INATIVO' | string;
   usos: number;
   categorias: ReferenciaCupom[];
@@ -43,6 +46,9 @@ export interface CupomDTO {
   limiteTotalUso: number | null;
   limitePorCliente: number | null;
   ativo: boolean;
+  primeiroPedido?: boolean;
+  acumulaComPromocoes?: boolean;
+  exibirEmOfertas?: boolean;
   idsCategorias: number[];
   idsMarcas: number[];
   idsProdutos: number[];

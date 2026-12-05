@@ -38,6 +38,7 @@ const carrinho: Carrinho = {
   total: 20,
   cupom: null,
   avisos: [],
+      promocoes: 0,
 };
 
 describe('CarrinhoService', () => {

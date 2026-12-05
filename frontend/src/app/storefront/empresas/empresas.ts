@@ -4,18 +4,45 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ProblemDetail } from '../../core/models/problem.model';
 import { LeadEmpresaService } from '../../core/services/lead-empresa.service';
+import { LojaService } from '../../core/services/loja.service';
+import { Desenho } from '../../shared/components/desenho/desenho';
+import { PrecoPipe } from '../catalogo/preco.pipe';
+import { DroneHelices } from '../../shared/components/drone-helices/drone-helices';
+import { BlurRevealDirective } from '../../shared/directives/blur-reveal.directive';
 import { MascaraDirective } from '../../shared/directives/mascara.directive';
+import { SorteioDirective } from '../../shared/directives/sorteio.directive';
 
 /** Página Empresas (protótipo empresas.html) com o formulário "Solicitar proposta" (D36). */
 @Component({
   selector: 'app-empresas',
-  imports: [ReactiveFormsModule, RouterLink, MascaraDirective],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MascaraDirective,
+    DroneHelices,
+    BlurRevealDirective,
+    Desenho,
+    PrecoPipe,
+    SorteioDirective,
+  ],
   templateUrl: './empresas.html',
   styleUrl: './empresas.scss',
 })
 export class Empresas {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(LeadEmpresaService);
+  private readonly loja = inject(LojaService);
+
+  /** "a partir de" dos setores (protótipo): preço atual do drone de cada um; sem ele, "Sob proposta". */
+  readonly precos = signal<Record<string, number | null>>({});
+
+  constructor() {
+    for (const slug of ['heron-survey-pro', 'atlas-agro-10l'])
+      this.loja.buscarProduto(slug).subscribe({
+        next: (p) => this.precos.update((m) => ({ ...m, [slug]: p.preco })),
+        error: () => undefined,
+      });
+  }
 
   readonly setores = [
     'Agronegócio',
