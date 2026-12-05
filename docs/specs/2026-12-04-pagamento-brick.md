@@ -28,3 +28,7 @@ Substitui a spec do Checkout Pro (`2026-12-04-pagamento-sdk-mercadopago.md`). De
 
 ## Fora do escopo
 Cartões salvos, webhook com endereço público, RabbitMQ.
+
+## Decisões da fatia 2 (supervisor)
+- O Brick fica num componente próprio em `storefront/compra/pagamento-brick/` (entrada: id do pedido, total, método, parcelas e e-mail; saída: pagamento aprovado ou pendente). O checkout usa esse componente depois de criar o pedido; o F4 reaproveita o mesmo componente numa página `/pedido/:id/pagamento` (fatia C), sem duplicar código. Fonte: F2 e F4 pedem "o mesmo Brick".
+- Confirmação: com o Brick não existe mais `payment_id` na URL; a tela lê o pagamento do pedido e mostra o título conforme o status real (aprovado, aguardando Pix/boleto, não concluído). Nunca "Pedido confirmado" em cima de "Pagamento não concluído" (achado do teste de 04/12).
