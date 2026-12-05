@@ -642,6 +642,7 @@ export const TELAS: Tela[] = [
     etiqueta: 'issue-21',
     area: 'loja',
     api: {
+      '/loja/cupons': [],
       '/loja/ofertas': [
         {
           produto: { id: 1, nome: 'Nimbus Mini 3', slug: 'nimbus-mini-3', precoMinimo: 4790 },
