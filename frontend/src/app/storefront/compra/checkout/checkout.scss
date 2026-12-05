@@ -26,3 +26,11 @@
   white-space: normal;
   text-align: center;
 }
+.com-pagamento > aside {
+  min-width: 0;
+}
+@media (min-width: 801px) {
+  .two.com-pagamento {
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  }
+}

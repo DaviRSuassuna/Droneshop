@@ -6,17 +6,17 @@
           <span class="okmark" aria-hidden="true">✓</span>
         }
         <div aria-live="polite">
-          <span class="lbl">Pedido confirmado</span>
+          @if (pago()) {
+            <span class="lbl">Pedido confirmado</span>
+          }
           <h1>{{ tituloPagamento() }}</h1>
           @if (pago()) {
             <p>O pedido segue para separação.</p>
           } @else if (statusPagamento() === 'PENDENTE' && !faturamento()) {
             <p>Aguardamos a confirmação do Mercado Pago para separar o pedido.</p>
-          } @else if (statusPagamento() === 'RECUSADO' || (!statusPagamento() && !sincronizando())) {
+          } @else if (statusPagamento() === 'RECUSADO' || !statusPagamento()) {
             <p>
-              @if (!erroSincronizacao()) { Tente novamente em }
-              @else { Acompanhe o pedido em }
-              <a class="tlink" routerLink="/conta/pedidos">Meus pedidos</a>.
+              Tente novamente em <a class="tlink" routerLink="/conta/pedidos">Meus pedidos</a>.
             </p>
           }
         </div>

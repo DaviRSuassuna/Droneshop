@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { map, of, switchMap } from 'rxjs';
 import { EnderecoCliente } from '../../../core/models/cliente.model';
 import {
   Carrinho,
@@ -8,7 +10,9 @@ import {
   METODO_PAGAMENTO,
   MODALIDADE_ENTREGA,
 } from '../../../core/models/compra.model';
+import { Pedido } from '../../../core/models/pedido.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
@@ -22,6 +26,7 @@ import {
   valorNoPix,
 } from '../../../core/utils/pagamento';
 import { CepPipe } from '../../../shared/pipes/cep.pipe';
+import { PagamentoBrick } from '../pagamento-brick/pagamento-brick';
 
 /** Nomes das modalidades como no protótipo 02 (checkout.html). */
 const NOME_MODALIDADE: Record<number, string> = {
@@ -30,13 +35,9 @@ const NOME_MODALIDADE: Record<number, string> = {
   [MODALIDADE_ENTREGA.RETIRADA_SHOWROOM]: 'Retirar no showroom',
 };
 
-/**
- * Checkout (#26, protótipo 02 checkout.html): ao entrar reserva o estoque (#23), cota o frete
- * do endereço escolhido (#30) e cria o pedido antes de abrir o Checkout Pro.
- */
 @Component({
   selector: 'app-checkout',
-  imports: [RouterLink, CepPipe],
+  imports: [RouterLink, CepPipe, PagamentoBrick],
   templateUrl: './checkout.html',
   styleUrl: './checkout.scss',
 })
@@ -46,6 +47,8 @@ export class Checkout implements OnInit {
   private readonly enderecosService = inject(EnderecoClienteService);
   private readonly pedidos = inject(ContaPedidoService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly reais = reais;
   protected readonly METODO = METODO_PAGAMENTO;
@@ -61,9 +64,12 @@ export class Checkout implements OnInit {
   readonly parcelas = signal<number | null>(null);
   readonly erro = signal<string | null>(null);
   readonly enviando = signal(false);
-  readonly pedidoCriado = signal(false);
+  protected readonly pedidoCriado = signal<{
+    pedido: Pedido;
+    brick: { email: string; metodo: number; parcelas: number } | null;
+  } | null>(null);
   readonly rotuloPagamento = computed(() =>
-    this.metodo() === METODO_PAGAMENTO.FATURAMENTO_PJ ? 'Confirmar pedido' : 'Pagar com Mercado Pago',
+    this.metodo() === METODO_PAGAMENTO.FATURAMENTO_PJ ? 'Confirmar pedido' : 'Continuar para o pagamento',
   );
 
   readonly cotacao = computed(
@@ -74,7 +80,9 @@ export class Checkout implements OnInit {
   readonly bruto = computed(() => (this.carrinho()?.total ?? 0) + this.frete());
   readonly pix = computed(() => this.metodo() === METODO_PAGAMENTO.PIX);
   readonly descontoPix = computed(() => (this.pix() ? descontoPix(this.bruto()) : 0));
-  readonly total = computed(() => (this.pix() ? valorNoPix(this.bruto()) : this.bruto()));
+  readonly total = computed(() =>
+    this.pedidoCriado()?.pedido.valorTotal ?? (this.pix() ? valorNoPix(this.bruto()) : this.bruto()),
+  );
   readonly maxParcelas = computed(() => maxParcelas(this.bruto()));
   readonly totalNoPix = computed(() => valorNoPix(this.bruto()));
   /** "12× de R$ 1.265 sem juros", "6× de R$ 2.530 sem juros", "À vista · R$ 15.181". */
@@ -130,42 +138,54 @@ export class Checkout implements OnInit {
       return;
     }
     const metodo = this.metodo();
-    const parcelas = metodo === METODO_PAGAMENTO.CARTAO ? Math.min(this.parcelas() ?? this.maxParcelas(), this.maxParcelas()) : null;
+    const parcelas = metodo === METODO_PAGAMENTO.CARTAO
+      ? Math.min(this.parcelas() ?? this.maxParcelas(), this.maxParcelas())
+      : null;
+    const faturamento = metodo === METODO_PAGAMENTO.FATURAMENTO_PJ;
+    const emailCliente = faturamento
+      ? of<string | null>(null)
+      : this.auth.eu().pipe(map((usuario) => usuario.email));
     this.enviando.set(true);
     this.erro.set(null);
-    this.checkout
-      .confirmar({
+    emailCliente.pipe(
+      switchMap((email) => this.checkout.confirmar({
         idEndereco,
         idModalidadeEntrega: cot.modalidade.id,
         codigoServicoTransportadora: cot.codigoServicoTransportadora,
         idMetodoPagamento: metodo,
         parcelas,
-      })
-      .subscribe({
-        next: (pedido) => {
-          this.pedidoCriado.set(true);
-          this.carrinhos.esquecer();
-          const erroPagamento = (e: HttpErrorResponse) => {
-            this.enviando.set(false);
-            this.erro.set(this.texto(e, 'Não foi possível iniciar o pagamento.'));
-          };
-          if (metodo === METODO_PAGAMENTO.FATURAMENTO_PJ) {
-            this.pedidos.pagar(pedido.id, { idMetodo: metodo }).subscribe({
-              next: () => void this.router.navigate(['/pedido-confirmado', pedido.id]),
-              error: erroPagamento,
-            });
-          } else {
-            this.pedidos.iniciarCheckoutPro(pedido.id).subscribe({
-              next: ({ urlPagamento }) => window.location.assign(urlPagamento),
-              error: erroPagamento,
-            });
-          }
-        },
-        error: (e: HttpErrorResponse) => {
+      }).pipe(map((pedido) => ({ pedido, email })))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: ({ pedido, email }) => {
+        this.pedidoCriado.set({
+          pedido,
+          brick: email === null ? null : { email, metodo, parcelas: pedido.parcelas ?? parcelas ?? 1 },
+        });
+        this.carrinhos.esquecer();
+        if (!faturamento) {
           this.enviando.set(false);
-          this.erro.set(this.texto(e, 'Não foi possível confirmar o pedido.'));
-        },
-      });
+          return;
+        }
+        this.pedidos.pagar(pedido.id, { idMetodo: metodo })
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: () => this.irParaConfirmacao(pedido.id),
+            error: (e: HttpErrorResponse) => {
+              this.enviando.set(false);
+              this.erro.set(this.texto(e, 'Não foi possível iniciar o pagamento.'));
+            },
+          });
+      },
+      error: (e: HttpErrorResponse) => {
+        this.enviando.set(false);
+        this.erro.set(this.texto(e, 'Não foi possível confirmar o pedido.'));
+      },
+    });
+  }
+
+  protected irParaConfirmacao(idPedido: number): void {
+    void this.router.navigate(['/pedido-confirmado', idPedido]);
   }
 
   private texto(e: HttpErrorResponse, padrao: string): string {
