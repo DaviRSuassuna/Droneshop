@@ -62,7 +62,9 @@
                   @if (cancelado(o)) {
                     <a href="#" (click)="rastrear($event, o.id)">Ver detalhes</a>
                   } @else {
-                    @if (!aguardandoPagamento(o)) {
+                    @if (aguardandoPagamento(o)) {
+                      <a [routerLink]="['/pedido', o.id, 'pagamento']">Pagar pedido</a>
+                    } @else {
                       <a href="#" (click)="notaFiscal($event, o.id)">Nota fiscal</a>
                     }
                     @if (finalizado(o)) {
@@ -144,9 +146,9 @@
                   </p>
                 }
                 @if (pendente()) {
-                  <button class="btn p block acao" type="button" [disabled]="iniciandoPagamento()" (click)="pagar()">
+                  <a class="btn p block acao" [routerLink]="['/pedido', p.id, 'pagamento']">
                     Pagar agora
-                  </button>
+                  </a>
                 }
                 @if (entregue()) {
                   <button class="btn block acao" type="button" (click)="devolver()">

@@ -46,15 +46,6 @@ describe('ContaPedidoService', () => {
     expect(req.request.body).toEqual({ idMetodo: 1 });
   });
 
-  it('inicia o Checkout Pro sem corpo e devolve o link', () => {
-    const resposta = { urlPagamento: 'https://pagamento.example/preferencia' };
-    service.iniciarCheckoutPro(9).subscribe((r) => expect(r).toEqual(resposta));
-    const req = http.expectOne(`${api}/pedidos/9/pagamentos/checkout-pro`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toBeNull();
-    req.flush(resposta);
-  });
-
   it('envia os dados do cartão ao Brick e devolve o pagamento aprovado', () => {
     const dto: PagamentoBrickRequest = {
       token: 'token-teste',

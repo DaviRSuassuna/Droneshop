@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, concatMap, from, of, toArray } from 'rxjs';
-import { METODO_PAGAMENTO, RESOLUCAO_DEVOLUCAO } from '../../../core/models/compra.model';
+import { RESOLUCAO_DEVOLUCAO } from '../../../core/models/compra.model';
 import {
   EXIBICAO_STATUS_PEDIDO,
   HistoricoStatusPedido,
@@ -136,7 +136,6 @@ export class ContaPedidos implements OnInit {
     return `${nome} · ${n > 1 ? `${n}× sem juros` : 'à vista'}`;
   });
   readonly mensagem = signal<{ texto: string; ok: boolean } | null>(null);
-  readonly iniciandoPagamento = signal(false);
 
   readonly emAndamento = computed(
     () =>
@@ -166,35 +165,6 @@ export class ContaPedidos implements OnInit {
     this.pedidos.buscar(id).subscribe((p) => this.atual.set(p));
     this.pedidos.rastreio(id).subscribe((r) => this.rastreio.set(r));
     this.pedidos.notas(id).subscribe((n) => this.notas.set(n));
-  }
-
-  pagar(): void {
-    const p = this.atual();
-    if (!p || !this.pendente() || this.iniciandoPagamento()) return;
-    this.iniciandoPagamento.set(true);
-    this.mensagem.set(null);
-    const erroPagamento = (e: HttpErrorResponse) => {
-      this.iniciandoPagamento.set(false);
-      this.mensagem.set({ texto: this.texto(e), ok: false });
-    };
-    if (p.metodoPagamento?.id === METODO_PAGAMENTO.FATURAMENTO_PJ) {
-      this.pedidos.pagar(p.id, { idMetodo: METODO_PAGAMENTO.FATURAMENTO_PJ }).subscribe({
-        next: () => {
-          this.iniciandoPagamento.set(false);
-          this.abrir(p.id);
-          this.mensagem.set({
-            texto: 'Pagamento gerado. Assim que for aprovado, o pedido segue.',
-            ok: true,
-          });
-        },
-        error: erroPagamento,
-      });
-      return;
-    }
-    this.pedidos.iniciarCheckoutPro(p.id).subscribe({
-      next: ({ urlPagamento }) => window.location.assign(urlPagamento),
-      error: erroPagamento,
-    });
   }
 
   devolver(): void {

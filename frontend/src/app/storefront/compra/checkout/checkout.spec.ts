@@ -26,7 +26,6 @@ describe('Checkout', () => {
   const confirmarPedido = vi.fn();
   const esquecer = vi.fn();
   const eu = vi.fn();
-  const iniciarCheckoutPro = vi.fn();
   const pagarComBrick = vi.fn();
   const criarBrick = vi.fn(async (_tipo: string, _id: string, _configuracao: object) => ({
     unmount: vi.fn(),
@@ -41,7 +40,7 @@ describe('Checkout', () => {
         { provide: AuthService, useValue: { eu } },
         { provide: CarrinhoService, useValue: { reservar: () => of(null), esquecer } },
         { provide: CheckoutService, useValue: { confirmar: confirmarPedido } },
-        { provide: ContaPedidoService, useValue: { iniciarCheckoutPro, pagarComBrick } },
+        { provide: ContaPedidoService, useValue: { pagarComBrick } },
         { provide: EnderecoClienteService, useValue: { listar: () => of([]) } },
         {
           provide: MercadoPagoSdkService,
@@ -84,7 +83,6 @@ describe('Checkout', () => {
     await fixture.whenStable();
 
     expect(esquecer).toHaveBeenCalledTimes(1);
-    expect(iniciarCheckoutPro).not.toHaveBeenCalled();
     expect(navegar).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('aside + app-pagamento-brick')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('aside button.pagar')).toBeNull();

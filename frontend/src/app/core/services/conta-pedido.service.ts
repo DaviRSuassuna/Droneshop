@@ -52,10 +52,6 @@ export class ContaPedidoService {
     return this.http.post<PagamentoPedido>(`${this.api}/pedidos/${id}/pagamentos`, dto);
   }
 
-  iniciarCheckoutPro(id: number): Observable<{ urlPagamento: string }> {
-    return this.http.post<{ urlPagamento: string }>(`${this.api}/pedidos/${id}/pagamentos/checkout-pro`, null);
-  }
-
   pagarComBrick(id: number, dto: PagamentoBrickRequest): Observable<PagamentoBrickResponse> {
     return this.http.post<PagamentoBrickResponse>(`${this.api}/pedidos/${id}/pagamentos/brick`, dto);
   }
