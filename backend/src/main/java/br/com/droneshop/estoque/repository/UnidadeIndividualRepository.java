@@ -1,12 +1,13 @@
 package br.com.droneshop.estoque.repository;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import br.com.droneshop.estoque.model.StatusUnidade;
 import br.com.droneshop.estoque.model.UnidadeIndividual;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
-import io.quarkus.panache.common.Parameters;
 import jakarta.enterprise.context.ApplicationScoped;
 
 @ApplicationScoped
@@ -22,18 +23,18 @@ public class UnidadeIndividualRepository implements PanacheRepository<UnidadeInd
 
     public PanacheQuery<UnidadeIndividual> filtrar(String serie, Long idProduto, StatusUnidade status) {
         StringBuilder q = new StringBuilder("1 = 1");
-        Parameters p = new Parameters();
+        Map<String, Object> p = new HashMap<>();
         if (serie != null && !serie.isBlank()) {
             q.append(" and lower(numeroSerie) like :serie");
-            p.and("serie", "%" + serie.trim().toLowerCase() + "%");
+            p.put("serie", "%" + serie.trim().toLowerCase() + "%");
         }
         if (idProduto != null) {
             q.append(" and produto.id = :produto");
-            p.and("produto", idProduto);
+            p.put("produto", idProduto);
         }
         if (status != null) {
             q.append(" and status = :status");
-            p.and("status", status);
+            p.put("status", status);
         }
         return find(q + " order by id desc", p);
     }

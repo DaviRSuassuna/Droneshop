@@ -6,7 +6,6 @@ import br.com.droneshop.catalogo.dto.MidiaProdutoAlteracaoRequestDTO;
 import br.com.droneshop.catalogo.dto.MidiaProdutoOrdemRequestDTO;
 import br.com.droneshop.catalogo.dto.MidiaProdutoRequestDTO;
 import br.com.droneshop.catalogo.model.MidiaProduto;
-import br.com.droneshop.catalogo.model.TipoMidia;
 
 public interface MidiaProdutoService {
 
