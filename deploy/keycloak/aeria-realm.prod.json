@@ -1,0 +1,150 @@
+{
+  "realm": "aeria",
+  "enabled": true,
+  "sslRequired": "external",
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "eventsEnabled": true,
+  "bruteForceProtected": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "pt-BR"
+  ],
+  "defaultLocale": "pt-BR",
+  "directGrantFlow": "aeria direct grant",
+  "authenticationFlows": [
+    {
+      "alias": "aeria direct grant",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "direct-grant-validate-username",
+          "requirement": "REQUIRED",
+          "priority": 10
+        },
+        {
+          "authenticator": "direct-grant-validate-password",
+          "requirement": "REQUIRED",
+          "priority": 20
+        },
+        {
+          "flowAlias": "aeria otp condicional",
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 30
+        }
+      ]
+    },
+    {
+      "alias": "aeria otp condicional",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "requirement": "REQUIRED",
+          "priority": 10
+        },
+        {
+          "authenticator": "aeria-direct-grant-otp",
+          "requirement": "REQUIRED",
+          "priority": 20
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "CLIENTE"
+      },
+      {
+        "name": "ADMINISTRATIVO"
+      },
+      {
+        "name": "ADMIN",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "ADMINISTRATIVO"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "aeria-api",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${AERIA_KEYCLOAK_CLIENT_SECRET}",
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [
+        "${AERIA_PUBLIC_URL}/entrar"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audiencia aeria-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "aeria-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "smtpServer": {
+    "host": "${AERIA_SMTP_HOST}",
+    "port": "${AERIA_SMTP_PORT}",
+    "from": "${AERIA_SMTP_FROM}",
+    "fromDisplayName": "Aeria Drones",
+    "auth": "${AERIA_SMTP_AUTH}",
+    "user": "${AERIA_SMTP_USER}",
+    "password": "${AERIA_SMTP_PASSWORD}",
+    "starttls": "${AERIA_SMTP_STARTTLS}",
+    "ssl": "false"
+  },
+  "users": [
+    {
+      "id": "aeria-admin",
+      "username": "admin@aeria.com.br",
+      "firstName": "Administrador",
+      "lastName": "Aeria",
+      "email": "admin@aeria.com.br",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "ADMIN"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${AERIA_ADMIN_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-aeria-api",
+      "enabled": true,
+      "serviceAccountClientId": "aeria-api",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
+    }
+  ],
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "accessTokenLifespan": 300
+}

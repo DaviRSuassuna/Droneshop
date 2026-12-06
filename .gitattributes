@@ -2,6 +2,8 @@
 * text=auto
 # Scripts que rodam em Linux (CI, contêiner) precisam de LF mesmo no Windows; os .cmd, de CRLF.
 *.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
 backend/mvnw text eol=lf
 *.cmd text eol=crlf
 # Binários: sem conversão nem diff de texto.
