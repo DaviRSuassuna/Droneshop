@@ -380,6 +380,12 @@ export const routes: Routes = [
           import('./storefront/compra/checkout/checkout').then((m) => m.Checkout),
       },
       {
+        path: 'pedido/:id/pagamento',
+        canActivate: [authGuard, papelGuard(['CLIENTE'])],
+        loadComponent: () =>
+          import('./storefront/compra/pagamento-pedido/pagamento-pedido').then((m) => m.PagamentoPedido),
+      },
+      {
         path: 'pedido-confirmado/:id',
         canActivate: [authGuard, papelGuard(['CLIENTE'])],
         loadComponent: () =>

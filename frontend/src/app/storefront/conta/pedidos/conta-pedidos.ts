@@ -167,21 +167,6 @@ export class ContaPedidos implements OnInit {
     this.pedidos.notas(id).subscribe((n) => this.notas.set(n));
   }
 
-  pagarPix(): void {
-    const p = this.atual();
-    if (!p) return;
-    this.pedidos.pagar(p.id, { idMetodo: p.metodoPagamento?.id ?? 1 }).subscribe({
-      next: () => {
-        this.mensagem.set({
-          texto: 'Pagamento gerado. Assim que for aprovado, o pedido segue.',
-          ok: true,
-        });
-        this.abrir(p.id);
-      },
-      error: (e: HttpErrorResponse) => this.mensagem.set({ texto: this.texto(e), ok: false }),
-    });
-  }
-
   devolver(): void {
     const p = this.atual();
     if (!p) return;

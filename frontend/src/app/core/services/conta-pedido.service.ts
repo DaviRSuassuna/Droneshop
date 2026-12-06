@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Devolucao, DevolucaoDTO, PagamentoDTO } from '../models/compra.model';
 import { PageResponse } from '../models/page.model';
+import { PagamentoBrickRequest, PagamentoBrickResponse } from '../models/pagamento-brick.model';
 import {
   HistoricoStatusPedido,
   NotaFiscal,
@@ -11,6 +12,7 @@ import {
   Pedido,
   PedidoListagem,
   Rastreio,
+  SincronizarPagamentoRequest,
 } from '../models/pedido.model';
 
 /** "Meus pedidos" (#29), pagamento (#27), rastreio (#31), notas (#35) e devoluções (#37) do cliente. */
@@ -48,6 +50,15 @@ export class ContaPedidoService {
 
   pagar(id: number, dto: PagamentoDTO): Observable<PagamentoPedido> {
     return this.http.post<PagamentoPedido>(`${this.api}/pedidos/${id}/pagamentos`, dto);
+  }
+
+  pagarComBrick(id: number, dto: PagamentoBrickRequest): Observable<PagamentoBrickResponse> {
+    return this.http.post<PagamentoBrickResponse>(`${this.api}/pedidos/${id}/pagamentos/brick`, dto);
+  }
+
+  sincronizarPagamento(id: number, idPagamentoGateway: string): Observable<PagamentoPedido> {
+    const dto: SincronizarPagamentoRequest = { idPagamentoGateway };
+    return this.http.post<PagamentoPedido>(`${this.api}/pedidos/${id}/pagamentos/sincronizar`, dto);
   }
 
   devolucoes(): Observable<Devolucao[]> {

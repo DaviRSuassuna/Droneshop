@@ -119,6 +119,10 @@ export interface PagamentoPedido {
   dataCadastro: string;
 }
 
+export interface SincronizarPagamentoRequest {
+  idPagamentoGateway: string;
+}
+
 /** GET /pedidos/{id} e GET /conta/pedidos/{id}. valorTotal = valorProdutos + valorFrete - valorDesconto (RN16). */
 export interface Pedido {
   id: number;
