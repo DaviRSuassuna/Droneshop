@@ -11,7 +11,6 @@ import java.util.Objects;
 import br.com.droneshop.catalogo.dto.OfertaLojaResponseDTO;
 import br.com.droneshop.catalogo.dto.ProdutoLojaResumoDTO;
 import br.com.droneshop.catalogo.dto.PromocaoLojaResumoDTO;
-import br.com.droneshop.catalogo.model.Acessorio;
 import br.com.droneshop.catalogo.model.EscopoPromocao;
 import br.com.droneshop.catalogo.model.Kit;
 import br.com.droneshop.catalogo.model.Produto;
