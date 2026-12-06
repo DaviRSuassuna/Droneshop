@@ -76,6 +76,12 @@ describe('MarcaService', () => {
     expect(service.urlLogo('https://cdn.exemplo.com/logo.svg')).toBe('https://cdn.exemplo.com/logo.svg');
   });
 
+  it('mantém a URL do logo que já inclui o prefixo da API', () => {
+    const logoUrl = `${environment.apiUrl}/midias/arquivos/a.png`;
+
+    expect(service.urlLogo(logoUrl)).toBe(logoUrl);
+  });
+
   it('exclui com DELETE no id', () => {
     service.excluir(5).subscribe();
     const req = http.expectOne(`${url}/5`);

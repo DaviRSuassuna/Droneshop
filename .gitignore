@@ -5,9 +5,13 @@
 !.env.example
 *.pem
 *.key
+*.p8
 *.p12
 *.jks
 .certs/
+/deploy/backups/
+/deploy/secrets/
+*.sql.gz
 
 # ------------------------------------------------------------------ Maven / Quarkus
 target/

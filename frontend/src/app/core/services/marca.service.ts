@@ -53,6 +53,7 @@ export class MarcaService {
 
   /** logoUrl de arquivo enviado é relativo à API; URL externa fica como está. */
   urlLogo(logoUrl: string): string {
+    if (logoUrl.startsWith(`${environment.apiUrl}/`)) return logoUrl;
     return logoUrl.startsWith('/') ? `${environment.apiUrl}${logoUrl}` : logoUrl;
   }
 

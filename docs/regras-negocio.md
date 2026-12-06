@@ -5,7 +5,7 @@
 | Onde | O quê |
 |---|---|
 | [PRD, seção 6](PRD-Aeria.md#6-regras-de-negócio) | Regras de negócio RN01 a RN18 |
-| [PRD, seção 10](PRD-Aeria.md#10-decisões-registradas) | Decisões D1 a D59, que valem como regra |
+| [PRD, seção 10](PRD-Aeria.md#10-decisões-registradas) | Decisões D1 a D60, que valem como regra |
 | [PRD, seção 5](PRD-Aeria.md#5-requisitos-funcionais) | Requisitos funcionais (RF) |
 | `docs/issues/NNN.md` | Contrato de API e critérios de aceite de cada issue |
 | [API.md](API.md) | Convenções de endpoints, paginação e erros |
@@ -24,6 +24,6 @@
 | Conta, login e privacidade | | D1, D6, D32, D35, D37, D51 a D53, D56 |
 | Cadastros do admin | | D18, D21 a D24, D28, D31 |
 | Telas e design | | D19, D20, D38, D41, D43 a D45 |
-| Testes e infraestrutura | | D25, D34, D42 |
+| Testes e infraestrutura | | D25, D34, D42, D60 |
 
 Decisão nova entra no PRD pelo supervisor (`AGENTS.md`, "Trabalho em paralelo") e, depois, ganha linha aqui.
