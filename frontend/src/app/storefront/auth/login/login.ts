@@ -9,10 +9,11 @@ import { LoginResponse } from '../../../core/models/auth.model';
 import { TIPO_PESSOA } from '../../../core/models/cliente.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
 import { somenteDigitos } from '../../../core/utils/documentos';
+import { SenhaVisivel } from '../../../shared/components/senha-visivel/senha-visivel';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, NgOptimizedImage],
+  imports: [FormsModule, NgOptimizedImage, SenhaVisivel],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

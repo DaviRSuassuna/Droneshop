@@ -415,31 +415,6 @@
       padding-bottom: 84px;
     }
   }
-  .pw {
-    position: relative;
-  }
-  .pw input {
-    padding-right: 48px!important;
-  }
-  .eye {
-    position: absolute;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 40px;
-    height: 40px;
-    border: 0;
-    background: none;
-    color: var(--mute);
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-    border-radius: 8px;
-  }
-  .eye:hover,
-  .eye[aria-pressed="true"] {
-    color: var(--ink);
-  }
   .rules {
     list-style: none;
     margin: -4px 0 0;

@@ -15,11 +15,12 @@ import { ClienteService } from '../../../core/services/cliente.service';
 import { MascaraDirective } from '../../../shared/directives/mascara.directive';
 import { somenteDigitos } from '../../../core/utils/documentos';
 import { formatarTelefone } from '../../../shared/pipes/telefone.pipe';
+import { SenhaVisivel } from '../../../shared/components/senha-visivel/senha-visivel';
 
 /** "Minha conta > Perfil e dados" (protótipo 02, conta-perfil.html). */
 @Component({
   selector: 'app-conta-perfil',
-  imports: [AccountMenu, ReactiveFormsModule, RouterLink, MascaraDirective],
+  imports: [AccountMenu, ReactiveFormsModule, RouterLink, MascaraDirective, SenhaVisivel],
   providers: [ContaSessao],
   templateUrl: './conta-perfil.html',
   styleUrl: './conta-perfil.scss',
@@ -42,8 +43,6 @@ export class ContaPerfil implements OnInit {
   /** Preferência MARKETING (#42): a caixa "Quero receber novidades" do protótipo. */
   readonly novidades = signal(false);
   private novidadesSalvas = false;
-  /** Campos de senha com o "olho" ligado. */
-  readonly mostrar = signal(new Set<string>());
 
   readonly perfisPiloto = [
     { id: PERFIL_PILOTO.PROFISSIONAL, nome: 'Profissional', descricao: 'Registro SISANT ativo' },
@@ -112,15 +111,6 @@ export class ContaPerfil implements OnInit {
   mesAno(iso: string): string {
     const [a, m] = iso.slice(0, 10).split('-');
     return `${m}/${a}`;
-  }
-
-  alternarSenha(campo: string): void {
-    this.mostrar.update((s) => {
-      const n = new Set(s);
-      if (n.has(campo)) n.delete(campo);
-      else n.add(campo);
-      return n;
-    });
   }
 
   /** Documento mascarado: só o miolo aparece (o documento não muda pela tela). */

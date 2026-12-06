@@ -69,13 +69,16 @@
             @if (!modoEdicao()) {
               <div class="f w3">
                 <label for="senha">Senha provisória <span class="req">*</span></label>
-                <input
-                  id="senha"
-                  type="password"
-                  placeholder="Mínimo 8 caracteres"
-                  formControlName="senha"
-                  [attr.aria-invalid]="errosCampo()['senha'] ? true : null"
-                />
+                <app-senha-visivel>
+                  <input
+                    #campoSenha
+                    id="senha"
+                    type="password"
+                    placeholder="Mínimo 8 caracteres"
+                    formControlName="senha"
+                    [attr.aria-invalid]="errosCampo()['senha'] ? true : null"
+                  />
+                </app-senha-visivel>
                 @if (errosCampo()['senha']) {
                   <span class="warn">{{ errosCampo()['senha'] }}</span>
                 }

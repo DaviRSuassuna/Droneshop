@@ -12,10 +12,11 @@ import {
 } from '../../../core/models/usuario.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
 import { UsuarioService } from '../../../core/services/usuario.service';
+import { SenhaVisivel } from '../../../shared/components/senha-visivel/senha-visivel';
 
 @Component({
   selector: 'app-usuario-cadastro',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, SenhaVisivel],
   templateUrl: './usuario-cadastro.html',
   styleUrl: './usuario-cadastro.scss',
 })

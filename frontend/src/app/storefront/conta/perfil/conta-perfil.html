@@ -155,13 +155,16 @@
           <form class="fg exclusao" (ngSubmit)="excluirConta()">
             <div class="f w4">
               <label for="senhaExclusao">Confirme com a sua senha <span class="req">*</span></label>
-              <input
-                id="senhaExclusao"
-                type="password"
-                autocomplete="current-password"
-                [value]="senhaExclusao()"
-                (input)="senhaExclusao.set($any($event.target).value)"
-              />
+              <app-senha-visivel>
+                <input
+                  #campoSenha
+                  id="senhaExclusao"
+                  type="password"
+                  autocomplete="current-password"
+                  [value]="senhaExclusao()"
+                  (input)="senhaExclusao.set($any($event.target).value)"
+                />
+              </app-senha-visivel>
             </div>
             <div class="f w2 enviar">
               <button class="btn" type="submit">Excluir definitivamente</button>
@@ -173,7 +176,12 @@
         }
       </div>
 
-      <dialog class="dlg" #dlgSenha aria-labelledby="dlgSenhaT">
+      <dialog
+        class="dlg"
+        #dlgSenha
+        aria-labelledby="dlgSenhaT"
+        (close)="senhaAtualVisivel.ocultar(); senhaNovaVisivel.ocultar(); confirmacaoVisivel.ocultar()"
+      >
         <form class="dlgbox" [formGroup]="formSenha" (ngSubmit)="trocarSenha()">
           <div class="dlghead">
             <div>
@@ -187,31 +195,27 @@
           <div class="fg">
             <div class="f w6">
               <label for="s1">Senha atual <span class="req">*</span></label>
-              <div class="pw">
+              <app-senha-visivel #senhaAtualVisivel>
                 <input
+                  #campoSenha
                   id="s1"
-                  [type]="mostrar().has('s1') ? 'text' : 'password'"
+                  type="password"
                   autocomplete="current-password"
                   formControlName="senhaAtual"
                 />
-                <button class="eye" type="button" [attr.aria-pressed]="mostrar().has('s1')" [attr.aria-label]="mostrar().has('s1') ? 'Ocultar senha' : 'Mostrar senha'" (click)="alternarSenha('s1')">
-                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-                </button>
-              </div>
+              </app-senha-visivel>
             </div>
             <div class="f w6">
               <label for="s2">Nova senha <span class="req">*</span></label>
-              <div class="pw">
+              <app-senha-visivel #senhaNovaVisivel>
                 <input
+                  #campoSenha
                   id="s2"
-                  [type]="mostrar().has('s2') ? 'text' : 'password'"
+                  type="password"
                   autocomplete="new-password"
                   formControlName="senhaNova"
                 />
-                <button class="eye" type="button" [attr.aria-pressed]="mostrar().has('s2')" [attr.aria-label]="mostrar().has('s2') ? 'Ocultar senha' : 'Mostrar senha'" (click)="alternarSenha('s2')">
-                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-                </button>
-              </div>
+              </app-senha-visivel>
             </div>
             <ul class="rules">
               <li [class.ok]="regras().tamanho">Mínimo de 8 caracteres</li>
@@ -220,17 +224,15 @@
             </ul>
             <div class="f w6">
               <label for="s3">Confirmar nova senha <span class="req">*</span></label>
-              <div class="pw">
+              <app-senha-visivel #confirmacaoVisivel>
                 <input
+                  #campoSenha
                   id="s3"
-                  [type]="mostrar().has('s3') ? 'text' : 'password'"
+                  type="password"
                   autocomplete="new-password"
                   formControlName="confirmar"
                 />
-                <button class="eye" type="button" [attr.aria-pressed]="mostrar().has('s3')" [attr.aria-label]="mostrar().has('s3') ? 'Ocultar senha' : 'Mostrar senha'" (click)="alternarSenha('s3')">
-                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-                </button>
-              </div>
+              </app-senha-visivel>
             </div>
             <p class="pwmsg" [class.err]="mensagemSenha() && !mensagemSenha()!.ok" role="status">
               {{ mensagemSenha()?.texto }}
