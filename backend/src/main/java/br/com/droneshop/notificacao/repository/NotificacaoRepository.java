@@ -2,7 +2,6 @@ package br.com.droneshop.notificacao.repository;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 
 import br.com.droneshop.notificacao.model.Notificacao;
 import br.com.droneshop.notificacao.model.StatusEnvioNotificacao;
@@ -27,9 +26,5 @@ public class NotificacaoRepository implements PanacheRepository<Notificacao> {
             p.put("status", status);
         }
         return find(q.toString(), Sort.descending("id"), p);
-    }
-
-    public Optional<Notificacao> porIdentificador(String identificador) {
-        return find("identificadorProvedor", identificador).firstResultOptional();
     }
 }

@@ -5,19 +5,15 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.logging.Logger;
 
 import br.com.droneshop.dto.PageResponse;
 import br.com.droneshop.exception.ResourceNotFoundException;
 import br.com.droneshop.exception.ValidationException;
 import br.com.droneshop.identidade.model.Usuario;
-import br.com.droneshop.notificacao.client.ResendClient;
 import br.com.droneshop.notificacao.dto.NotificacaoResponseDTO;
 import br.com.droneshop.notificacao.dto.TemplateEmailRequestDTO;
 import br.com.droneshop.notificacao.dto.TemplateEmailResponseDTO;
-import br.com.droneshop.notificacao.dto.WebhookResendDTO;
 import br.com.droneshop.notificacao.model.Notificacao;
 import br.com.droneshop.notificacao.model.StatusEnvioNotificacao;
 import br.com.droneshop.notificacao.model.TemplateNotificacao;
@@ -45,11 +41,7 @@ public class NotificacaoServiceImpl implements NotificacaoService {
     EntityManager em;
 
     @Inject
-    @RestClient
-    ResendClient resend;
-
-    @ConfigProperty(name = "aeria.resend.remetente", defaultValue = "Aeria Drones <onboarding@resend.dev>")
-    String remetente;
+    EnvioEmail envioEmail;
 
     @Override
     public List<TemplateEmailResponseDTO> templates() {
@@ -97,22 +89,6 @@ public class NotificacaoServiceImpl implements NotificacaoService {
         return PageResponse.of(itens, page, pageSize, q.count(), NotificacaoResponseDTO::from);
     }
 
-    @Override
-    @Transactional
-    public void webhook(WebhookResendDTO evento) {
-        if (evento == null || evento.data() == null || evento.data().emailId() == null || evento.type() == null)
-            return;
-        StatusEnvioNotificacao novo = switch (evento.type()) {
-            case "email.delivered" -> StatusEnvioNotificacao.ENTREGUE;
-            case "email.opened" -> StatusEnvioNotificacao.ABERTA;
-            case "email.bounced" -> StatusEnvioNotificacao.BOUNCE;
-            case "email.complained" -> StatusEnvioNotificacao.SPAM;
-            default -> null;
-        };
-        if (novo != null)
-            notificacoes.porIdentificador(evento.data().emailId()).ifPresent(n -> n.setStatusEnvio(novo));
-    }
-
     static String renderizar(String texto, Map<String, String> variaveis) {
         Matcher m = VARIAVEL.matcher(texto);
         StringBuilder sb = new StringBuilder();
@@ -126,45 +102,55 @@ public class NotificacaoServiceImpl implements NotificacaoService {
 
     @Override
     public void enviar(String codigo, String email, Long idUsuario, Map<String, String> variaveis) {
-        Long idNotificacao;
-        String assunto;
-        String html;
+        EmailRegistrado registrado;
         try {
-            Object[] r = QuarkusTransaction.requiringNew().call(() -> {
-                TemplateNotificacao t = ativo(codigo);
-                Notificacao n = new Notificacao();
-                n.setTemplate(t);
-                n.setCategoria(t.getCategoria());
-                n.setStatusEnvio(StatusEnvioNotificacao.ENVIADA);
-                n.setDestinatario(idUsuario == null ? null : em.find(Usuario.class, idUsuario));
-                n.setEmailDestino(email);
-                n.setAssunto(renderizar(t.getAssunto(), variaveis));
-                n.setTextoRenderizado(renderizar(t.getCorpoTemplate(), variaveis));
-                notificacoes.persist(n);
-                return new Object[] { n.getId(), n.getAssunto(), n.getTextoRenderizado() };
-            });
-            idNotificacao = (Long) r[0];
-            assunto = (String) r[1];
-            html = (String) r[2];
+            registrado = registrar(codigo, email, idUsuario, variaveis);
         } catch (RuntimeException e) {
             LOG.errorf(e, "Notificação %s para %s não registrada", codigo, email);
             return;
         }
-        String identificador = null;
         StatusEnvioNotificacao status;
         try {
-            identificador = resend.enviar(new ResendClient.NovoEmail(remetente, email, assunto, html)).id();
+            enviarEmail(registrado);
             status = StatusEnvioNotificacao.ENVIADA;
         } catch (RuntimeException e) {
-            LOG.warnf("Integração Resend falhou para a notificação %d: %s", idNotificacao, e.getMessage());
+            LOG.warnf(e, "Falha no envio de e-mail da notificação %d", registrado.id());
             status = StatusEnvioNotificacao.FALHA;
         }
-        String id = identificador;
-        StatusEnvioNotificacao s = status;
+        try {
+            atualizarEnvio(registrado.id(), status);
+        } catch (RuntimeException e) {
+            LOG.errorf(e, "Falha ao atualizar o envio da notificação %d", registrado.id());
+        }
+    }
+
+    EmailRegistrado registrar(String codigo, String email, Long idUsuario, Map<String, String> variaveis) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            TemplateNotificacao t = ativo(codigo);
+            Notificacao n = new Notificacao();
+            n.setTemplate(t);
+            n.setCategoria(t.getCategoria());
+            n.setStatusEnvio(StatusEnvioNotificacao.ENVIADA);
+            n.setDestinatario(idUsuario == null ? null : em.find(Usuario.class, idUsuario));
+            n.setEmailDestino(email);
+            n.setAssunto(renderizar(t.getAssunto(), variaveis));
+            n.setTextoRenderizado(renderizar(t.getCorpoTemplate(), variaveis));
+            notificacoes.persist(n);
+            return new EmailRegistrado(n.getId(), email, n.getAssunto(), n.getTextoRenderizado());
+        });
+    }
+
+    void enviarEmail(EmailRegistrado registrado) {
+        envioEmail.enviar(registrado.para(), registrado.assunto(), registrado.html());
+    }
+
+    void atualizarEnvio(Long idNotificacao, StatusEnvioNotificacao status) {
         QuarkusTransaction.requiringNew().run(() -> {
             Notificacao n = notificacoes.findById(idNotificacao);
-            n.setStatusEnvio(s);
-            n.setIdentificadorProvedor(id);
+            n.setStatusEnvio(status);
         });
+    }
+
+    record EmailRegistrado(Long id, String para, String assunto, String html) {
     }
 }

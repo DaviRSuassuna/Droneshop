@@ -69,7 +69,23 @@ services:
     volumes:
       - droneshop-rustfs-data:/data
 
+  # Mensageria (D59). AMQP em 5672, painel em http://localhost:15672.
+  # Usuário e senha só de desenvolvimento local, trocáveis por variável de ambiente.
+  rabbitmq:
+    image: docker.io/rabbitmq:4.1-management
+    container_name: droneshop-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${AERIA_RABBITMQ_USER:-aeria}
+      RABBITMQ_DEFAULT_PASS: ${AERIA_RABBITMQ_PASSWORD:-aeria-dev}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - droneshop-rabbitmq-data:/var/lib/rabbitmq
+
 volumes:
   droneshop-postgres-data:
   droneshop-postgres-b-data:
   droneshop-rustfs-data:
+  droneshop-rabbitmq-data:

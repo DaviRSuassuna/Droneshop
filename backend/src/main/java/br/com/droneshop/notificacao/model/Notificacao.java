@@ -55,5 +55,4 @@ public class Notificacao extends DefaultEntity {
     public String getTextoRenderizado() { return textoRenderizado; }
     public void setTextoRenderizado(String textoRenderizado) { this.textoRenderizado = textoRenderizado; }
     public String getIdentificadorProvedor() { return identificadorProvedor; }
-    public void setIdentificadorProvedor(String identificadorProvedor) { this.identificadorProvedor = identificadorProvedor; }
 }

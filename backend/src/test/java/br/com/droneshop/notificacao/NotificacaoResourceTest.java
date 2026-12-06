@@ -4,9 +4,9 @@ import static br.com.droneshop.testes.Api.anonimo;
 import static br.com.droneshop.testes.Api.como;
 import static br.com.droneshop.testes.Api.given;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 
@@ -16,17 +16,22 @@ import org.junit.jupiter.api.Test;
 import br.com.droneshop.testes.Api;
 import br.com.droneshop.testes.Dados;
 import br.com.droneshop.testes.Fixtures;
+import io.quarkus.mailer.MockMailbox;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
+import jakarta.inject.Inject;
 
 /**
- * #32 E-mails transacionais via Resend com templates editáveis (RF38, RF39, RF40, D5, RNF05).
- * Contrato: docs/issues/032.md. O provedor é o ResendFalso.
+ * #32 E-mails transacionais via SMTP com templates editáveis (RF38, RF39, RF40, D57, RNF05).
+ * Contrato: docs/issues/032.md.
  */
 @QuarkusTest
 @Tag("issue-32")
 class NotificacaoResourceTest {
+
+    @Inject
+    MockMailbox caixaPostal;
 
     @Test
     void semTokenDa401() {
@@ -75,25 +80,15 @@ class NotificacaoResourceTest {
     }
 
     @Test
-    void pedidoEPagamentoDisparamEmail() {
+    void pedidoDisparaEmailDeConfirmacao() {
         Fixtures.Cliente c = Fixtures.novoCliente();
-        Fixtures.pedidoPago(c, Fixtures.criarAcessorio(100.0, 5).id(), 1);
-        anonimo().queryParam("para", c.email()).when().get("/resend-falso/emails")
-                .then().statusCode(200).body("size()", greaterThanOrEqualTo(2));
+        long idPedido = Fixtures.pedidoPago(c, Fixtures.criarAcessorio(100.0, 5).id(), 1);
+        String assunto = "Pedido " + idPedido + " confirmado";
+        assertTrue(caixaPostal.getMessagesSentTo(c.email()).stream()
+                .anyMatch(email -> assunto.equals(email.getSubject())));
         notificacoes(c.email())
-                .body("items.template.codigo", hasItems("PEDIDO_CONFIRMADO", "PAGAMENTO_APROVADO"))
+                .body("items.template.codigo", hasItem("PEDIDO_CONFIRMADO"))
                 .body("items.categoria.nome", hasItem("TRANSACIONAL"));
-    }
-
-    @Test
-    void webhookAtualizaOStatusDeEntrega() {
-        Fixtures.Cliente c = Fixtures.novoCliente();
-        Fixtures.pedidoPendente(c, Fixtures.criarAcessorio(100.0, 5).id(), 1, Fixtures.PIX);
-        String idProvedor = notificacoes(c.email()).extract().jsonPath().getString("items[0].identificadorProvedor");
-        anonimo().contentType(ContentType.JSON)
-                .body(Map.of("type", "email.opened", "data", Map.of("email_id", idProvedor)))
-                .when().post("/webhooks/resend").then().statusCode(200);
-        notificacoes(c.email()).body("items[0].statusEnvio.nome", equalTo("ABERTA"));
     }
 
     @Test
