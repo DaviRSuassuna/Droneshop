@@ -20,7 +20,9 @@ public record ProdutoLojaItemDTO(
         // linha curta de especificações do card ("43 min · 15 km · 4K"); no acessório, a descrição curta
         String resumo,
         // preço cheio quando há promoção vigente; precoMinimo já vem com o desconto
-        BigDecimal precoDe
+        BigDecimal precoDe,
+        // selo do card (protótipo): MAIS VENDIDO, NOVO, RTK, FPV ou AGRO; null sem selo
+        String selo
 ) {
     public record Marca(String nome) {
     }

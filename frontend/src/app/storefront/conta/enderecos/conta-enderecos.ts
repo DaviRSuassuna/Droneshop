@@ -15,17 +15,22 @@ import { MunicipioService } from '../../../core/services/municipio.service';
 import { somenteDigitos } from '../../../core/utils/documentos';
 import { MascaraDirective } from '../../../shared/directives/mascara.directive';
 import { CepPipe, formatarCep } from '../../../shared/pipes/cep.pipe';
+import { TelefonePipe, formatarTelefone } from '../../../shared/pipes/telefone.pipe';
+import { ClienteService } from '../../../core/services/cliente.service';
 
 /** "Minha conta > Endereços" (protótipo 02, conta-enderecos.html). */
 @Component({
   selector: 'app-conta-enderecos',
-  imports: [AccountMenu, ReactiveFormsModule, RouterLink, MascaraDirective, CepPipe],
+  imports: [AccountMenu, ReactiveFormsModule, RouterLink, MascaraDirective, CepPipe, TelefonePipe],
   providers: [ContaSessao],
   templateUrl: './conta-enderecos.html',
   styleUrl: './conta-enderecos.scss',
 })
 export class ContaEnderecos implements OnInit {
   protected readonly sessao = inject(ContaSessao);
+  private readonly clientes = inject(ClienteService);
+  /** Telefone do perfil: sugestão para "Telefone para entrega" no endereço novo. */
+  private telefonePerfil = '';
   private readonly enderecosService = inject(EnderecoClienteService);
   private readonly cepService = inject(CepService);
   private readonly estadoService = inject(EstadoService);
@@ -46,7 +51,9 @@ export class ContaEnderecos implements OnInit {
   });
 
   readonly form = this.fb.nonNullable.group({
-    apelido: ['', Validators.maxLength(40)],
+    apelido: ['', [Validators.required, Validators.maxLength(40)]],
+    destinatario: ['', [Validators.required, Validators.maxLength(150)]],
+    telefone: ['', Validators.required],
     cep: ['', [Validators.required, Validators.pattern(/^\d{5}-?\d{3}$/)]],
     logradouro: ['', Validators.required],
     numero: ['', Validators.required],
@@ -55,10 +62,12 @@ export class ContaEnderecos implements OnInit {
     idEstado: [0, Validators.min(1)],
     idMunicipio: [0, Validators.min(1)],
     principal: [false],
+    cobranca: [true],
   });
 
   ngOnInit(): void {
     this.sessao.carregar();
+    this.clientes.perfil().subscribe({ next: (p) => (this.telefonePerfil = p.telefone ?? '') });
     this.carregar();
     this.estadoService.listar().subscribe((p) => this.estados.set(p.items));
   }
@@ -71,6 +80,11 @@ export class ContaEnderecos implements OnInit {
     this.editando.set(null);
     this.erroDialogo.set(null);
     this.form.reset();
+    // como no protótipo: quem recebe e telefone já vêm do perfil
+    this.form.patchValue({
+      destinatario: this.sessao.resumo()?.nome ?? '',
+      telefone: formatarTelefone(this.telefonePerfil),
+    });
     this.municipios.set([]);
     this.dialogo().nativeElement.showModal();
   }
@@ -80,6 +94,8 @@ export class ContaEnderecos implements OnInit {
     this.erroDialogo.set(null);
     this.form.setValue({
       apelido: e.apelido ?? '',
+      destinatario: e.destinatario ?? '',
+      telefone: formatarTelefone(e.telefone ?? ''),
       cep: formatarCep(e.cep),
       logradouro: e.logradouro,
       numero: e.numero,
@@ -88,6 +104,7 @@ export class ContaEnderecos implements OnInit {
       idEstado: e.municipio.estado.id,
       idMunicipio: e.municipio.id,
       principal: e.principal,
+      cobranca: !!e.cobranca,
     });
     this.carregarMunicipios(e.municipio.estado.id, e.municipio.id);
     this.dialogo().nativeElement.showModal();
@@ -136,6 +153,9 @@ export class ContaEnderecos implements OnInit {
       bairro: v.bairro.trim(),
       idMunicipio: v.idMunicipio,
       principal: v.principal,
+      destinatario: v.destinatario.trim(),
+      telefone: somenteDigitos(v.telefone),
+      cobranca: v.cobranca,
     };
     const id = this.editando();
     const pedido: Observable<unknown> =

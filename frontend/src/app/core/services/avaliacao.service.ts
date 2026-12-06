@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PageResponse } from '../models/page.model';
 import { StatusRef } from '../models/status.model';
+import { Anexo } from './anexo.service';
 
 export interface Avaliacao {
   id: number;
@@ -14,17 +15,30 @@ export interface Avaliacao {
   autor: { nome: string };
   produto: { id: number; nome: string; slug: string };
   dataCadastro: string;
+  titulo?: string | null;
+  usoPrincipal?: string | null;
+  /** Rótulo da versão avaliada no grupo (selo "Pro" do protótipo). */
+  versao?: string | null;
+  anexos?: Anexo[];
 }
 
 export interface AvaliacoesProduto {
   media: number | null;
   quantidade: number;
   itens: Avaliacao[];
+  /** Com grupo: contagens para "Todas as versões · N" e "Só <versão> · N". */
+  quantidadeDoProduto?: number;
+  quantidadeDoGrupo?: number;
+  /** Quantidade de notas 5, 4, 3, 2 e 1, nessa ordem. */
+  distribuicao?: number[];
 }
 
 export interface AvaliacaoDTO {
   nota: number;
   comentario: string;
+  titulo?: string;
+  usoPrincipal?: string;
+  idsAnexos?: number[];
 }
 
 /** Avaliações com compra verificada e moderação (#39). */
@@ -33,9 +47,12 @@ export class AvaliacaoService {
   private readonly http = inject(HttpClient);
   private readonly api = environment.apiUrl;
 
-  doProduto(slug: string): Observable<AvaliacoesProduto> {
+  /** somenteEsta = só a versão aberta; sem ele, todas as versões do grupo. */
+  doProduto(slug: string, somenteEsta = false): Observable<AvaliacoesProduto> {
+    const params = somenteEsta ? new HttpParams().set('somenteEsta', true) : undefined;
     return this.http.get<AvaliacoesProduto>(
       `${this.api}/loja/produtos/${encodeURIComponent(slug)}/avaliacoes`,
+      { params },
     );
   }
 

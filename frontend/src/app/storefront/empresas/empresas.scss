@@ -30,7 +30,7 @@
 .chan .ico{color:var(--mute)}
 @media (max-width:1000px){.bhero .wrap{grid-template-columns:minmax(0,1fr);padding-block:40px;min-height:0}.bhero img{width:100%;margin:0}.sectors{grid-template-columns:1fr}.incl{grid-template-columns:1fr}.incl div{padding-left:0!important;border-left:0!important}.lead-form{grid-template-columns:minmax(0,1fr)}}
 /* celular: o drone abre a página */
-@media (max-width:1000px){.bhero .wrap>img{order:-1}}
+@media (max-width:1000px){.bhero .wrap>img,.bhero .wrap>app-drone-helices{order:-1}}
 
-@media (prefers-reduced-motion:no-preference){.sector:hover{transform:translateY(-3px)}}
+.sector:hover{transform:translateY(-3px)}
 .f .erro{color:var(--amber);font-size:12.5px}

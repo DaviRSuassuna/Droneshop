@@ -19,12 +19,4 @@
     filter: none;
     transform: none;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .sp-w {
-      opacity: 1;
-      filter: none;
-      transform: none;
-      transition: none;
-    }
-  }
 }

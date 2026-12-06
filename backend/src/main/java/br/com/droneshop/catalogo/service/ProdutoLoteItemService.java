@@ -25,11 +25,17 @@ public class ProdutoLoteItemService {
     @Inject AcessorioService acessorioService;
     @Inject KitService kitService;
     @Inject jakarta.validation.Validator validator;
+    @Inject ProdutoService produtoService;
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void executar(Long id, ProdutoLoteRequestDTO dto) {
         Produto p = repository.findById(id, LockModeType.PESSIMISTIC_WRITE);
         if (p == null) throw new ResourceNotFoundException("Produto não encontrado.");
+        // Excluir em lote passa pela mesma regra da exclusão avulsa: o que está em uso dá 409 (D24)
+        if ("EXCLUIR".equals(dto.acao())) {
+            produtoService.delete(id);
+            return;
+        }
         Long idStatus = p.getStatus().getId();
         Long idSubcategoria = p.getSubcategoria() == null ? null : p.getSubcategoria().getId();
         BigDecimal preco = p.getPreco();

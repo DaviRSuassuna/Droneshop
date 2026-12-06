@@ -1,0 +1,59 @@
+// 15. Hélices girando (protótipo: spell.css, bloco 15): Heron da capa de Empresas e drone da
+// oferta relâmpago. Componente: shared/components/drone-helices.
+@keyframes sp-aparece {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sp-some {
+  to {
+    opacity: 0;
+  }
+}
+:root.loja {
+  .sp-drone {
+    position: relative;
+    display: block;
+  }
+  .sp-drone img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    filter: none;
+  }
+  .sp-drone .hz-rot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    animation: sp-some 1.2s ease-in-out 4.3s forwards;
+  }
+  .sp-drone .sp-parado {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    animation: sp-aparece 1.2s ease-in-out 4.3s forwards;
+  }
+  .bhero .sp-drone {
+    width: 118%;
+    margin-left: -6%;
+    animation: sp-chega 2s cubic-bezier(0.25, 0.8, 0.35, 1) 0.3s both;
+  }
+  .bhero .sp-drone img:first-child {
+    filter: drop-shadow(0 40px 40px rgba(0, 0, 0, 0.6));
+  }
+  @media (max-width: 900px) {
+    .bhero .sp-drone {
+      width: 100%;
+      margin: 0;
+    }
+  }
+  .deal .stage .sp-drone {
+    width: 84%;
+    margin: 4% auto 0;
+    animation: sp-chega 2s cubic-bezier(0.25, 0.8, 0.35, 1) 0.3s both;
+  }
+}

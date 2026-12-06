@@ -12,6 +12,9 @@ public interface AvaliacaoService {
 
     AvaliacoesProdutoDTO aprovadas(String slug);
 
+    /** somenteEsta=false junta as avaliações de todas as versões do grupo (protótipo: filtro de versões). */
+    AvaliacoesProdutoDTO aprovadas(String slug, boolean somenteEsta);
+
     PageResponse<AvaliacaoResponseDTO> listar(Long idStatus, int page, int pageSize);
 
     void moderar(Long id, Long idStatus);

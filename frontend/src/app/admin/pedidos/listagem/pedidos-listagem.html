@@ -176,7 +176,7 @@
           (click)="irParaPagina(pagina() - 1)"
         >
           ‹</button
-        ><span>Página {{ pagina() + 1 }} de {{ totalPaginas() }}</span
+        ><span aria-current="page">{{ pagina() + 1 }}</span
         ><button
           class="btn sm"
           type="button"

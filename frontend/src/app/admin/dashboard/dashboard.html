@@ -3,12 +3,7 @@
     <div>
       <span class="lbl">Painel de operação</span>
       <h1>Visão geral<span class="fx-live">ATUALIZADO AGORA</span></h1>
-      <div class="sub">
-        {{ rotuloPeriodo() }}
-        @if (intervalo()) {
-          · {{ intervalo() }}
-        }
-      </div>
+      <div class="sub">{{ rotuloPeriodo() }}, comparado ao período anterior</div>
     </div>
     <div class="acts">
       <select
@@ -21,11 +16,11 @@
           <option [value]="p.valor">{{ p.rotulo }}</option>
         }</select
       ><button class="btn" type="button" [disabled]="exportando()" (click)="exportar()">
-        Exportar relatório</button
-      ><a class="btn p" routerLink="/admin/drones/novo">Novo drone</a>
+        <svg class="ico" aria-hidden="true"><use href="#i-down" /></svg>Exportar relatório</button
+      ><a class="btn p" routerLink="/admin/drones/novo"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Novo drone</a>
     </div>
   </div>
-  @if (carregando()) {
+  @if (carregando() && !dados()) {
     <p role="status">Carregando indicadores…</p>
   }
   @if (erro()) {
@@ -35,31 +30,28 @@
     </div>
   }
   @if (dados(); as d) {
-    <section class="kpis" aria-label="Indicadores">
-      <div class="kpi">
-        <span class="lbl">Vendas no período</span
-        ><strong class="num">{{ moeda(d.faturamento) }}</strong>
-        <div class="delta" [class.dup]="(d.comparacao?.variacaoFaturamento ?? 0) >= 0">
-          {{ variacao(d.comparacao?.variacaoFaturamento) }}
-          <span>{{ d.comparacao ? 'vs. período anterior' : 'Pagos, em separação, enviados e entregues' }}</span>
-        </div>
-      </div>
-      <div class="kpi">
-        <span class="lbl">Pedidos</span><strong class="num">{{ d.quantidadePedidos }}</strong>
-        <div class="delta" [class.dup]="(d.comparacao?.variacaoPedidos ?? 0) >= 0">
-          {{ variacao(d.comparacao?.variacaoPedidos) }}
-          <span>{{ totalAguardando() }} aguardando ação</span>
-        </div>
-      </div>
-      <div class="kpi">
-        <span class="lbl">Ticket médio</span><strong class="num">{{ moeda(d.ticketMedio) }}</strong>
-        @if (d.comparacao) {
-          <div class="delta" [class.dup]="(d.comparacao.variacaoTicketMedio ?? 0) >= 0">
-            {{ variacao(d.comparacao.variacaoTicketMedio) }}
+    <section class="kpis k3" aria-label="Indicadores">
+      @for (k of kpis(); track k.rotulo) {
+        <div class="kpi">
+          <span class="lbl">{{ k.rotulo }}</span
+          ><strong class="num"
+            >{{ k.valor }}
+            @if (k.unidade) {
+              <small>{{ k.unidade }}</small>
+            }</strong
+          >
+          <div class="delta" [class.dup]="(k.variacao ?? 0) >= 0" [class.ddown]="(k.variacao ?? 0) < 0">
+            {{ variacao(k.variacao) }} <span>{{ k.nota }}</span>
           </div>
-        }
-      </div>
+          @if (k.spark) {
+            <svg class="spark" viewBox="0 0 180 28" preserveAspectRatio="none" aria-hidden="true">
+              <path class="desenha" pathLength="1" [attr.d]="k.spark" [style.--dl]="0.4 + $index * 0.12 + 's'" />
+            </svg>
+          }
+        </div>
+      }
     </section>
+
     <div class="grid g-21 bloco">
       <section class="card">
         <div class="hd">
@@ -77,58 +69,53 @@
           <div class="legend">
             <span><i></i>{{ rotuloPeriodo() }}</span><span><i class="prev"></i>Período anterior</span>
           </div>
-          <svg
-            class="chart"
-            viewBox="0 0 760 240"
-            preserveAspectRatio="none"
-            role="img"
-            [attr.aria-label]="(metrica() === 'receita' ? 'Receita' : 'Pedidos') + ' por dia no período e no período anterior'"
-          >
-            @if (!grafico().vazio) {
-              <path class="ln2" [attr.d]="grafico().anterior" />
-              <path class="ln" [attr.d]="grafico().atual" />
-            }
-            @for (m of grafico().marcas; track m.x) {
-              <text class="ax" [attr.x]="m.x" y="232" text-anchor="middle">{{ m.rotulo }}</text>
-            }
-          </svg>
-        </div>
-      </section>
-      <section class="card">
-        <div class="hd"><h2>Receita por categoria</h2></div>
-        <div class="bd">
-          <div class="list">
-            @for (c of receitaPorCategoria(); track c.categoria) {
-              <div class="status-linha">
-                <span>{{ c.categoria }}</span
-                ><span class="barra" aria-hidden="true"><i [style.width.%]="c.participacao"></i></span
-                ><span class="num qtd">{{ moeda(c.receita) }}</span>
+          @let g = grafico();
+          @let b = balao();
+          <div class="leitura" [class.on]="b !== null">
+            <svg
+              #svg
+              class="chart"
+              viewBox="0 0 760 240"
+              preserveAspectRatio="none"
+              role="img"
+              [attr.aria-label]="(metrica() === 'receita' ? 'Receita' : 'Pedidos') + ' por dia no período e no período anterior'"
+              (pointermove)="lerGrafico($event, svg)"
+              (pointerleave)="leitura.set(null)"
+            >
+              <defs>
+                <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#E8A86B" stop-opacity=".22" />
+                  <stop offset="1" stop-color="#E8A86B" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              @for (e of g.eixoY; track $index) {
+                <line class="gl" [attr.x1]="44" [attr.x2]="750" [attr.y1]="e.y" [attr.y2]="e.y" />
+                <text class="ax" x="36" [attr.y]="e.y + 3" text-anchor="end">{{ e.rotulo }}</text>
+              }
+              @if (!g.vazio) {
+                <path class="ln2" [attr.d]="g.anterior" [style.d]="'path(&quot;' + g.anterior + '&quot;)'" />
+                <path class="area" [attr.d]="g.area" [style.d]="'path(&quot;' + g.area + '&quot;)'" />
+                <path class="ln desenha" pathLength="1" [attr.d]="g.atual" [style.d]="'path(&quot;' + g.atual + '&quot;)'" />
+                <circle class="pt" [attr.cx]="g.ultimo.x" [attr.cy]="g.ultimo.y" r="4" />
+              }
+              @for (m of g.eixoX; track $index) {
+                <text class="ax" [attr.x]="m.x" y="232" text-anchor="middle">{{ m.rotulo }}</text>
+              }
+              @if (b) {
+                <line class="guia" [attr.x1]="b.x" [attr.x2]="b.x" y1="14" y2="212" />
+                @if (b.anterior) {
+                  <circle class="ponto2" [attr.cx]="b.anterior.x" [attr.cy]="b.anterior.y" r="3" />
+                }
+                <circle class="ponto" [attr.cx]="b.x" [attr.cy]="b.y" r="5" />
+              }
+            </svg>
+            @if (b) {
+              <div class="balao" [style.left.%]="b.esquerda" [style.top.px]="b.topo">
+                <span class="d">{{ b.dia }}</span><b>{{ b.valor }}</b>
+                @if (b.delta) {
+                  <span class="v" [class.n]="b.queda">{{ b.delta }}</span> vs. período anterior
+                }
               </div>
-            } @empty {
-              <p class="note">Sem vendas no período.</p>
-            }
-          </div>
-        </div>
-      </section>
-    </div>
-    <div class="grid g-21 bloco">
-      <section class="card">
-        <div class="hd">
-          <h2>Pedidos por status</h2>
-          <a routerLink="/admin/pedidos">Ver pedidos →</a>
-        </div>
-        <div class="bd">
-          <div class="list">
-            @for (s of pedidosPorStatus(); track s.id) {
-              <div class="status-linha">
-                <span class="st" [style.color]="s.cor"
-                  ><span>{{ s.rotulo }}</span></span
-                ><span class="barra" aria-hidden="true"
-                  ><i [style.width.%]="(s.quantidade / maiorStatus()) * 100"></i></span
-                ><span class="num qtd">{{ s.quantidade }}</span>
-              </div>
-            } @empty {
-              <p class="note">Sem dados de pedidos.</p>
             }
           </div>
         </div>
@@ -140,20 +127,24 @@
         </div>
         <div class="bd">
           <div class="list">
-            @for (e of estoqueNoCard(); track e.produto.id) {
+            @for (e of estoqueBaixo(); track e.produto.id) {
               <a
                 class="li"
                 routerLink="/admin/estoque/movimento"
                 [queryParams]="{ idProduto: e.produto.id }"
                 title="Registrar movimento"
-                ><span class="thumb" aria-hidden="true" [class.ph]="!e.produto.imagemPrincipal">@if (e.produto.imagemPrincipal) {<img [src]="e.produto.imagemPrincipal" alt="" />}</span>
+                ><span class="thumb" aria-hidden="true" [class.ph]="!e.produto.imagemPrincipal"
+                  >@if (e.produto.imagemPrincipal) {<img [src]="e.produto.imagemPrincipal" alt="" />}</span
+                >
                 <div class="produto">
                   <div class="t">{{ e.produto.nome ?? 'Produto sem nome' }}</div>
                   <span class="chip">{{ e.produto.sku }}</span>
                 </div>
-                <div class="saldo">
-                  <div class="stock low num">{{ e.disponivel }} un</div>
-                  <span class="s">mín. {{ e.estoqueMinimo }}</span>
+                <div>
+                  <div class="stock low num" [class.zerado]="e.disponivel <= 0">{{ e.disponivel }} un</div>
+                  <div class="meter" [attr.title]="'mínimo ' + e.estoqueMinimo">
+                    <i [style.width.%]="e.nivel" [style.animation-delay]="0.5 + $index * 0.09 + 's'"></i>
+                  </div>
                 </div></a
               >
             } @empty {
@@ -161,14 +152,13 @@
             }
           </div>
           @if (estoqueRestante() > 0) {
-            <a class="mais" routerLink="/admin/estoque"
-              >+ {{ estoqueRestante() }} abaixo do mínimo no estoque</a
-            >
+            <a class="mais" routerLink="/admin/estoque">+ {{ estoqueRestante() }} abaixo do mínimo no estoque</a>
           }
         </div>
       </section>
     </div>
-    <div class="grid g-11 bloco">
+
+    <div class="grid g-11 bloco-14">
       <section class="card">
         <div class="hd">
           <h2>Pedidos aguardando ação</h2>
@@ -179,13 +169,11 @@
             @for (p of aguardando(); track p.id) {
               <a class="li pedido" [routerLink]="['/admin/pedidos', p.id]"
                 ><div>
-                  <div class="t mono">#{{ p.numero }}</div>
-                  <div class="s">
-                    {{ p.cliente.nome }} · {{ p.dataCadastro | date: 'dd/MM HH:mm' }}
-                  </div>
+                  <div class="t mono numero">#{{ p.numero }}</div>
+                  <div class="s">{{ p.cliente.nome }} · {{ ha(p.dataCadastro) }}</div>
                 </div>
                 <div class="saldo">
-                  <div class="num valor">{{ moeda(p.valorTotal) }}</div>
+                  <div class="num valor">R$ {{ inteiro(p.valorTotal) }}</div>
                   <span class="st" [style.color]="corStatus(p.status.id)"
                     ><span>{{ rotuloStatus(p.status.id) }}</span></span
                   >
@@ -196,80 +184,116 @@
             }
           </div>
           @if (totalAguardando() > aguardando().length) {
-            <a class="mais" routerLink="/admin/pedidos"
-              >+ {{ totalAguardando() - aguardando().length }} aguardando ação</a
-            >
+            <a class="mais" routerLink="/admin/pedidos">+ {{ totalAguardando() - aguardando().length }} aguardando ação</a>
           }
         </div>
       </section>
       <section class="card">
         <div class="hd">
-          <h2>Últimos pedidos</h2>
-          <a routerLink="/admin/pedidos">Ver todos</a>
+          <h2>Mais vendidos</h2>
+          <a routerLink="/admin/produtos">Ver produtos</a>
         </div>
-        <div class="bd">
-          <div class="list">
-            @for (p of ultimosPedidos(); track p.id) {
-              <a class="li pedido" [routerLink]="['/admin/pedidos', p.id]"
-                ><div>
-                  <div class="t mono">#{{ p.numero }}</div>
-                  <div class="s">
-                    {{ p.cliente.nome }} · {{ p.dataCadastro | date: 'dd/MM HH:mm' }}
-                  </div>
-                </div>
-                <div class="saldo">
-                  <div class="num valor">{{ moeda(p.valorTotal) }}</div>
-                  <span class="st" [style.color]="corStatus(p.status.id)"
-                    ><span>{{ rotuloStatus(p.status.id) }}</span></span
-                  >
-                </div></a
-              >
-            } @empty {
-              <p class="note">Nenhum pedido no período.</p>
-            }
-          </div>
+        <div class="bd tabela">
+          <table>
+            <thead>
+              <tr>
+                <th aria-label="Posição"></th>
+                <th>Produto</th>
+                <th class="r">Unid.</th>
+                <th class="r">Receita</th>
+                <th>Participação</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of maisVendidos(); track m.produto.id; let i = $index) {
+                <tr>
+                  <td class="mono pos">{{ (i + 1).toString().padStart(2, '0') }}</td>
+                  <td>
+                    <div class="pc">
+                      <span class="thumb" aria-hidden="true" [class.ph]="!m.produto.imagemPrincipal"
+                        >@if (m.produto.imagemPrincipal) {<img [src]="m.produto.imagemPrincipal" alt="" />}</span
+                      ><b [attr.title]="m.produto.sku">{{ m.produto.nome }}</b>
+                    </div>
+                  </td>
+                  <td data-l="Unid." class="r num mono">{{ m.unidades }}</td>
+                  <td data-l="Receita" class="r num">{{ curto(m.receita) }}</td>
+                  <td data-l="Participação" class="part-col">
+                    <div class="part">
+                      <div class="trilho" aria-hidden="true">
+                        <div
+                          class="enche"
+                          [class.primeiro]="m.primeiro"
+                          [style.width.%]="m.largura"
+                          [style.animation-delay]="0.5 + i * 0.09 + 's'"
+                        ></div>
+                      </div>
+                      <span class="mono pct">{{ inteiro(m.participacao) }}%</span>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="note">Sem vendas no período.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
       </section>
     </div>
-    <section class="card bloco">
+
+    <section class="card bloco-14">
       <div class="hd">
-        <h2>Mais vendidos</h2>
-        <a routerLink="/admin/produtos">Ver produtos</a>
+        <h2>Receita por categoria</h2>
+        <span class="lbl">{{ rotuloPeriodo() }}</span>
       </div>
-      <div class="bd tabela">
-        <table>
-          <thead>
-            <tr>
-              <th aria-label="Posição"></th>
-              <th>Produto</th>
-              <th class="r">Unid.</th>
-              <th class="r">Receita</th>
-              <th>Participação</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (m of maisVendidos(); track m.produto.id; let i = $index) {
-              <tr>
-                <td class="mono pos">{{ (i + 1).toString().padStart(2, '0') }}</td>
-                <td>
-                  <b>{{ m.produto.nome }}</b> <span class="chip">{{ m.produto.sku }}</span>
-                </td>
-                <td data-l="Unid." class="r num mono">{{ m.unidades }}</td>
-                <td data-l="Receita" class="r num">{{ moeda(m.receita) }}</td>
-                <td data-l="Participação">
-                  <div class="part">
-                    <span class="barra" aria-hidden="true"><i [style.width.%]="m.participacao"></i></span
-                    ><span class="mono">{{ m.participacao }}%</span>
+      <div class="bd">
+        @if (categorias().length) {
+          <div class="rosca" [class.hl]="categoriaAtiva() !== null">
+            <div class="mid">
+              <svg viewBox="0 0 180 180" aria-hidden="true">
+                <circle [attr.r]="raio" cx="90" cy="90" class="trk" />
+                @for (c of categorias(); track c.categoria) {
+                  <circle
+                    class="arco"
+                    [class.on]="categoriaAtiva() === $index"
+                    [attr.r]="raio"
+                    cx="90"
+                    cy="90"
+                    [attr.stroke]="c.cor"
+                    [style.--l]="c.traco"
+                    [style.stroke-dashoffset]="c.inicio"
+                    [style.animation-delay]="0.6 + $index * 0.15 + 's'"
+                  />
+                }
+              </svg>
+              <div class="ctr">
+                <span>TOTAL</span><b>{{ curto(d.faturamento) }}</b>
+                @if (d.comparacao?.variacaoFaturamento != null) {
+                  <em [class.n]="(d.comparacao?.variacaoFaturamento ?? 0) < 0">{{
+                    variacao(d.comparacao?.variacaoFaturamento ?? null)
+                  }}</em>
+                }
+              </div>
+            </div>
+            <ul>
+              @for (c of categorias(); track c.categoria) {
+                <li (mouseenter)="categoriaAtiva.set($index)" (mouseleave)="categoriaAtiva.set(null)">
+                  <i [style.background]="c.cor"></i>
+                  <div class="nm">
+                    <span>{{ c.categoria }}</span>
+                    <div class="br"><b [style.width.%]="c.participacao" [style.background]="c.cor"></b></div>
                   </div>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="5" class="note">Sem vendas no período.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+                  <div class="vl">
+                    <strong>{{ curto(c.receita) }}</strong><small>{{ inteiro(c.participacao) }}%</small>
+                  </div>
+                </li>
+              }
+            </ul>
+          </div>
+        } @else {
+          <p class="note">Sem vendas no período.</p>
+        }
       </div>
     </section>
   }

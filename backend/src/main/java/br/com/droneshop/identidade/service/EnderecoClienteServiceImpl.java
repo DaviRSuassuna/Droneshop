@@ -49,6 +49,7 @@ public class EnderecoClienteServiceImpl implements EnderecoClienteService {
         e.setApelido(Textos.nuloSeVazio(dto.apelido()));
         e.setEndereco(endereco);
         e.setPrincipal(principal);
+        dadosDaEntrega(e, dto, perfil);
         enderecos.persist(e);
         return e;
     }
@@ -60,11 +61,20 @@ public class EnderecoClienteServiceImpl implements EnderecoClienteService {
         EnderecoCliente e = buscarOuFalhar(id, perfil);
         e.setApelido(Textos.nuloSeVazio(dto.apelido()));
         e.setEndereco(montarEndereco(dto));
+        dadosDaEntrega(e, dto, perfil);
         // desmarcar o principal pela edição não é possível: a vez só passa marcando outro
         if (dto.principal() && !e.isPrincipal()) {
             enderecos.desmarcarPrincipal(perfil);
             e.setPrincipal(true);
         }
+    }
+
+    private void dadosDaEntrega(EnderecoCliente e, EnderecoClienteRequestDTO dto, PerfilCliente perfil) {
+        e.setDestinatario(Textos.nuloSeVazio(dto.destinatario()));
+        e.setTelefone(Documentos.somenteDigitosOuNulo(dto.telefone()));
+        if (dto.cobranca() && !e.isCobranca())
+            enderecos.desmarcarCobranca(perfil);
+        e.setCobranca(dto.cobranca());
     }
 
     @Override

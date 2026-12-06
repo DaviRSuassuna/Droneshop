@@ -7,11 +7,11 @@
         {{ totalItens() }} usuários administrativos · {{ totalAtivos() }} ativos nesta página
       </div>
     </div>
-    <div class="acts"><a class="btn p" routerLink="/admin/usuarios/novo">Novo usuário</a></div>
+    <div class="acts"><a class="btn p" routerLink="/admin/usuarios/novo"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Novo usuário</a></div>
   </div>
   <div class="toolbar">
     <label class="field-s grow"
-      ><input
+      ><svg class="ico" aria-hidden="true"><use href="#i-search" /></svg><input
         type="search"
         placeholder="Buscar por nome ou e-mail"
         aria-label="Buscar por nome ou e-mail"
@@ -114,7 +114,7 @@
           [disabled]="pagina() === 0"
         >
           ‹</button
-        ><span>Página {{ pagina() + 1 }} de {{ totalPaginas() }}</span
+        ><span aria-current="page">{{ pagina() + 1 }}</span
         ><button
           class="btn sm"
           type="button"

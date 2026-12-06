@@ -69,14 +69,15 @@ class CriacaoPedidoResourceTest {
         b.put("idEndereco", idEndereco);
         b.put("idModalidadeEntrega", Fixtures.ENTREGA_PADRAO);
         b.put("codigoServicoTransportadora", "PAC");
-        b.put("idMetodoPagamento", Fixtures.PIX);
+        // cartão: os valores destes testes não levam o desconto Pix (ver CondicoesPagamentoResourceTest)
+        b.put("idMetodoPagamento", Fixtures.CARTAO);
         return carrinho(cli.token(), c).contentType(ContentType.JSON).body(b).when().post("/checkout")
                 .then().statusCode(200).extract().jsonPath().getLong("id");
     }
 
     @Test
     void listaAsOrigensDeDesconto() {
-        given().when().get("/origens-desconto").then().statusCode(200).body("nome", contains("CUPOM", "PROMOCAO"));
+        given().when().get("/origens-desconto").then().statusCode(200).body("nome", contains("CUPOM", "PROMOCAO", "PIX"));
     }
 
     @Test

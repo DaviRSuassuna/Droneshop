@@ -21,7 +21,10 @@ public record CupomResponseDTO(
         long usos,
         List<ReferenciaCupomDTO> categorias,
         List<ReferenciaCupomDTO> marcas,
-        List<ReferenciaCupomDTO> produtos
+        List<ReferenciaCupomDTO> produtos,
+        boolean primeiroPedido,
+        boolean acumulaComPromocoes,
+        boolean exibirEmOfertas
 ) {
     // imagemPrincipal só nos produtos (#87); categoria e marca saem sem ela
     public record ReferenciaCupomDTO(Long id, String nome, String sku, String imagemPrincipal) {

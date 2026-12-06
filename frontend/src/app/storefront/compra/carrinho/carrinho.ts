@@ -15,6 +15,10 @@ import { CheckoutService } from '../../../core/services/checkout.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
 import { ListaDesejosService } from '../../../core/services/lista-desejos.service';
 import { reais } from '../../../core/utils/moeda';
+import { textoCondicoes } from '../../../core/utils/pagamento';
+import { ProdutoLojaItem } from '../../../core/models/loja.model';
+import { LojaService } from '../../../core/services/loja.service';
+import { Pcard } from '../../catalogo/pcard/pcard';
 
 /** Nomes das modalidades como no protótipo 02 (carrinho.html). */
 const NOME_MODALIDADE: Record<number, string> = {
@@ -31,7 +35,7 @@ const NOME_MODALIDADE: Record<number, string> = {
  */
 @Component({
   selector: 'app-carrinho',
-  imports: [RouterLink],
+  imports: [RouterLink, Pcard],
   templateUrl: './carrinho.html',
   styleUrl: './carrinho.scss',
 })
@@ -43,9 +47,28 @@ export class CarrinhoPagina implements OnInit {
   private readonly desejos = inject(ListaDesejosService);
 
   protected readonly reais = reais;
+  protected readonly condicoes = textoCondicoes;
   protected readonly nomeModalidade = NOME_MODALIDADE;
 
   readonly carrinho = signal<Carrinho | null>(null);
+
+  /** Avisos do recálculo (#25) em texto para o cliente; código desconhecido sai genérico. */
+  textoAviso(codigo: string): string {
+    const textos: Record<string, string> = {
+      CUPOM_REMOVIDO_VALOR_MINIMO: 'O cupom saiu: o carrinho ficou abaixo da compra mínima.',
+      CUPOM_REMOVIDO_FORA_DA_VIGENCIA: 'O cupom saiu: ele não está mais valendo.',
+      CUPOM_REMOVIDO_LIMITE_TOTAL_ATINGIDO: 'O cupom saiu: ele atingiu o limite de usos.',
+      CUPOM_REMOVIDO_LIMITE_POR_CLIENTE_ATINGIDO: 'O cupom saiu: você já usou este cupom.',
+      CUPOM_REMOVIDO_SEM_ITENS_ELEGIVEIS: 'O cupom saiu: nenhum item do carrinho vale para ele.',
+      CUPOM_REMOVIDO_CUPOM_INEXISTENTE: 'O cupom saiu: ele foi desativado.',
+      CUPOM_REMOVIDO_SOMENTE_PRIMEIRO_PEDIDO: 'O cupom saiu: ele vale só para o primeiro pedido.',
+      CUPOM_REMOVIDO_NAO_ACUMULA_COM_PROMOCAO: 'O cupom saiu: ele não vale para itens já em promoção.',
+    };
+    return textos[codigo] ?? (codigo.startsWith('CUPOM_REMOVIDO') ? 'O cupom foi removido do carrinho.' : codigo);
+  }
+  readonly recomendados = signal<ProdutoLojaItem[]>([]);
+  private readonly loja = inject(LojaService);
+  private idsRecomendados = '';
   readonly carregando = signal(true);
   readonly cep = signal('');
   readonly cotacoes = signal<CotacaoFrete[]>([]);
@@ -87,6 +110,17 @@ export class CarrinhoPagina implements OnInit {
 
   private definir(c: Carrinho): void {
     this.carrinho.set(c);
+    // sugestões só mudam quando muda o conjunto de produtos
+    const ids = (c.itens ?? []).map((i) => i.produto.id).sort((a, b) => a - b);
+    if (ids.join(',') !== this.idsRecomendados) {
+      this.idsRecomendados = ids.join(',');
+      if (ids.length)
+        this.loja.recomendacoes(ids, 4).subscribe({
+          next: (r) => this.recomendados.set(r),
+          error: () => this.recomendados.set([]),
+        });
+      else this.recomendados.set([]);
+    }
     if (c.cupom) this.cupom.set(c.cupom.codigo);
     // itens mudaram: o frete cotado antes não vale mais
     if (this.cotacoes().length) this.cotar();

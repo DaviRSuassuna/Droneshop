@@ -1,0 +1,37 @@
+// Detalhes do protótipo (produto.html#avaliacoes) que a camada global não traz
+.score .total {
+  margin-top: 6px;
+}
+.score .contagem {
+  color: var(--mute);
+  font-size: 13.5px;
+  margin-top: 4px;
+}
+.selo {
+  color: var(--ink2);
+  font-weight: 500;
+}
+.rcard .titulo {
+  color: var(--ink);
+  font-weight: 500;
+}
+.fotos {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fotos a {
+  width: 64px;
+  height: 64px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--mute);
+}
+.fotos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

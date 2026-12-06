@@ -5,7 +5,7 @@
       <h1>Grupos de produto</h1>
       <div class="sub">{{ total() }} {{ total() === 1 ? 'grupo' : 'grupos' }} · {{ produtosAgrupados() }} produtos agrupados nesta página</div>
     </div>
-    <div class="acts"><a class="btn p" routerLink="/admin/grupos/novo">Novo grupo</a></div>
+    <div class="acts"><a class="btn p" routerLink="/admin/grupos/novo"><svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>Novo grupo</a></div>
   </div>
 
   <nav class="stabs" aria-label="Filtro rápido">
@@ -14,7 +14,7 @@
   </nav>
 
   <div class="toolbar">
-    <label class="field-s grow">
+    <label class="field-s grow"><svg class="ico" aria-hidden="true"><use href="#i-search" /></svg>
       <input type="search" placeholder="Buscar por nome" aria-label="Buscar" [value]="termoBusca()" (input)="aoDigitarBusca($any($event.target).value)" />
     </label>
     <select class="sel" aria-label="Status" (change)="aoMudarStatus($any($event.target).value)">

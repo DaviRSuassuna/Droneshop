@@ -13,7 +13,7 @@ public record ProdutoLoteRequestDTO(
     List<@NotNull(message = "Informe o produto (back).") @Positive(message = "Produto inválido (back).") Long> ids,
     @NotNull(message = "Informe a ação (back).")
     @Size(max = 30, message = "A ação deve ter no máximo 30 caracteres (back).")
-    @Pattern(regexp = "ATIVAR|INATIVAR|MOVER_SUBCATEGORIA|REAJUSTAR_PRECO", message = "Ação inválida (back).")
+    @Pattern(regexp = "ATIVAR|INATIVAR|MOVER_SUBCATEGORIA|REAJUSTAR_PRECO|EXCLUIR", message = "Ação inválida (back).")
     String acao,
     Long idSubcategoria,
     BigDecimal percentual

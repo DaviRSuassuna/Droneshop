@@ -1,5 +1,4 @@
 import { DOCUMENT, Directive, ElementRef, inject } from '@angular/core';
-import { reduzirMovimento } from './reduzir-movimento';
 
 const FAISCAS = 8;
 const RAIO = 34;
@@ -7,7 +6,8 @@ const RAIO = 34;
 /**
  * 5. Pop Button (protótipo: spell.js): o botão da sacola pula e solta faíscas no clique.
  * Uso: <button appPopButton (click)="adicionar()">. Não impede o clique nem muda o contador:
- * quem soma no carrinho é a tela. Estilo: styles/efeitos/_pop-button.scss.
+ * quem soma no carrinho é a tela. Anima mesmo com "reduzir movimento" ligado, como o protótipo
+ * (DESIGN.md, Movimento). Estilo: styles/efeitos/_pop-button.scss.
  */
 @Directive({
   selector: '[appPopButton]',
@@ -18,7 +18,6 @@ export class PopButtonDirective {
   private readonly doc = inject(DOCUMENT);
 
   pop(): void {
-    if (reduzirMovimento(this.doc.defaultView)) return;
     const b = this.el.nativeElement;
     b.classList.remove('sp-pop');
     void b.offsetWidth; // reinicia a animação em cliques seguidos

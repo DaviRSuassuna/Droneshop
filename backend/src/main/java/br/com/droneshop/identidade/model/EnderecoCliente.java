@@ -21,12 +21,47 @@ public class EnderecoCliente extends DefaultEntity {
     @Column(nullable = false)
     private boolean principal;
 
+    // Quem recebe e telefone para a entrega (protótipo conta-enderecos.html); sem eles vale o do perfil
+    @Column(length = 150)
+    private String destinatario;
+
+    @Column(length = 11)
+    private String telefone;
+
+    // Endereço de cobrança: no máximo um por cliente
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean cobranca;
+
     @Embedded
     private Endereco endereco;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "id_perfil_cliente", nullable = false)
     private PerfilCliente perfilCliente;
+
+    public String getDestinatario() {
+        return destinatario;
+    }
+
+    public void setDestinatario(String destinatario) {
+        this.destinatario = destinatario;
+    }
+
+    public String getTelefone() {
+        return telefone;
+    }
+
+    public void setTelefone(String telefone) {
+        this.telefone = telefone;
+    }
+
+    public boolean isCobranca() {
+        return cobranca;
+    }
+
+    public void setCobranca(boolean cobranca) {
+        this.cobranca = cobranca;
+    }
 
     public String getApelido() {
         return apelido;
