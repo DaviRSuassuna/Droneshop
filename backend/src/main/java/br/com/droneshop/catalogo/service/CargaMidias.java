@@ -12,7 +12,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 
 /**
- * #87: as fotos dos produtos de exemplo (import-b.sql) ficam em resources/midias-carga e vão
+ * As fotos dos produtos de exemplo e os logos da carga ficam em resources/midias-carga e vão
  * para o armazenamento de mídias na subida, só quando ainda não estão lá.
  */
 @ApplicationScoped
@@ -20,7 +20,6 @@ public class CargaMidias {
 
     static final String PASTA = "midias-carga/";
 
-    /** Um arquivo por produto da carga (import-b.sql). */
     static final List<String> ARQUIVOS = List.of(
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d01.webp",
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d02.webp",
@@ -36,15 +35,48 @@ public class CargaMidias {
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d12.webp",
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d13.webp",
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d14.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d15.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d16.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d17.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d18.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d19.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d20.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d21.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d22.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d23.webp");
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d24.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d25.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d26.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d27.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d28.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d29.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d30.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d31.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d32.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d33.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d34.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d35.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d36.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d37.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d38.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d39.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d40.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d41.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d42.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d43.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d44.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d45.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d46.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d47.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d48.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d49.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d50.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d51.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d52.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d53.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d54.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d55.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d56.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d57.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d58.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d59.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d60.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d61.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d62.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d63.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d64.webp",
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d65.svg");
 
     /**
      * Produtos com a mesma foto: o arquivo do produto (chave) é gravado a partir de outra foto de
@@ -54,8 +86,7 @@ public class CargaMidias {
     static final Map<String, String> MESMA_FOTO = Map.of(
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d02.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d01.webp",
             "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d03.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d01.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d05.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d04.webp",
-            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d15.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d13.webp");
+            "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d05.webp", "3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d04.webp");
 
     @Inject
     MidiaProdutoService midias;
@@ -66,17 +97,16 @@ public class CargaMidias {
             try (InputStream in = Thread.currentThread().getContextClassLoader()
                     .getResourceAsStream(PASTA + MESMA_FOTO.getOrDefault(nome, nome))) {
                 if (in == null) {
-                    Log.warnf("Foto da carga ausente: %s", nome);
+                    Log.warnf("Arquivo de mídia da carga ausente: %s", nome);
                     continue;
                 }
                 if (midias.gravarCargaSeAusente(nome, in.readAllBytes()))
                     gravados++;
             } catch (IOException | RuntimeException e) {
-                // sem a foto o produto só mostra o quadrado vazio; a aplicação sobe assim mesmo
-                Log.warnf(e, "Não foi possível copiar a foto da carga %s", nome);
+                Log.warnf(e, "Não foi possível copiar o arquivo de mídia da carga %s", nome);
             }
         }
         if (gravados > 0)
-            Log.infof("Fotos da carga de dados copiadas: %d", gravados);
+            Log.infof("Arquivos de mídia da carga de dados copiados: %d", gravados);
     }
 }
