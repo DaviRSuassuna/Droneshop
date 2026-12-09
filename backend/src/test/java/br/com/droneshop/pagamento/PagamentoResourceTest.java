@@ -318,6 +318,15 @@ class PagamentoResourceTest {
     }
 
     @Test
+    @Tag("retentativa-gateway")
+    void gatewayInstavelAprovaNaTerceiraTentativa() {
+        Fixtures.Cliente c = Fixtures.novoCliente();
+        long pedido = Fixtures.pedidoPendente(c, Fixtures.criarAcessorio(300.0, 10).id(), 1, Fixtures.CARTAO);
+        Fixtures.pagarComCartao(c, pedido, MercadoPagoFalso.GATEWAY_INSTAVEL).then().statusCode(200)
+                .body("status.nome", equalTo("APROVADO"));
+    }
+
+    @Test
     void faturamentoPjNaoValeParaPf() {
         Fixtures.Cliente c = Fixtures.novoCliente();
         long pedido = Fixtures.pedidoPendente(c, Fixtures.criarAcessorio(300.0, 10).id(), 1, Fixtures.PIX);

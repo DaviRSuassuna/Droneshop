@@ -49,6 +49,8 @@ import jakarta.ws.rs.WebApplicationException;
 @ApplicationScoped
 public class PagamentoServiceImpl implements PagamentoService {
 
+    private static final int TENTATIVAS_GATEWAY = 3;
+
     private static final Logger LOG = Logger.getLogger(PagamentoServiceImpl.class);
 
     @Inject
@@ -213,12 +215,22 @@ public class PagamentoServiceImpl implements PagamentoService {
     }
 
     private PagamentoGateway criarNoGateway(Pedido pedido, NovoPagamento dados) {
-        PagamentoGateway resposta;
-        try {
-            LOG.infof("Pagamento no gateway: pedido %d, método %s", pedido.getId(), dados.paymentMethodId());
-            resposta = gateway.criar(UUID.randomUUID().toString(), dados);
-        } catch (ProcessingException | WebApplicationException e) {
-            throw erroDeIntegracao(pedido.getId(), e);
+        PagamentoGateway resposta = null;
+        // O sandbox do Mercado Pago devolve 500 intermitente; a mesma chave de idempotência impede cobrança dupla
+        String chave = UUID.randomUUID().toString();
+        for (int tentativa = 1; resposta == null; tentativa++) {
+            try {
+                LOG.infof("Pagamento no gateway: pedido %d, método %s, tentativa %d", pedido.getId(),
+                        dados.paymentMethodId(), tentativa);
+                resposta = gateway.criar(chave, dados);
+                if (resposta == null)
+                    break;
+            } catch (WebApplicationException e) {
+                if (tentativa >= TENTATIVAS_GATEWAY || e.getResponse().getStatus() < 500)
+                    throw erroDeIntegracao(pedido.getId(), e);
+            } catch (ProcessingException e) {
+                throw erroDeIntegracao(pedido.getId(), e);
+            }
         }
         if (resposta == null || resposta.id() == null || resposta.id().isBlank())
             throw new ServicoExternoIndisponivelException("Mercado Pago não retornou o identificador do pagamento.", null);

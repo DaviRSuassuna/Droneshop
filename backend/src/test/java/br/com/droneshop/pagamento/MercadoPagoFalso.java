@@ -21,7 +21,7 @@ import jakarta.ws.rs.core.Response;
  * No %test, quarkus.rest-client.mercadopago.url aponta para cá. Imita só o
  * pedaço da API que a #27 e a #36 usam:
  * - POST /v1/payments: cartão "tok_recusado" é recusado, "tok_gateway_fora" dá
- *   erro 500, qualquer outro cartão é aprovado; PIX e boleto ficam pendentes;
+ *   erro 500, "tok_gateway_instavel" dá 500 nas duas primeiras chamadas de cada chave, qualquer outro cartão é aprovado; PIX e boleto ficam pendentes;
  * - GET /v1/payments/{id}: status atual (é o que o webhook consulta);
  * - POST /v1/payments/{id}/refunds: estorno sempre aprovado.
  * Rota só de teste: POST /teste/{id}/status muda o status, como se o cliente
@@ -36,10 +36,12 @@ public class MercadoPagoFalso {
     public static final String CARTAO_APROVADO = "tok_aprovado";
     public static final String CARTAO_RECUSADO = "tok_recusado";
     public static final String GATEWAY_FORA = "tok_gateway_fora";
+    public static final String GATEWAY_INSTAVEL = "tok_gateway_instavel";
 
     private static final AtomicLong SEQ = new AtomicLong(9_000_000);
     private static final Map<String, Map<String, Object>> PAGAMENTOS = new ConcurrentHashMap<>();
     private static final Map<String, String> IDS_POR_CHAVE = new ConcurrentHashMap<>();
+    private static final Map<String, Integer> FALHAS_POR_CHAVE = new ConcurrentHashMap<>();
     private static final Map<String, String> TIPOS = Map.of(
             "visa", "credit_card", "master", "credit_card", "credit_card", "credit_card",
             "bolbradesco", "ticket", "outro_ticket", "ticket", "pix", "bank_transfer",
@@ -65,6 +67,8 @@ public class MercadoPagoFalso {
             return Response.status(400).build();
         String token = String.valueOf(corpo.get("token"));
         if (GATEWAY_FORA.equals(token))
+            return Response.serverError().build();
+        if (GATEWAY_INSTAVEL.equals(token) && FALHAS_POR_CHAVE.merge(chave, 1, Integer::sum) <= 2)
             return Response.serverError().build();
         String id = IDS_POR_CHAVE.computeIfAbsent(chave, ignorada -> String.valueOf(SEQ.incrementAndGet()));
         Map<String, Object> pagamento = PAGAMENTOS.computeIfAbsent(id, ignorado -> resposta(id, metodo, tipo, token, corpo));
