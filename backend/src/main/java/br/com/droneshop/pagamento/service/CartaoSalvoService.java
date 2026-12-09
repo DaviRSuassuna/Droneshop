@@ -9,7 +9,7 @@ public interface CartaoSalvoService {
 
     List<CartaoSalvo> listar(Long idUsuario);
 
-    CartaoSalvo salvar(Long idUsuario, CartaoSalvoRequestDTO dto);
+    CartaoSalvo salvar(Long idUsuario, CartaoSalvoRequestDTO dto, String ipCliente);
 
     void excluir(Long idUsuario, Long id);
 

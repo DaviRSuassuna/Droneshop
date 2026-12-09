@@ -1,6 +1,5 @@
 package br.com.droneshop.pagamento.service;
 
-import java.time.YearMonth;
 import java.util.List;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -12,14 +11,10 @@ import br.com.droneshop.exception.ConflitoException;
 import br.com.droneshop.exception.ResourceNotFoundException;
 import br.com.droneshop.exception.ServicoExternoIndisponivelException;
 import br.com.droneshop.exception.ValidationException;
-import br.com.droneshop.identidade.model.PerfilCliente;
-import br.com.droneshop.identidade.repository.PerfilClienteRepository;
 import br.com.droneshop.model.OrigemRegistro;
 import br.com.droneshop.pagamento.client.AsaasClient;
 import br.com.droneshop.pagamento.client.AsaasClient.Cartao;
-import br.com.droneshop.pagamento.client.AsaasClient.CartaoGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.ErrosGateway;
-import br.com.droneshop.pagamento.client.AsaasClient.NovoCliente;
 import br.com.droneshop.pagamento.client.AsaasClient.NovoPagamento;
 import br.com.droneshop.pagamento.client.AsaasClient.PagamentoGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.PixGateway;
@@ -65,7 +60,7 @@ public class PagamentoServiceImpl implements PagamentoService {
     CartaoSalvoRepository cartoes;
 
     @Inject
-    PerfilClienteRepository clientes;
+    CartaoSalvoServiceImpl cartoesSalvos;
 
     @Inject
     PedidoRepository pedidos;
@@ -106,12 +101,12 @@ public class PagamentoServiceImpl implements PagamentoService {
             }
         }
 
-        String idCliente = clienteNoGateway(pedido);
+        String idCliente = cartoesSalvos.clienteNoGateway(pedido.getCliente());
         boolean parcelado = !pix && dto.parcelas() > 1;
         var dadosCartao = pix || cartaoSalvo != null ? null : dto.cartao();
-        Cartao cartao = dadosCartao == null ? null : new Cartao(dadosCartao.titular(), dadosCartao.numero(),
-                dadosCartao.mesValidade(), dadosCartao.anoValidade(), dadosCartao.cvv());
-        Titular titular = dadosCartao == null ? null : titular(pedido, dto);
+        Cartao cartao = dadosCartao == null ? null : CartaoSalvoServiceImpl.cartaoGateway(dadosCartao);
+        Titular titular = dadosCartao == null ? null
+                : CartaoSalvoServiceImpl.titularGateway(pedido.getCliente(), dadosCartao, dto.titular());
         var vencimento = pedido.getDataCadastro().plusDays(prazoPagamentoDias).toLocalDate();
         NovoPagamento dados = new NovoPagamento(idCliente, pix ? "PIX" : "CREDIT_CARD",
                 parcelado ? null : pedido.getValorTotal(), parcelado ? pedido.getValorTotal() : null,
@@ -137,7 +132,8 @@ public class PagamentoServiceImpl implements PagamentoService {
         aplicarStatusAsaas(pagamento, resposta);
         if (dadosCartao != null && Boolean.TRUE.equals(dto.salvarCartao())
                 && pagamento.getStatus() == StatusPagamento.APROVADO) {
-            salvarCartao(pagamento, idUsuario, dadosCartao, resposta.creditCard());
+            pagamento.setCartao(cartoesSalvos.salvarToken(pedido.getCliente(), idUsuario, dadosCartao,
+                    resposta.creditCard()));
         }
         return respostaCheckout(pagamento, resposta);
     }
@@ -164,55 +160,8 @@ public class PagamentoServiceImpl implements PagamentoService {
         if (dto.titular() == null)
             throw ValidationException.of("titular", "Informe os dados do titular (back)");
 
-        YearMonth validade = YearMonth.of(Integer.parseInt(dto.cartao().anoValidade()),
-                Integer.parseInt(dto.cartao().mesValidade()));
-        if (validade.isBefore(YearMonth.now()))
-            throw ValidationException.of("cartao.anoValidade", "Cartão vencido (back)");
+        CartaoSalvoServiceImpl.validarValidade(dto.cartao());
         return null;
-    }
-
-    private static Titular titular(Pedido pedido, PagamentoCheckoutRequestDTO dto) {
-        var titular = dto.titular();
-        return new Titular(dto.cartao().titular(), pedido.getCliente().getUsuario().getEmail(),
-                titular.cpf(), titular.cep(), titular.numeroEndereco(), titular.telefone());
-    }
-
-    private String clienteNoGateway(Pedido pedido) {
-        PerfilCliente cliente = pedido.getCliente();
-        clientes.getEntityManager().refresh(cliente, LockModeType.PESSIMISTIC_WRITE);
-        if (cliente.getIdClienteGateway() != null)
-            return cliente.getIdClienteGateway();
-
-        AsaasClient.ClienteGateway resposta;
-        try {
-            resposta = gateway.criarCliente(
-                    new NovoCliente(cliente.getNome(), cliente.getDocumento(), cliente.getUsuario().getEmail()));
-        } catch (ProcessingException | WebApplicationException e) {
-            throw erroDeIntegracao(pedido.getId(), e);
-        }
-        if (resposta == null || resposta.id() == null || resposta.id().isBlank())
-            throw erroDeIntegracao(pedido.getId(), null);
-
-        cliente.setIdClienteGateway(resposta.id());
-        return resposta.id();
-    }
-
-    private void salvarCartao(Pagamento pagamento, Long idUsuario, PagamentoCheckoutRequestDTO.Cartao dados,
-            CartaoGateway resposta) {
-        if (resposta == null || resposta.creditCardToken() == null || resposta.creditCardToken().isBlank()
-                || resposta.creditCardNumber() == null || !resposta.creditCardNumber().matches("[0-9]{4}"))
-            return;
-
-        CartaoSalvo cartao = new CartaoSalvo();
-        cartao.setCliente(pagamento.getPedido().getCliente());
-        cartao.setTokenGateway(resposta.creditCardToken());
-        cartao.setUltimosDigitos(resposta.creditCardNumber());
-        cartao.setBandeira(resposta.creditCardBrand());
-        cartao.setValidade(dados.mesValidade() + "/" + dados.anoValidade().substring(2));
-        cartao.setAtivo(true);
-        cartao.setPrincipal(cartoes.doUsuario(idUsuario).isEmpty());
-        cartoes.persist(cartao);
-        pagamento.setCartao(cartao);
     }
 
     private static String detalheRecusa(WebApplicationException e) {

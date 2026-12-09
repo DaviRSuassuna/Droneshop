@@ -7,9 +7,11 @@ import br.com.droneshop.identidade.resource.UsuarioAtual;
 import br.com.droneshop.pagamento.dto.CartaoSalvoRequestDTO;
 import br.com.droneshop.pagamento.dto.CartaoSalvoResponseDTO;
 import br.com.droneshop.pagamento.service.CartaoSalvoService;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -33,6 +35,9 @@ public class CartaoSalvoResource {
     @Inject
     CartaoSalvoService cartoes;
 
+    @Inject
+    HttpServerRequest requisicao;
+
     private Long usuario() {
         return usuarioAtual.id();
     }
@@ -44,8 +49,9 @@ public class CartaoSalvoResource {
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
-    public CartaoSalvoResponseDTO salvar(@Valid CartaoSalvoRequestDTO dto) {
-        return CartaoSalvoResponseDTO.de(cartoes.salvar(usuario(), dto));
+    public CartaoSalvoResponseDTO salvar(
+            @NotNull(message = "Informe os dados do cartão (back)") @Valid CartaoSalvoRequestDTO dto) {
+        return CartaoSalvoResponseDTO.de(cartoes.salvar(usuario(), dto, requisicao.remoteAddress().host()));
     }
 
     @DELETE
