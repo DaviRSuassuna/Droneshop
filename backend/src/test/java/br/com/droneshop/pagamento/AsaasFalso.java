@@ -1,0 +1,166 @@
+package br.com.droneshop.pagamento;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+
+import br.com.droneshop.pagamento.client.AsaasClient.Cartao;
+import br.com.droneshop.pagamento.client.AsaasClient.CartaoGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.ClienteGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.ErroGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.ErrosGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.NovoCliente;
+import br.com.droneshop.pagamento.client.AsaasClient.NovoEstorno;
+import br.com.droneshop.pagamento.client.AsaasClient.NovoPagamento;
+import br.com.droneshop.pagamento.client.AsaasClient.PagamentoGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.PixGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.StatusGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.Tokenizacao;
+
+import jakarta.annotation.security.PermitAll;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
+@PermitAll
+@Path("/asaas-falso")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
+public class AsaasFalso {
+
+    private static final String IMAGEM_PIX =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=";
+    private static final AtomicLong SEQ = new AtomicLong();
+    private static final Set<String> CLIENTES = ConcurrentHashMap.newKeySet();
+    private static final Map<String, CartaoGateway> CARTOES = new ConcurrentHashMap<>();
+    private static final Map<String, Pagamento> PAGAMENTOS = new ConcurrentHashMap<>();
+
+    private record Pagamento(PagamentoGateway dados, PixGateway pix) {
+    }
+
+    @POST
+    @Path("/customers")
+    public ClienteGateway criarCliente(NovoCliente cliente) {
+        String id = "cus_" + SEQ.incrementAndGet();
+        CLIENTES.add(id);
+        return new ClienteGateway(id);
+    }
+
+    @POST
+    @Path("/payments")
+    public Response criar(NovoPagamento pedido) {
+        if (pedido.customer() == null || !CLIENTES.contains(pedido.customer())) {
+            return erro("Cliente inexistente.");
+        }
+        if ("PIX".equals(pedido.billingType())) {
+            String id = "pay_" + SEQ.incrementAndGet();
+            PagamentoGateway dados = new PagamentoGateway(id, "PENDING", "https://pagamento.example/pix/" + id,
+                    pedido.externalReference(), null);
+            PixGateway pix = new PixGateway(IMAGEM_PIX, "pix-falso-" + id, pedido.dueDate() + " 23:59:59");
+            PAGAMENTOS.put(id, new Pagamento(dados, pix));
+            return Response.ok(dados).build();
+        }
+        if (!"CREDIT_CARD".equals(pedido.billingType())) {
+            return erro("Forma de pagamento inválida.");
+        }
+        if (recusado(pedido.creditCard())) {
+            return erro("Cartão recusado.");
+        }
+        CartaoGateway cartao = pedido.creditCardToken() == null
+                ? gerarToken(pedido.creditCard()) : CARTOES.get(pedido.creditCardToken());
+        if (cartao == null) {
+            return erro("Cartão inválido.");
+        }
+        String id = "pay_" + SEQ.incrementAndGet();
+        PagamentoGateway dados = new PagamentoGateway(id, "CONFIRMED", null, pedido.externalReference(), cartao);
+        PAGAMENTOS.put(id, new Pagamento(dados, null));
+        return Response.ok(dados).build();
+    }
+
+    @POST
+    @Path("/creditCard/tokenizeCreditCard")
+    public Response tokenizar(Tokenizacao pedido) {
+        if (pedido.customer() == null || !CLIENTES.contains(pedido.customer())) {
+            return erro("Cliente inexistente.");
+        }
+        if (recusado(pedido.creditCard())) {
+            return erro("Cartão recusado.");
+        }
+        CartaoGateway cartao = gerarToken(pedido.creditCard());
+        return cartao == null ? erro("Cartão inválido.") : Response.ok(cartao).build();
+    }
+
+    @GET
+    @Path("/payments/{id}")
+    public Response consultar(@PathParam("id") String id) {
+        Pagamento pagamento = PAGAMENTOS.get(id);
+        return pagamento == null ? Response.status(404).build() : Response.ok(pagamento.dados()).build();
+    }
+
+    @GET
+    @Path("/payments/{id}/status")
+    public Response consultarStatus(@PathParam("id") String id) {
+        Pagamento pagamento = PAGAMENTOS.get(id);
+        return pagamento == null ? Response.status(404).build()
+                : Response.ok(new StatusGateway(pagamento.dados().status())).build();
+    }
+
+    @GET
+    @Path("/payments/{id}/pixQrCode")
+    public Response consultarPix(@PathParam("id") String id) {
+        Pagamento pagamento = PAGAMENTOS.get(id);
+        return pagamento == null || pagamento.pix() == null ? Response.status(404).build()
+                : Response.ok(pagamento.pix()).build();
+    }
+
+    @POST
+    @Path("/payments/{id}/refund")
+    public Response estornar(@PathParam("id") String id, NovoEstorno estorno) {
+        return mudarStatus(id, "REFUNDED");
+    }
+
+    @POST
+    @Path("/sandbox/payment/{id}/confirm")
+    public Response confirmarPix(@PathParam("id") String id) {
+        Pagamento pagamento = PAGAMENTOS.get(id);
+        if (pagamento == null || pagamento.pix() == null) {
+            return Response.status(404).build();
+        }
+        return mudarStatus(id, "RECEIVED");
+    }
+
+    private static Response mudarStatus(String id, String status) {
+        Pagamento pagamento = PAGAMENTOS.computeIfPresent(id, (chave, anterior) -> {
+            PagamentoGateway dados = anterior.dados();
+            return new Pagamento(new PagamentoGateway(id, status, dados.invoiceUrl(), dados.externalReference(),
+                    dados.creditCard()), anterior.pix());
+        });
+        return pagamento == null ? Response.status(404).build() : Response.ok().build();
+    }
+
+    private static boolean recusado(Cartao cartao) {
+        return cartao != null && "RECUSADO".equals(cartao.holderName());
+    }
+
+    private static CartaoGateway gerarToken(Cartao cartao) {
+        if (cartao == null || cartao.number() == null || cartao.number().length() < 4) {
+            return null;
+        }
+        String numero = cartao.number();
+        String token = "tok_" + SEQ.incrementAndGet();
+        CartaoGateway dados = new CartaoGateway(numero.substring(numero.length() - 4), "MASTERCARD", token);
+        CARTOES.put(token, dados);
+        return dados;
+    }
+
+    private static Response erro(String descricao) {
+        return Response.status(400).entity(new ErrosGateway(List.of(new ErroGateway(descricao)))).build();
+    }
+}
