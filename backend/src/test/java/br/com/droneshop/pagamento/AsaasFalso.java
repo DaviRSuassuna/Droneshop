@@ -148,6 +148,7 @@ public class AsaasFalso {
 
     @POST
     @Path("/sandbox/payment/{id}/confirm")
+    @Consumes(MediaType.WILDCARD)
     public Response confirmarPix(@PathParam("id") String id) {
         Pagamento pagamento = PAGAMENTOS.get(id);
         if (pagamento == null || pagamento.pix() == null) {
@@ -170,6 +171,7 @@ public class AsaasFalso {
 
     @POST
     @Path("/teste/{referencia}/falhar-proxima-cobranca")
+    @Consumes(MediaType.WILDCARD)
     public void falharProximaCobranca(@PathParam("referencia") String referencia) {
         FALHAR_PROXIMA_COBRANCA.add(referencia);
     }
