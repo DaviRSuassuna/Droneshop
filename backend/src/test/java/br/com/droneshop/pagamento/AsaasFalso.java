@@ -1,5 +1,7 @@
 package br.com.droneshop.pagamento;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +19,7 @@ import br.com.droneshop.pagamento.client.AsaasClient.NovoPagamento;
 import br.com.droneshop.pagamento.client.AsaasClient.PagamentoGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.PixGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.StatusGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.Titular;
 import br.com.droneshop.pagamento.client.AsaasClient.Tokenizacao;
 
 import jakarta.annotation.security.PermitAll;
@@ -35,28 +38,45 @@ import jakarta.ws.rs.core.Response;
 @Consumes(MediaType.APPLICATION_JSON)
 public class AsaasFalso {
 
-    private static final String IMAGEM_PIX =
+    static final String IMAGEM_PIX =
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=";
     private static final AtomicLong SEQ = new AtomicLong();
-    private static final Set<String> CLIENTES = ConcurrentHashMap.newKeySet();
+    private static final Map<String, NovoCliente> CLIENTES = new ConcurrentHashMap<>();
     private static final Map<String, CartaoGateway> CARTOES = new ConcurrentHashMap<>();
     private static final Map<String, Pagamento> PAGAMENTOS = new ConcurrentHashMap<>();
+    private static final Set<String> FALHAR_PROXIMA_COBRANCA = ConcurrentHashMap.newKeySet();
+    private static final Map<String, Integer> REQUISICOES_COBRANCA = new ConcurrentHashMap<>();
 
-    private record Pagamento(PagamentoGateway dados, PixGateway pix) {
+    public record Cobranca(String customer, String billingType, BigDecimal value, BigDecimal totalValue,
+            Integer installmentCount, LocalDate dueDate, String remoteIp, String externalReference,
+            Titular creditCardHolderInfo, boolean usouToken) {
+        static Cobranca de(NovoPagamento dados) {
+            return new Cobranca(dados.customer(), dados.billingType(), dados.value(), dados.totalValue(),
+                    dados.installmentCount(), dados.dueDate(), dados.remoteIp(), dados.externalReference(),
+                    dados.creditCardHolderInfo(), dados.creditCardToken() != null);
+        }
+    }
+
+    private record Pagamento(PagamentoGateway dados, PixGateway pix, Cobranca cobranca) {
     }
 
     @POST
     @Path("/customers")
     public ClienteGateway criarCliente(NovoCliente cliente) {
         String id = "cus_" + SEQ.incrementAndGet();
-        CLIENTES.add(id);
+        CLIENTES.put(id, cliente);
         return new ClienteGateway(id);
     }
 
     @POST
     @Path("/payments")
     public Response criar(NovoPagamento pedido) {
-        if (pedido.customer() == null || !CLIENTES.contains(pedido.customer())) {
+        if (pedido.externalReference() != null) {
+            REQUISICOES_COBRANCA.merge(pedido.externalReference(), 1, Integer::sum);
+            if (FALHAR_PROXIMA_COBRANCA.remove(pedido.externalReference()))
+                return Response.serverError().build();
+        }
+        if (pedido.customer() == null || !CLIENTES.containsKey(pedido.customer())) {
             return erro("Cliente inexistente.");
         }
         if ("PIX".equals(pedido.billingType())) {
@@ -64,7 +84,7 @@ public class AsaasFalso {
             PagamentoGateway dados = new PagamentoGateway(id, "PENDING", "https://pagamento.example/pix/" + id,
                     pedido.externalReference(), null);
             PixGateway pix = new PixGateway(IMAGEM_PIX, "pix-falso-" + id, pedido.dueDate() + " 23:59:59");
-            PAGAMENTOS.put(id, new Pagamento(dados, pix));
+            PAGAMENTOS.put(id, new Pagamento(dados, pix, Cobranca.de(pedido)));
             return Response.ok(dados).build();
         }
         if (!"CREDIT_CARD".equals(pedido.billingType())) {
@@ -80,14 +100,14 @@ public class AsaasFalso {
         }
         String id = "pay_" + SEQ.incrementAndGet();
         PagamentoGateway dados = new PagamentoGateway(id, "CONFIRMED", null, pedido.externalReference(), cartao);
-        PAGAMENTOS.put(id, new Pagamento(dados, null));
+        PAGAMENTOS.put(id, new Pagamento(dados, null, Cobranca.de(pedido)));
         return Response.ok(dados).build();
     }
 
     @POST
     @Path("/creditCard/tokenizeCreditCard")
     public Response tokenizar(Tokenizacao pedido) {
-        if (pedido.customer() == null || !CLIENTES.contains(pedido.customer())) {
+        if (pedido.customer() == null || !CLIENTES.containsKey(pedido.customer())) {
             return erro("Cliente inexistente.");
         }
         if (recusado(pedido.creditCard())) {
@@ -136,11 +156,35 @@ public class AsaasFalso {
         return mudarStatus(id, "RECEIVED");
     }
 
+    @GET
+    @Path("/teste/cobrancas/{id}")
+    public Cobranca cobranca(@PathParam("id") String id) {
+        return PAGAMENTOS.get(id).cobranca();
+    }
+
+    @GET
+    @Path("/teste/clientes/{id}")
+    public NovoCliente cliente(@PathParam("id") String id) {
+        return CLIENTES.get(id);
+    }
+
+    @POST
+    @Path("/teste/{referencia}/falhar-proxima-cobranca")
+    public void falharProximaCobranca(@PathParam("referencia") String referencia) {
+        FALHAR_PROXIMA_COBRANCA.add(referencia);
+    }
+
+    @GET
+    @Path("/teste/{referencia}/requisicoes")
+    public Map<String, Integer> requisicoes(@PathParam("referencia") String referencia) {
+        return Map.of("total", REQUISICOES_COBRANCA.getOrDefault(referencia, 0));
+    }
+
     private static Response mudarStatus(String id, String status) {
         Pagamento pagamento = PAGAMENTOS.computeIfPresent(id, (chave, anterior) -> {
             PagamentoGateway dados = anterior.dados();
             return new Pagamento(new PagamentoGateway(id, status, dados.invoiceUrl(), dados.externalReference(),
-                    dados.creditCard()), anterior.pix());
+                    dados.creditCard()), anterior.pix(), anterior.cobranca());
         });
         return pagamento == null ? Response.status(404).build() : Response.ok().build();
     }

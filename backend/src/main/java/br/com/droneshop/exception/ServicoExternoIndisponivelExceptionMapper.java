@@ -25,7 +25,7 @@ public class ServicoExternoIndisponivelExceptionMapper implements ExceptionMappe
         var p = new Problem();
         p.type = baseUrl + "/errors/external-service-unavailable";
         p.title = "Serviço externo indisponível";
-        p.status = Response.Status.SERVICE_UNAVAILABLE.getStatusCode();
+        p.status = e.getStatus().getStatusCode();
         p.detail = e.getMessage();
         p.instance = (uri != null ? uri.getRequestUri().getPath() : null);
         p.timestamp = OffsetDateTime.now();

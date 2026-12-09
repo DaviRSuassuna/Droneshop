@@ -2,16 +2,15 @@ package br.com.droneshop.pagamento.resource;
 
 import java.util.List;
 
-import br.com.droneshop.identidade.resource.UsuarioAtual;
-
 import br.com.droneshop.administracao.ModuloAdmin;
 import br.com.droneshop.administracao.model.ModuloSistema;
-import br.com.droneshop.pagamento.dto.PagamentoBrickRequestDTO;
-import br.com.droneshop.pagamento.dto.PagamentoBrickResponseDTO;
-import br.com.droneshop.pagamento.dto.PagamentoRequestDTO;
+import br.com.droneshop.identidade.resource.UsuarioAtual;
+import br.com.droneshop.pagamento.dto.PagamentoCheckoutRequestDTO;
+import br.com.droneshop.pagamento.dto.PagamentoCheckoutResponseDTO;
 import br.com.droneshop.pagamento.dto.PagamentoResponseDTO;
 import br.com.droneshop.pagamento.dto.SincronizarPagamentoRequestDTO;
 import br.com.droneshop.pagamento.service.PagamentoService;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -36,20 +35,24 @@ public class PagamentoResource {
     @Inject
     PagamentoService pagamentos;
 
+    @Inject
+    HttpServerRequest requisicao;
+
     @POST
+    @Path("checkout")
     @RolesAllowed("CLIENTE")
     @Consumes(MediaType.APPLICATION_JSON)
-    public PagamentoResponseDTO pagar(@PathParam("id") Long idPedido, @Valid PagamentoRequestDTO dto) {
-        return PagamentoResponseDTO.de(pagamentos.pagar(usuarioAtual.id(), idPedido, dto));
+    public PagamentoCheckoutResponseDTO checkout(@PathParam("id") Long idPedido,
+            @NotNull(message = "Informe o pagamento (back)") @Valid PagamentoCheckoutRequestDTO dto) {
+        String ipCliente = requisicao.remoteAddress().host();
+        return pagamentos.checkout(usuarioAtual.id(), idPedido, dto, ipCliente);
     }
 
     @POST
-    @Path("brick")
+    @Path("simular-pix")
     @RolesAllowed("CLIENTE")
-    @Consumes(MediaType.APPLICATION_JSON)
-    public PagamentoBrickResponseDTO pagarComBrick(@PathParam("id") Long idPedido,
-            @NotNull(message = "Informe o pagamento (back)") @Valid PagamentoBrickRequestDTO dto) {
-        return pagamentos.pagarComBrick(usuarioAtual.id(), idPedido, dto);
+    public PagamentoResponseDTO simularPix(@PathParam("id") Long idPedido) {
+        return PagamentoResponseDTO.de(pagamentos.simularPix(usuarioAtual.id(), idPedido));
     }
 
     @POST

@@ -370,6 +370,10 @@ public final class Fixtures {
      * com entrega PADRAO e o método informado. Devolve o id do pedido.
      */
     public static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo) {
+        return pedidoPendente(c, idProduto, quantidade, idMetodo, null);
+    }
+
+    public static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas) {
         String carrinho = novoCarrinho();
         adicionar(carrinho, idProduto, quantidade);
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/vincular").then().statusCode(200);
@@ -384,24 +388,30 @@ public final class Fixtures {
         checkout.put("idModalidadeEntrega", ENTREGA_PADRAO);
         checkout.put("codigoServicoTransportadora", servico);
         checkout.put("idMetodoPagamento", idMetodo);
+        if (parcelas != null)
+            checkout.put("parcelas", parcelas);
         return Api.carrinho(c.token(), carrinho).contentType(ContentType.JSON).body(checkout)
                 .when().post("/checkout").then().statusCode(200).extract().jsonPath().getLong("id");
     }
 
-    /** Pedido PAGO: pendente + cartão aprovado no Mercado Pago falso. */
+    /** Pedido PAGO: pendente + cartão aprovado no Asaas falso. */
     public static long pedidoPago(Cliente c, long idProduto, int quantidade) {
         long id = pedidoPendente(c, idProduto, quantidade, CARTAO);
-        pagarComCartao(c, id, "tok_aprovado").then().statusCode(200);
+        pagarComCartao(c, id).then().statusCode(200).body("status.nome", org.hamcrest.Matchers.equalTo("APROVADO"));
         return id;
     }
 
-    public static io.restassured.response.Response pagarComCartao(Cliente c, long idPedido, String tokenCartao) {
-        Map<String, Object> p = new HashMap<>();
-        p.put("idMetodo", CARTAO);
-        p.put("tokenCartao", tokenCartao);
-        p.put("salvarCartao", false);
-        return Api.como(c.token()).contentType(ContentType.JSON).body(p)
-                .when().post("/pedidos/{id}/pagamentos", idPedido);
+    public static io.restassured.response.Response pagarComCartao(Cliente c, long idPedido) {
+        return Api.como(c.token()).contentType(ContentType.JSON).body(pagamentoComCartao("Cliente Teste"))
+                .when().post("/pedidos/{id}/pagamentos/checkout", idPedido);
+    }
+
+    public static Map<String, Object> pagamentoComCartao(String nomeNoCartao) {
+        return new HashMap<>(Map.of("metodo", "CARTAO_CREDITO", "parcelas", 1, "salvarCartao", false,
+                "cartao", Map.of("titular", nomeNoCartao, "numero", "4242424242424242", "mesValidade", "12",
+                        "anoValidade", "2035", "cvv", "123"),
+                "titular", Map.of("cpf", "00000000000", "cep", CEP_DESTINO, "numeroEndereco", "10",
+                        "telefone", "63999990000")));
     }
 
     /** Leva um pedido PAGO até ENTREGUE pelo admin (use acessório, que não exige série). */
