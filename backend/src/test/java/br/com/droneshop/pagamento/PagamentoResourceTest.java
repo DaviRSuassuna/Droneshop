@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Map;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +32,9 @@ import io.restassured.response.ValidatableResponse;
 class PagamentoResourceTest {
 
     private static final Map<String, String> PIX = Map.of("metodo", "PIX");
+
+    @ConfigProperty(name = "aeria.asaas.webhook-token")
+    String tokenWebhook;
 
     @ParameterizedTest
     @ValueSource(ints = {1, 2})
@@ -142,6 +146,42 @@ class PagamentoResourceTest {
                 .body("findAll { it.statusNovo.nome == 'PAGO' }", hasSize(1))
                 .body("find { it.statusNovo.nome == 'PAGO' }.origem.nome", equalTo("INTEGRACAO"))
                 .body("find { it.statusNovo.nome == 'PAGO' }.autor", nullValue());
+        given().queryParam("idProduto", produto).queryParam("idTipo", Fixtures.MOV_SAIDA).when()
+                .get("/estoque/movimentos").then().statusCode(200).body("totalItems", equalTo(1));
+        assertEquals(8, estoque(produto));
+    }
+
+    @Test
+    void webhookAsaasExigeTokenEAplicaStatusDoGatewayUmaVez() {
+        Fixtures.Cliente cliente = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(300.0, 10).id();
+        long pedido = Fixtures.pedidoPendente(cliente, produto, 2, Fixtures.PIX);
+        String transacao = checkout(cliente, pedido, PIX).statusCode(200)
+                .body("status.nome", equalTo("PENDENTE")).extract().path("idPagamentoGateway");
+        String webhook = "/webhooks/asaas";
+        var evento = Map.of("event", "PAYMENT_RECEIVED", "payment",
+                Map.of("id", transacao, "status", "RECEIVED", "externalReference", Long.toString(pedido)));
+
+        anonimo().header("asaas-access-token", tokenWebhook).contentType(ContentType.JSON).body(evento)
+                .when().post(webhook).then().statusCode(200);
+        given().when().get("/pedidos/{id}", pedido).then().statusCode(200).body("status.nome", equalTo("PENDENTE"));
+
+        aprovarPixNoGateway(transacao);
+        anonimo().contentType(ContentType.JSON).body(evento).when().post(webhook).then().statusCode(401);
+        anonimo().header("asaas-access-token", "incorreto").contentType(ContentType.JSON).body(evento)
+                .when().post(webhook).then().statusCode(401);
+        anonimo().contentType(ContentType.JSON).body("{").when().post(webhook).then().statusCode(401);
+        given().when().get("/pedidos/{id}", pedido).then().statusCode(200).body("status.nome", equalTo("PENDENTE"));
+
+        anonimo().header("asaas-access-token", tokenWebhook).contentType(ContentType.JSON).body(evento)
+                .when().post(webhook).then().statusCode(200);
+        anonimo().header("asaas-access-token", tokenWebhook).contentType(ContentType.JSON).body(evento)
+                .when().post(webhook).then().statusCode(200);
+        given().when().get("/pedidos/{id}/pagamentos", pedido).then().statusCode(200)
+                .body("$", hasSize(1)).body("[0].status.nome", equalTo("APROVADO"));
+        given().when().get("/pedidos/{id}", pedido).then().statusCode(200).body("status.nome", equalTo("PAGO"));
+        given().when().get("/pedidos/{id}/historico", pedido).then().statusCode(200)
+                .body("findAll { it.statusNovo.nome == 'PAGO' }", hasSize(1));
         given().queryParam("idProduto", produto).queryParam("idTipo", Fixtures.MOV_SAIDA).when()
                 .get("/estoque/movimentos").then().statusCode(200).body("totalItems", equalTo(1));
         assertEquals(8, estoque(produto));

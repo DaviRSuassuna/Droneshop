@@ -19,7 +19,6 @@ import br.com.droneshop.pagamento.client.AsaasClient.NovoPagamento;
 import br.com.droneshop.pagamento.client.AsaasClient.PagamentoGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.PixGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.Titular;
-import br.com.droneshop.pagamento.client.MercadoPagoClient;
 import br.com.droneshop.pagamento.dto.PagamentoCheckoutRequestDTO;
 import br.com.droneshop.pagamento.dto.PagamentoCheckoutResponseDTO;
 import br.com.droneshop.pagamento.model.CartaoSalvo;
@@ -48,10 +47,6 @@ public class PagamentoServiceImpl implements PagamentoService {
     @Inject
     @RestClient
     AsaasClient gateway;
-
-    @Inject
-    @RestClient
-    MercadoPagoClient mercadoPago;
 
     @Inject
     PagamentoRepository pagamentos;
@@ -300,30 +295,27 @@ public class PagamentoServiceImpl implements PagamentoService {
     @Override
     @Transactional
     public void webhook(String gatewayTransacaoId) {
-        if (gatewayTransacaoId == null)
+        if (gatewayTransacaoId == null || gatewayTransacaoId.isBlank())
             return;
         Pagamento pagamento = pagamentos.porGateway(gatewayTransacaoId);
         if (pagamento == null) {
-            LOG.warnf("Webhook do Mercado Pago para pagamento desconhecido: %s", gatewayTransacaoId);
+            LOG.warnf("Webhook do Asaas para pagamento desconhecido: %s", gatewayTransacaoId);
             return;
         }
         pedidos.findById(pagamento.getPedido().getId(), LockModeType.PESSIMISTIC_WRITE);
         pagamentos.getEntityManager().refresh(pagamento);
 
-        MercadoPagoClient.PagamentoGateway atual;
+        PagamentoGateway atual;
         try {
-            atual = mercadoPago.consultar(gatewayTransacaoId);
+            atual = gateway.consultar(gatewayTransacaoId);
         } catch (ProcessingException | WebApplicationException e) {
-            LOG.errorf("Falha de integração ao consultar o pagamento %s: %s", gatewayTransacaoId, e.getMessage());
-            throw new ServicoExternoIndisponivelException("Mercado Pago fora do ar.", e);
+            LOG.errorf("Falha de integração ao consultar o pagamento %s: %s", gatewayTransacaoId,
+                    e.getClass().getSimpleName());
+            throw new ServicoExternoIndisponivelException("Asaas fora do ar.", e);
         }
-        StatusPagamento novo = switch (atual.status() == null ? "" : atual.status()) {
-            case "approved", "authorized" -> StatusPagamento.APROVADO;
-            case "rejected", "cancelled" -> StatusPagamento.RECUSADO;
-            case "refunded" -> StatusPagamento.ESTORNADO;
-            default -> StatusPagamento.PENDENTE;
-        };
-        aplicarStatus(pagamento, novo, "Pagamento aprovado no Mercado Pago");
+        if (atual == null || !gatewayTransacaoId.equals(atual.id()))
+            throw new ServicoExternoIndisponivelException("Resposta inválida do Asaas.", null);
+        aplicarStatusAsaas(pagamento, atual);
     }
 
     private void aplicarStatus(Pagamento pagamento, StatusPagamento novo, String motivo) {

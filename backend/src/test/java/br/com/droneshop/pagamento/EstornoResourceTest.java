@@ -1,5 +1,6 @@
 package br.com.droneshop.pagamento;
 
+import static br.com.droneshop.testes.Api.anonimo;
 import static br.com.droneshop.testes.Api.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -25,12 +26,15 @@ import io.restassured.response.ValidatableResponse;
 @Tag("issue-36")
 class EstornoResourceTest {
 
-    /** Pagamento aprovado de um pedido novo: [id, valor]. */
-    static Object[] pagamentoAprovado() {
+    private record PagamentoAprovado(long id, BigDecimal valor, String idGateway) {
+    }
+
+    private static PagamentoAprovado pagamentoAprovado() {
         Fixtures.Cliente c = Fixtures.novoCliente();
         long pedido = Fixtures.pedidoPago(c, Fixtures.criarAcessorio(200.0, 5).id(), 1);
         JsonPath j = given().when().get("/pedidos/{id}/pagamentos", pedido).then().statusCode(200).extract().jsonPath();
-        return new Object[] { j.getLong("find { it.vigente }.id"), new BigDecimal(j.getString("find { it.vigente }.valor")) };
+        return new PagamentoAprovado(j.getLong("find { it.vigente }.id"),
+                new BigDecimal(j.getString("find { it.vigente }.valor")), j.getString("find { it.vigente }.gatewayTransacaoId"));
     }
 
     static ValidatableResponse estornar(long idPagamento, BigDecimal valor) {
@@ -40,25 +44,26 @@ class EstornoResourceTest {
 
     @Test
     void estornoParcialDepoisTotal() {
-        Object[] p = pagamentoAprovado();
-        long id = (Long) p[0];
-        BigDecimal valor = (BigDecimal) p[1];
-        estornar(id, new BigDecimal("50.00")).statusCode(200).body("pagamento.status.nome", equalTo("ESTORNADO_PARCIAL"));
-        estornar(id, valor.subtract(new BigDecimal("50.00"))).statusCode(200).body("pagamento.status.nome", equalTo("ESTORNADO"));
-        given().when().get("/pagamentos/{id}/estornos", id).then().statusCode(200).body("$", hasSize(2));
+        PagamentoAprovado p = pagamentoAprovado();
+        BigDecimal parcial = new BigDecimal("50.00");
+        estornar(p.id(), parcial).statusCode(200).body("pagamento.status.nome", equalTo("ESTORNADO_PARCIAL"));
+        estornar(p.id(), p.valor().subtract(parcial)).statusCode(200).body("pagamento.status.nome", equalTo("ESTORNADO"));
+        given().when().get("/pagamentos/{id}/estornos", p.id()).then().statusCode(200).body("$", hasSize(2));
     }
 
     @Test
     void somaNaoPassaDoValorPago() {
-        Object[] p = pagamentoAprovado();
-        estornar((Long) p[0], ((BigDecimal) p[1]).add(BigDecimal.ONE)).statusCode(400).body("errors.field", hasItem("valor"));
-        estornar((Long) p[0], BigDecimal.ZERO).statusCode(400).body("errors.field", hasItem("valor"));
+        PagamentoAprovado p = pagamentoAprovado();
+        estornar(p.id(), p.valor().add(BigDecimal.ONE)).statusCode(400).body("errors.field", hasItem("valor"));
+        estornar(p.id(), BigDecimal.ZERO).statusCode(400).body("errors.field", hasItem("valor"));
     }
 
     @Test
     void pagamentoTotalmenteEstornadoNaoAceitaOutro() {
-        Object[] p = pagamentoAprovado();
-        estornar((Long) p[0], (BigDecimal) p[1]).statusCode(200);
-        estornar((Long) p[0], BigDecimal.ONE).statusCode(409);
+        PagamentoAprovado p = pagamentoAprovado();
+        estornar(p.id(), p.valor()).statusCode(200);
+        anonimo().when().get("/asaas-falso/payments/{id}/status", p.idGateway())
+                .then().statusCode(200).body("status", equalTo("REFUNDED"));
+        estornar(p.id(), BigDecimal.ONE).statusCode(409);
     }
 }

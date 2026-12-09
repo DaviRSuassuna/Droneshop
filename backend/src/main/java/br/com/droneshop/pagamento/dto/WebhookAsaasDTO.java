@@ -3,9 +3,9 @@ package br.com.droneshop.pagamento.dto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record WebhookMercadoPagoDTO(String type, Dados data) {
+public record WebhookAsaasDTO(Pagamento payment) {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Dados(String id) {
+    public record Pagamento(String id) {
     }
 }
