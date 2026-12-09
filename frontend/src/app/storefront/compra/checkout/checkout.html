@@ -1,9 +1,8 @@
 <main>
   <div class="wrap pagehead"><h1>Finalizar compra</h1></div>
-  @let criado = pedidoCriado();
-  @let pag = criado?.brick;
-  <div class="wrap two" [class.com-pagamento]="!!pag">
-    <div [hidden]="!!pag">
+  @let pedido = pedidoCriado()?.pedido;
+  <div class="wrap two">
+    <div>
       <div class="steps">
         <div class="done"><i>✓</i>Carrinho</div>
         <div class="on"><i>2</i>Entrega e pagamento</div>
@@ -20,7 +19,7 @@
                   type="radio"
                   name="end"
                   [checked]="idEndereco() === e.id"
-                  [disabled]="enviando() || !!pedidoCriado()"
+                  [disabled]="pagamento.ocupado() || !!pedido"
                   (change)="escolherEndereco(e)"
                 />
                 <div>
@@ -50,7 +49,7 @@
                 type="radio"
                 name="fr2"
                 [checked]="modalidade() === c.modalidade.id"
-                [disabled]="enviando() || !!pedidoCriado()"
+                [disabled]="pagamento.ocupado() || !!pedido"
                 (change)="modalidade.set(c.modalidade.id)"
               />
               <div>
@@ -76,7 +75,7 @@
               type="radio"
               name="pg"
               [checked]="metodo() === METODO.CARTAO"
-              [disabled]="enviando() || !!pedidoCriado()"
+              [disabled]="pagamento.ocupado() || !!pedido"
               (change)="metodo.set(METODO.CARTAO)"
             />
             <div><b>Cartão de crédito</b><span>{{ maxParcelas() > 1 ? 'até ' + maxParcelas() + '× sem juros' : 'à vista' }}</span></div>
@@ -86,7 +85,7 @@
               type="radio"
               name="pg"
               [checked]="metodo() === METODO.PIX"
-              [disabled]="enviando() || !!pedidoCriado()"
+              [disabled]="pagamento.ocupado() || !!pedido"
               (change)="metodo.set(METODO.PIX)"
             />
             <div><b>Pix</b><span>5% de desconto</span></div>
@@ -96,36 +95,24 @@
               type="radio"
               name="pg"
               [checked]="metodo() === METODO.BOLETO"
-              [disabled]="enviando() || !!pedidoCriado()"
+              [disabled]="pagamento.ocupado() || !!pedido"
               (change)="metodo.set(METODO.BOLETO)"
             />
             <div><b>Boleto</b><span>vence em 3 dias</span></div>
           </label>
         </div>
-        @if (metodo() === METODO.CARTAO) {
-          <div class="fg pgbox">
-            <div class="f w6">
-              <label for="parc">Parcelamento <span class="req">*</span></label>
-              <select id="parc" [value]="parcelas() ?? maxParcelas()" [disabled]="enviando() || !!pedidoCriado()" (change)="parcelas.set(+$any($event.target).value)">
-                @for (o of opcoesParcelas(); track o.n) {
-                  <option [value]="o.n">{{ o.rotulo }}</option>
-                }
-              </select>
-            </div>
-          </div>
-        } @else if (metodo() === METODO.PIX) {
-          <div class="panel pgbox">
-            <b class="b5">Total no Pix: {{ reais(totalNoPix()) }}</b>
-            <p class="formnote">O QR Code aparece depois de confirmar. Aprovação na hora.</p>
-          </div>
-        } @else if (metodo() === METODO.BOLETO) {
-          <div class="panel pgbox">
-            <b class="b5">Boleto de {{ reais(bruto()) }}</b>
-            <p class="formnote">
-              Vence em 3 dias. O pedido é separado após a compensação, em até 2 dias úteis.
-            </p>
-          </div>
+        @if (pedido) {
+          <p class="formnote">Forma de pagamento do pedido #{{ pedido.numero }}</p>
         }
+        <app-formulario-pagamento
+          #pagamento
+          [idPedido]="pedido?.id ?? null"
+          [metodo]="metodo()"
+          [total]="total()"
+          [parcelas]="parcelasSelecionadas()"
+          (parcelasChange)="parcelas.set($event)"
+          (aprovado)="irParaConfirmacao($event)"
+        />
       </div>
     </div>
 
@@ -133,7 +120,7 @@
       <div class="panel">
         <div class="ph2">
           <h2>Seu pedido</h2>
-          @if (!pedidoCriado()) {
+          @if (!pedido) {
             <a class="tlink" routerLink="/carrinho">Editar</a>
           }
         </div>
@@ -183,14 +170,12 @@
         @if (erro(); as e) {
           <p class="login-error" role="alert">{{ e }}</p>
         }
-        @if (pedidoCriado() && erro()) {
-          <a class="btn p block pagar" routerLink="/conta/pedidos">Pagar em Meus pedidos</a>
-        } @else if (!pag) {
-          <button class="btn p block pagar" type="button" [disabled]="enviando()" (click)="confirmar()">
-            {{ enviando() ? 'Confirmando…' : rotuloPagamento() }}
+        @if (!pagamento.aguardando()) {
+          <button class="btn p block pagar" type="button" [disabled]="pagamento.ocupado()" (click)="pagar(pagamento)">
+            {{ pagamento.enviando() ? 'Processando…' : 'Pagar ' + reais(total()) }}
           </button>
         }
-        @if (!pedidoCriado()) {
+        @if (!pedido) {
           <a class="tlink voltar" routerLink="/carrinho">← Voltar ao carrinho</a>
         }
         <div class="trust-mini">
@@ -203,29 +188,15 @@
         </div>
       </div>
     </aside>
-    @if (criado && pag) {
-      <app-pagamento-brick
-        [idPedido]="criado.pedido.id"
-        [total]="criado.pedido.valorTotal"
-        [metodo]="pag.metodo"
-        [parcelas]="pag.parcelas"
-        [email]="pag.email"
-        (aprovado)="irParaConfirmacao(criado.pedido.id)"
-      />
-    }
   </div>
-  @if (!pag) {
+  @if (!pagamento.aguardando()) {
     <div class="mbar">
       <div>
         <span>Total do pedido</span><b class="num">{{ reais(total()) }}</b>
       </div>
-      @if (pedidoCriado() && erro()) {
-        <a class="btn p" routerLink="/conta/pedidos">Meus pedidos</a>
-      } @else {
-        <button class="btn p" type="button" [disabled]="enviando()" (click)="confirmar()">
-          {{ enviando() ? 'Confirmando…' : rotuloPagamento() }}
-        </button>
-      }
+      <button class="btn p" type="button" [disabled]="pagamento.ocupado()" (click)="pagar(pagamento)">
+        {{ pagamento.enviando() ? 'Processando…' : 'Pagar ' + reais(total()) }}
+      </button>
     </div>
   }
 </main>

@@ -7,9 +7,9 @@ import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { reais } from '../../../core/utils/moeda';
-import { PagamentoBrick } from '../pagamento-brick/pagamento-brick';
+import { FormularioPagamento } from '../formulario-pagamento/formulario-pagamento';
 
-const METODOS_BRICK: Partial<Record<number, string>> = {
+const METODOS_DISPONIVEIS: Partial<Record<number, string>> = {
   [METODO_PAGAMENTO.PIX]: 'Pix',
   [METODO_PAGAMENTO.CARTAO]: 'Cartão de crédito',
   [METODO_PAGAMENTO.BOLETO]: 'Boleto',
@@ -21,7 +21,7 @@ type EstadoPagamento =
 
 @Component({
   selector: 'app-pagamento-pedido',
-  imports: [RouterLink, PagamentoBrick],
+  imports: [RouterLink, FormularioPagamento],
   template: `
     <main>
       <div class="wrap pagehead"><h1>Pagar pedido</h1></div>
@@ -37,14 +37,23 @@ type EstadoPagamento =
                 </div>
               </div>
             </aside>
-            <app-pagamento-brick
-              [idPedido]="dados.pedido.id"
-              [total]="dados.pedido.valorTotal"
-              [metodo]="dados.idMetodo"
-              [parcelas]="dados.pedido.parcelas ?? 1"
-              [email]="dados.email"
-              (aprovado)="irParaConfirmacao(dados.pedido.id)"
-            />
+            <section class="panel" aria-labelledby="titulo-pagamento">
+              <div class="ph2"><h2 id="titulo-pagamento">Pagamento</h2></div>
+              <app-formulario-pagamento
+                #formulario
+                [idPedido]="dados.pedido.id"
+                [total]="dados.pedido.valorTotal"
+                [metodo]="dados.idMetodo"
+                [parcelas]="dados.pedido.parcelas ?? 1"
+                (aprovado)="irParaConfirmacao($event)"
+              />
+              @if (!formulario.aguardando()) {
+                <button class="btn p block pagar" type="button"
+                  [disabled]="formulario.ocupado()" (click)="pagar(formulario, dados)">
+                  {{ formulario.enviando() ? 'Processando…' : 'Pagar ' + reais(dados.pedido.valorTotal) }}
+                </button>
+              }
+            </section>
           </div>
         } @else {
           <div class="wrap">
@@ -64,6 +73,9 @@ type EstadoPagamento =
       .two.pagamento {
         grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
       }
+    }
+    .pagar {
+      margin-top: 18px;
     }
     .pagamento > aside {
       min-width: 0;
@@ -92,6 +104,10 @@ export class PagamentoPedido {
     }),
   ));
 
+  protected pagar(formulario: FormularioPagamento, dados: Extract<EstadoPagamento, { tipo: 'disponivel' }>): void {
+    void formulario.pagar(() => of({ id: dados.pedido.id, email: dados.email }));
+  }
+
   protected irParaConfirmacao(id: number): void {
     void this.router.navigate(['/pedido-confirmado', id]);
   }
@@ -104,7 +120,7 @@ export class PagamentoPedido {
     if (idMetodo === METODO_PAGAMENTO.FATURAMENTO_PJ) {
       return of(this.indisponivel('Este pedido é de faturamento PJ.'));
     }
-    const nomeMetodo = idMetodo === undefined ? undefined : METODOS_BRICK[idMetodo];
+    const nomeMetodo = idMetodo === undefined ? undefined : METODOS_DISPONIVEIS[idMetodo];
     if (idMetodo === undefined || !nomeMetodo) {
       return of(this.indisponivel('O método de pagamento deste pedido está indisponível.'));
     }

@@ -8,7 +8,7 @@ import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { MercadoPagoSdkService } from '../../../core/services/mercado-pago-sdk.service';
-import { PagamentoBrick } from '../pagamento-brick/pagamento-brick';
+import { FormularioPagamento } from '../formulario-pagamento/formulario-pagamento';
 import { PagamentoPedido } from './pagamento-pedido';
 
 const PEDIDO: Pedido = {
@@ -32,6 +32,7 @@ const EMAIL = 'cliente@example.test';
 
 describe('PagamentoPedido', () => {
   const buscar = vi.fn();
+  const pagarComBrick = vi.fn();
   const eu = vi.fn();
   let fixture: ComponentFixture<PagamentoPedido>;
 
@@ -42,12 +43,15 @@ describe('PagamentoPedido', () => {
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '42' })) } },
-        { provide: ContaPedidoService, useValue: { buscar } },
+        { provide: ContaPedidoService, useValue: { buscar, pagarComBrick } },
         { provide: AuthService, useValue: { eu } },
         {
           provide: MercadoPagoSdkService,
           useValue: {
-            carregar: async () => ({ bricks: () => ({ create: async () => ({ unmount() {} }) }) }),
+            carregar: async () => {
+              const campo = { mount: () => campo, on: vi.fn(), unmount: vi.fn() };
+              return { fields: { create: () => campo } };
+            },
           },
         },
       ],
@@ -60,14 +64,13 @@ describe('PagamentoPedido', () => {
     return fixture.nativeElement;
   }
 
-  it('carrega o pedido existente e passa os dados ao Brick antes de redirecionar na aprovação', () => {
+  it('carrega o pedido existente e mantém as parcelas registradas', () => {
     const resposta = new Subject<Pedido>();
     buscar.mockReturnValue(resposta);
-    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const pagina = abrir();
     expect(buscar).toHaveBeenCalledExactlyOnceWith(42);
     expect(pagina.textContent).toContain('Carregando pedido');
-    expect(pagina.querySelector('app-pagamento-brick')).toBeNull();
+    expect(pagina.querySelector('app-formulario-pagamento')).toBeNull();
 
     resposta.next(PEDIDO);
     resposta.complete();
@@ -77,32 +80,61 @@ describe('PagamentoPedido', () => {
     expect(pagina.textContent).toContain('#2026-0042');
     expect(pagina.textContent).toContain('250,50');
     expect(pagina.textContent).toContain('Cartão de crédito');
-    const brick = fixture.debugElement.query(By.directive(PagamentoBrick)).injector.get(PagamentoBrick);
-    expect(brick.idPedido()).toBe(42);
-    expect(brick.total()).toBe(250.5);
-    expect(brick.metodo()).toBe(METODO_PAGAMENTO.CARTAO);
-    expect(brick.parcelas()).toBe(3);
-    expect(brick.email()).toBe(EMAIL);
+    const formulario = fixture.debugElement.query(By.directive(FormularioPagamento))
+      .componentInstance as FormularioPagamento;
+    expect(formulario.idPedido()).toBe(42);
+    expect(formulario.total()).toBe(250.5);
+    expect(formulario.metodo()).toBe(METODO_PAGAMENTO.CARTAO);
+    expect(formulario.parcelas()).toBe(3);
+    const select = pagina.querySelector<HTMLSelectElement>('#parc')!;
+    expect(select.value).toBe('3');
+    expect(select.disabled).toBe(true);
+    expect(pagarComBrick).not.toHaveBeenCalled();
+  });
 
-    brick.pendente.emit();
-    expect(navegar).not.toHaveBeenCalled();
-    brick.aprovado.emit();
-    expect(navegar).toHaveBeenCalledExactlyOnceWith(['/pedido-confirmado', 42]);
+  it('paga o Pix de um pedido existente e redireciona na aprovação', async () => {
+    buscar.mockReturnValue(
+      of({
+        ...PEDIDO,
+        metodoPagamento: { id: METODO_PAGAMENTO.PIX, nome: 'PIX' },
+        parcelas: 1,
+      }),
+    );
+    pagarComBrick.mockReturnValue(of({ status: { nome: 'APROVADO' } }));
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const pagina = abrir();
+    expect(pagarComBrick).not.toHaveBeenCalled();
+
+    pagina.querySelector<HTMLButtonElement>('button.pagar')!.click();
+    await vi.waitFor(() =>
+      expect(navegar).toHaveBeenCalledExactlyOnceWith(['/pedido-confirmado', 42]),
+    );
+    expect(pagarComBrick).toHaveBeenCalledExactlyOnceWith(42, {
+      paymentMethodId: 'pix',
+      payer: { email: EMAIL },
+    });
+    expect(buscar).toHaveBeenCalledExactlyOnceWith(42);
   });
 
   it.each([
     [{ status: { id: STATUS_PEDIDO.PAGO, nome: 'PAGO' } }, 'não está aguardando pagamento'],
-    [{ metodoPagamento: { id: METODO_PAGAMENTO.FATURAMENTO_PJ, nome: 'FATURAMENTO_PJ' } }, 'faturamento PJ'],
+    [
+      { metodoPagamento: { id: METODO_PAGAMENTO.FATURAMENTO_PJ, nome: 'FATURAMENTO_PJ' } },
+      'faturamento PJ',
+    ],
     [{ metodoPagamento: null }, 'método de pagamento deste pedido está indisponível'],
-  ])('mostra o motivo e o link de retorno quando o pedido não aceita o Brick', (mudanca, mensagem) => {
-    buscar.mockReturnValue(of({ ...PEDIDO, ...mudanca }));
-    const pagina = abrir();
+  ])(
+    'mostra o motivo e o link de retorno quando o pedido não aceita pagamento',
+    (mudanca, mensagem) => {
+      buscar.mockReturnValue(of({ ...PEDIDO, ...mudanca }));
+      const pagina = abrir();
 
-    expect(pagina.textContent).toContain(mensagem);
-    expect(pagina.querySelector('a')?.getAttribute('href')).toBe('/conta/pedidos');
-    expect(pagina.querySelector('app-pagamento-brick')).toBeNull();
-    expect(eu).not.toHaveBeenCalled();
-  });
+      expect(pagina.textContent).toContain(mensagem);
+      expect(pagina.querySelector('a')?.getAttribute('href')).toBe('/conta/pedidos');
+      expect(pagina.querySelector('app-formulario-pagamento')).toBeNull();
+      expect(eu).not.toHaveBeenCalled();
+    },
+  );
 
   it('mostra o link de retorno quando a consulta falha', () => {
     buscar.mockReturnValue(throwError(() => new Error('Falha na consulta')));
@@ -110,6 +142,6 @@ describe('PagamentoPedido', () => {
 
     expect(pagina.textContent).toContain('Não foi possível carregar o pagamento do pedido');
     expect(pagina.querySelector('a')?.getAttribute('href')).toBe('/conta/pedidos');
-    expect(pagina.querySelector('app-pagamento-brick')).toBeNull();
+    expect(pagina.querySelector('app-formulario-pagamento')).toBeNull();
   });
 });

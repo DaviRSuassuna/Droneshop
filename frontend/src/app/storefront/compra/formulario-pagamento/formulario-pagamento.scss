@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.pgbox {
+  margin-top: 18px;
+}
+
+.pgbox b {
+  font-weight: 500;
+}
+
+.pgbox .formnote {
+  margin: 6px 0 0;
+}
+
+.fg.pgbox {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.f.numero {
+  grid-column: span 4;
+}
+
+.f.curto {
+  grid-column: span 1;
+}
+
+.campo-seguro {
+  height: 46px;
+  padding-inline: 14px;
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  background: var(--field);
+
+  &:focus-within {
+    border-color: var(--amber);
+  }
+}
+
+@container (max-width: 540px) {
+  .fg.pgbox {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fg.pgbox > .f {
+    grid-column: span 2;
+  }
+
+  .fg.pgbox > .f.curto {
+    grid-column: span 1;
+  }
+}
+
+.erro {
+  color: var(--warn);
+}
+
+#status-pagamento {
+  overflow-wrap: anywhere;
+}

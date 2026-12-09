@@ -1,8 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { map, of, switchMap } from 'rxjs';
+import { EMPTY, catchError, map, of, switchMap, tap } from 'rxjs';
 import { EnderecoCliente } from '../../../core/models/cliente.model';
 import {
   Carrinho,
@@ -15,18 +14,11 @@ import { ProblemDetail } from '../../../core/models/problem.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
-import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
 import { reais } from '../../../core/utils/moeda';
-import {
-  descontoPix,
-  maxParcelas,
-  opcoesParcelas,
-  reaisInteiro,
-  valorNoPix,
-} from '../../../core/utils/pagamento';
+import { descontoPix, maxParcelas, valorNoPix } from '../../../core/utils/pagamento';
 import { CepPipe } from '../../../shared/pipes/cep.pipe';
-import { PagamentoBrick } from '../pagamento-brick/pagamento-brick';
+import { FormularioPagamento } from '../formulario-pagamento/formulario-pagamento';
 
 /** Nomes das modalidades como no protótipo 02 (checkout.html). */
 const NOME_MODALIDADE: Record<number, string> = {
@@ -37,7 +29,7 @@ const NOME_MODALIDADE: Record<number, string> = {
 
 @Component({
   selector: 'app-checkout',
-  imports: [RouterLink, CepPipe, PagamentoBrick],
+  imports: [RouterLink, CepPipe, FormularioPagamento],
   templateUrl: './checkout.html',
   styleUrl: './checkout.scss',
 })
@@ -45,10 +37,8 @@ export class Checkout implements OnInit {
   private readonly carrinhos = inject(CarrinhoService);
   private readonly checkout = inject(CheckoutService);
   private readonly enderecosService = inject(EnderecoClienteService);
-  private readonly pedidos = inject(ContaPedidoService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
-  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly reais = reais;
   protected readonly METODO = METODO_PAGAMENTO;
@@ -63,15 +53,7 @@ export class Checkout implements OnInit {
   /** null = o máximo sem juros, primeira opção do protótipo. */
   readonly parcelas = signal<number | null>(null);
   readonly erro = signal<string | null>(null);
-  readonly enviando = signal(false);
-  protected readonly pedidoCriado = signal<{
-    pedido: Pedido;
-    brick: { email: string; metodo: number; parcelas: number } | null;
-  } | null>(null);
-  readonly rotuloPagamento = computed(() =>
-    this.metodo() === METODO_PAGAMENTO.FATURAMENTO_PJ ? 'Confirmar pedido' : 'Continuar para o pagamento',
-  );
-
+  protected readonly pedidoCriado = signal<{ pedido: Pedido; email: string } | null>(null);
   readonly cotacao = computed(
     () => this.cotacoes().find((c) => c.modalidade.id === this.modalidade()) ?? null,
   );
@@ -84,16 +66,9 @@ export class Checkout implements OnInit {
     this.pedidoCriado()?.pedido.valorTotal ?? (this.pix() ? valorNoPix(this.bruto()) : this.bruto()),
   );
   readonly maxParcelas = computed(() => maxParcelas(this.bruto()));
-  readonly totalNoPix = computed(() => valorNoPix(this.bruto()));
-  /** "12× de R$ 1.265 sem juros", "6× de R$ 2.530 sem juros", "À vista · R$ 15.181". */
-  readonly opcoesParcelas = computed(() =>
-    opcoesParcelas(this.bruto()).map((n) => ({
-      n,
-      rotulo:
-        n === 1
-          ? `À vista · ${reaisInteiro(this.bruto())}`
-          : `${n}× de ${reaisInteiro(this.bruto() / n)} sem juros`,
-    })),
+  readonly parcelasSelecionadas = computed(() =>
+    this.pedidoCriado()?.pedido.parcelas ??
+    Math.min(this.parcelas() ?? this.maxParcelas(), this.maxParcelas()),
   );
 
   ngOnInit(): void {
@@ -129,59 +104,48 @@ export class Checkout implements OnInit {
     return `${e.logradouro}, ${e.numero}${comp}`;
   }
 
-  confirmar(): void {
-    if (this.enviando() || this.pedidoCriado()) return;
+  protected pagar(formulario: FormularioPagamento): void {
+    if (formulario.ocupado()) return;
+    this.erro.set(null);
+    const criado = this.pedidoCriado();
+    if (criado) {
+      void formulario.pagar(() => of({ id: criado.pedido.id, email: criado.email }));
+      return;
+    }
+
     const idEndereco = this.idEndereco();
-    const cot = this.cotacao();
-    if (!idEndereco || !cot) {
+    const cotacao = this.cotacao();
+    if (!idEndereco || !cotacao) {
       this.erro.set('Escolha o endereço e a entrega.');
       return;
     }
     const metodo = this.metodo();
-    const parcelas = metodo === METODO_PAGAMENTO.CARTAO
-      ? Math.min(this.parcelas() ?? this.maxParcelas(), this.maxParcelas())
-      : null;
-    const faturamento = metodo === METODO_PAGAMENTO.FATURAMENTO_PJ;
-    const emailCliente = faturamento
-      ? of<string | null>(null)
+    void formulario.pagar((parcelas) => this.criarPedido(idEndereco, cotacao, metodo, parcelas));
+  }
+
+  private criarPedido(idEndereco: number, cotacao: CotacaoFrete, metodo: number, parcelas: number | null) {
+    const emailCliente = metodo === METODO_PAGAMENTO.FATURAMENTO_PJ
+      ? of('')
       : this.auth.eu().pipe(map((usuario) => usuario.email));
-    this.enviando.set(true);
-    this.erro.set(null);
-    emailCliente.pipe(
+    return emailCliente.pipe(
       switchMap((email) => this.checkout.confirmar({
         idEndereco,
-        idModalidadeEntrega: cot.modalidade.id,
-        codigoServicoTransportadora: cot.codigoServicoTransportadora,
+        idModalidadeEntrega: cotacao.modalidade.id,
+        codigoServicoTransportadora: cotacao.codigoServicoTransportadora,
         idMetodoPagamento: metodo,
         parcelas,
-      }).pipe(map((pedido) => ({ pedido, email })))),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: ({ pedido, email }) => {
-        this.pedidoCriado.set({
-          pedido,
-          brick: email === null ? null : { email, metodo, parcelas: pedido.parcelas ?? parcelas ?? 1 },
-        });
-        this.carrinhos.esquecer();
-        if (!faturamento) {
-          this.enviando.set(false);
-          return;
-        }
-        this.pedidos.pagar(pedido.id, { idMetodo: metodo })
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: () => this.irParaConfirmacao(pedido.id),
-            error: (e: HttpErrorResponse) => {
-              this.enviando.set(false);
-              this.erro.set(this.texto(e, 'Não foi possível iniciar o pagamento.'));
-            },
-          });
-      },
-      error: (e: HttpErrorResponse) => {
-        this.enviando.set(false);
+      }).pipe(
+        tap((pedido) => {
+          this.pedidoCriado.set({ pedido, email });
+          this.carrinhos.esquecer();
+        }),
+        map((pedido) => ({ id: pedido.id, email })),
+      )),
+      catchError((e: HttpErrorResponse) => {
         this.erro.set(this.texto(e, 'Não foi possível confirmar o pedido.'));
-      },
-    });
+        return EMPTY;
+      }),
+    );
   }
 
   protected irParaConfirmacao(idPedido: number): void {
