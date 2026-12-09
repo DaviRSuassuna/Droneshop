@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import br.com.droneshop.pedido.dto.PedidoFiltro;
@@ -138,5 +139,10 @@ public class PedidoRepository implements PanacheRepository<Pedido> {
     public Pedido doUsuarioComBloqueio(Long id, Long idUsuario) {
         return find("id = ?1 and cliente.usuario.id = ?2", id, idUsuario)
                 .withLock(LockModeType.PESSIMISTIC_WRITE).firstResult();
+    }
+
+    public List<Pedido> pendentesCriadosAntesComBloqueio(LocalDateTime limite) {
+        return find("status = ?1 and dataCadastro < ?2 order by id", StatusPedido.PENDENTE, limite)
+                .withLock(LockModeType.PESSIMISTIC_WRITE).list();
     }
 }

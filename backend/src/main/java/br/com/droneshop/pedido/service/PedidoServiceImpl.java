@@ -1,6 +1,7 @@
 package br.com.droneshop.pedido.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.List;
@@ -8,10 +9,13 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import br.com.droneshop.exception.ConflitoException;
 import br.com.droneshop.exception.ResourceNotFoundException;
 import br.com.droneshop.exception.ValidationException;
 import br.com.droneshop.pagamento.model.MetodoPagamento;
+import br.com.droneshop.pagamento.model.StatusPagamento;
 import br.com.droneshop.pedido.dto.IndicadoresPedidoResponseDTO;
 import br.com.droneshop.pedido.dto.PedidoFiltro;
 import br.com.droneshop.identidade.model.Usuario;
@@ -30,6 +34,9 @@ import jakarta.transaction.Transactional;
 
 @ApplicationScoped
 public class PedidoServiceImpl implements PedidoService {
+
+    @ConfigProperty(name = "aeria.pedido.prazo-pagamento-dias")
+    int prazoPagamentoDias;
 
     @Inject
     Event<StatusPedidoAlterado> statusAlterado;
@@ -190,6 +197,20 @@ public class PedidoServiceImpl implements PedidoService {
     @Override
     public List<HistoricoStatusPedido> historico(long id) {
         return findById(id).getHistorico();
+    }
+
+    @Override
+    @Transactional
+    public int cancelarVencidos(LocalDateTime referencia) {
+        LocalDateTime limite = referencia.minusDays(prazoPagamentoDias);
+        int processados = 0;
+        for (Pedido pedido : pedidoRepository.pendentesCriadosAntesComBloqueio(limite)) {
+            if (pedido.getPagamentos().stream().anyMatch(p -> p.getStatus() == StatusPagamento.APROVADO))
+                continue;
+            mudarSemAutor(pedido, StatusPedido.CANCELADO, OrigemRegistro.SISTEMA, "Prazo de pagamento vencido");
+            processados++;
+        }
+        return processados;
     }
 
     private static boolean temTexto(String s) {
