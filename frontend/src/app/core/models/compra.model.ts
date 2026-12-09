@@ -93,18 +93,6 @@ export interface CartaoSalvo {
   padrao: boolean;
 }
 
-/** POST /pedidos/{id}/pagamentos (#27). */
-export interface PagamentoDTO {
-  idMetodo: number;
-  tokenCartao?: string | null;
-  idCartaoSalvo?: number | null;
-  salvarCartao?: boolean;
-  /** Cartão novo: só os 4 últimos dígitos, bandeira e validade; o número nunca sai do navegador (RN11). */
-  ultimosDigitos?: string | null;
-  bandeira?: string | null;
-  validade?: string | null;
-}
-
 /** GET /conta/drones (#88). */
 export interface DroneDaConta {
   idUnidade: number;

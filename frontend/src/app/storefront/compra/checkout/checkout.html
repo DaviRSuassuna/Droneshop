@@ -1,6 +1,6 @@
 <main>
   <div class="wrap pagehead"><h1>Finalizar compra</h1></div>
-  @let pedido = pedidoCriado()?.pedido;
+  @let pedido = pedidoCriado();
   <div class="wrap two">
     <div>
       <div class="steps">
@@ -69,7 +69,7 @@
           <h2>Forma de pagamento</h2>
           <span class="formnote"><span class="req">*</span> obrigatório</span>
         </div>
-        <div class="choices c3">
+        <div class="choices c2">
           <label class="choice">
             <input
               type="radio"
@@ -90,16 +90,6 @@
             />
             <div><b>Pix</b><span>5% de desconto</span></div>
           </label>
-          <label class="choice">
-            <input
-              type="radio"
-              name="pg"
-              [checked]="metodo() === METODO.BOLETO"
-              [disabled]="pagamento.ocupado() || !!pedido"
-              (change)="metodo.set(METODO.BOLETO)"
-            />
-            <div><b>Boleto</b><span>vence em 3 dias</span></div>
-          </label>
         </div>
         @if (pedido) {
           <p class="formnote">Forma de pagamento do pedido #{{ pedido.numero }}</p>
@@ -107,6 +97,7 @@
         <app-formulario-pagamento
           #pagamento
           [idPedido]="pedido?.id ?? null"
+          [endereco]="pedido ? pedido.enderecoEntrega : enderecoSelecionado()"
           [metodo]="metodo()"
           [total]="total()"
           [parcelas]="parcelasSelecionadas()"

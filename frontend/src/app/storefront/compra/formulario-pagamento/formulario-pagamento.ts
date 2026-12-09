@@ -1,49 +1,41 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  OnDestroy,
-  afterRenderEffect,
-  computed,
-  inject,
-  input,
-  model,
-  output,
-  signal,
+  Component, DestroyRef, computed, effect, inject, input, model, output, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { EMPTY, Observable, catchError, exhaustMap, firstValueFrom, takeWhile, timer } from 'rxjs';
+import { EMPTY, Observable, Subscription, catchError, exhaustMap, firstValueFrom, timer } from 'rxjs';
+import { environment } from '../../../../environments/environment';
+import { PerfilCliente, TIPO_PESSOA } from '../../../core/models/cliente.model';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
-import { PagamentoBrickRequest } from '../../../core/models/pagamento-brick.model';
+import { PagamentoCheckoutRequest } from '../../../core/models/pagamento-checkout.model';
+import { EnderecoPedido } from '../../../core/models/pedido.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
+import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
-import {
-  CampoSeguro,
-  MercadoPagoSdk,
-  MercadoPagoSdkService,
-  MetodoCartaoMp,
-  TipoCampoSeguro,
-} from '../../../core/services/mercado-pago-sdk.service';
+import { aplicarMascara, somenteDigitos } from '../../../core/utils/documentos';
 import { reais } from '../../../core/utils/moeda';
 import { opcoesParcelas, reaisInteiro } from '../../../core/utils/pagamento';
 
-const MOTIVOS_RECUSA = new Map([
-  ['cc_rejected_bad_filled_card_number', 'Confira o número do cartão.'],
-  ['cc_rejected_bad_filled_date', 'Confira a data de validade do cartão.'],
-  ['cc_rejected_bad_filled_security_code', 'Confira o código de segurança do cartão.'],
-  ['cc_rejected_bad_filled_other', 'Confira os dados do cartão.'],
-  ['cc_rejected_insufficient_amount', 'O cartão está sem limite suficiente.'],
-  ['cc_rejected_call_for_authorize', 'Peça ao emissor do cartão para autorizar o pagamento.'],
-  ['cc_rejected_card_disabled', 'O cartão está desativado.'],
-  ['cc_rejected_invalid_installments', 'O cartão não aceita esse parcelamento.'],
-]);
+const BANDEIRAS: ReadonlyArray<{ prefixo: RegExp; nome: string }> = [
+  { prefixo: /^4/, nome: 'Visa' },
+  { prefixo: /^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/, nome: 'Mastercard' },
+  { prefixo: /^3[47]/, nome: 'American Express' },
+];
 
-type ControleBrick = { unmount(): void };
-type DadosPagamento = Omit<PagamentoBrickRequest, 'payer'> & {
-  identification?: PagamentoBrickRequest['payer']['identification'];
-};
+function mascaraCpf(valor: string): string {
+  return somenteDigitos(valor)
+    .slice(0, 11)
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2')
+    .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+}
+
+interface PagamentoPendente {
+  idPedido: number;
+  idGateway: string;
+  pix: { codigo: string; imagem: string } | null;
+}
 
 @Component({
   selector: 'app-formulario-pagamento',
@@ -51,366 +43,259 @@ type DadosPagamento = Omit<PagamentoBrickRequest, 'payer'> & {
   templateUrl: './formulario-pagamento.html',
   styleUrl: './formulario-pagamento.scss',
 })
-export class FormularioPagamento implements OnDestroy {
+export class FormularioPagamento {
   readonly idPedido = input<number | null>(null);
   readonly metodo = input.required<number>();
   readonly total = input.required<number>();
   readonly parcelas = model.required<number>();
+  readonly endereco = input<Pick<EnderecoPedido, 'cep' | 'numero'> | null>(null);
   readonly aprovado = output<number>();
 
-  private readonly sdk = inject(MercadoPagoSdkService);
+  private readonly clientes = inject(ClienteService);
   private readonly pedidos = inject(ContaPedidoService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly campos: CampoSeguro[] = [];
-  private montagemCartao?: Promise<MercadoPagoSdk>;
-  private bin: string | null = null;
-  private consultaBandeira?: {
-    buscar(): Promise<MetodoCartaoMp | null | undefined>;
-    resultado: Promise<MetodoCartaoMp | null | undefined>;
-  };
-  private statusBrick?: ControleBrick;
-  private idPagamento?: string;
+  private acompanhamento?: Subscription;
   private readonly aprovadoEmitido = signal(false);
+  private readonly pendente = signal<PagamentoPendente | null>(null);
+  private readonly cpfEditado = signal<string | null>(null);
 
-  readonly aguardando = signal(false);
   readonly enviando = signal(false);
+  readonly aguardando = computed(() => this.pendente() !== null);
   readonly ocupado = computed(() => this.enviando() || this.aguardando() || this.aprovadoEmitido());
 
   protected readonly METODO = METODO_PAGAMENTO;
   protected readonly reais = reais;
-  protected readonly carregandoCartao = signal(false);
-  protected readonly carregandoStatus = signal(false);
+  protected readonly permiteSimularPix = environment.simularPix;
   protected readonly erro = signal<string | null>(null);
+  protected readonly perfil = signal<PerfilCliente | null>(null);
+  protected readonly carregandoPerfil = signal(false);
+  protected readonly numero = signal('');
   protected readonly nome = signal('');
-  protected readonly cpfCartao = signal('');
-  protected readonly cpfBoleto = signal('');
+  protected readonly validade = signal('');
+  protected readonly cvv = signal('');
+  protected readonly telefone = signal('');
+  protected readonly salvarCartao = signal(false);
+  protected readonly pix = computed(() => this.pendente()?.pix ?? null);
+  protected readonly simulandoPix = signal(false);
+  protected readonly avisoCopia = signal('');
+  protected readonly telefonePerfil = computed(() => somenteDigitos(this.perfil()?.telefone));
+  protected readonly cpf = computed(() => {
+    const perfil = this.perfil();
+    return this.cpfEditado() ??
+      (perfil?.tipoPessoa.id === TIPO_PESSOA.PF ? mascaraCpf(perfil.documento) : '');
+  });
+  protected readonly bandeira = computed(() =>
+    BANDEIRAS.find(({ prefixo }) => prefixo.test(somenteDigitos(this.numero())))?.nome,
+  );
   protected readonly opcoes = computed(() => {
     const total = this.total();
     const numeros = this.idPedido() === null ? opcoesParcelas(total) : [this.parcelas()];
     return numeros.map((n) => ({
       n,
-      rotulo:
-        n === 1
-          ? `À vista · ${reaisInteiro(total)}`
-          : `${n}× de ${reaisInteiro(total / n)} sem juros`,
+      rotulo: n === 1 ? 'À vista · ' + reaisInteiro(total) : n + '× de ' + reaisInteiro(total / n) + ' sem juros',
     }));
   });
 
   constructor() {
-    afterRenderEffect(() => {
+    effect(() => {
       const metodo = this.metodo();
       this.erro.set(null);
-      if (metodo === METODO_PAGAMENTO.CARTAO) {
-        void this.carregarCartao().catch(() => {
-          if (!this.destroyRef.destroyed && this.metodo() === METODO_PAGAMENTO.CARTAO) {
-            this.erro.set('Não foi possível carregar os campos do cartão. Tente novamente.');
-          }
-        });
-      }
+      if (metodo === METODO_PAGAMENTO.CARTAO) untracked(() => this.carregarPerfil());
     });
   }
 
-  ngOnDestroy(): void {
-    this.desmontarCartao();
-    this.desmontarStatus();
+  private carregarPerfil(): void {
+    if (this.perfil() || this.carregandoPerfil()) return;
+    this.erro.set(null);
+    this.carregandoPerfil.set(true);
+    this.clientes.perfil().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (perfil) => this.perfil.set(perfil),
+      error: () => {
+        this.carregandoPerfil.set(false);
+        if (this.metodo() === METODO_PAGAMENTO.CARTAO) {
+          this.erro.set('Não foi possível carregar os dados do titular.');
+        }
+      },
+      complete: () => this.carregandoPerfil.set(false),
+    });
   }
 
-  async pagar(
-    obterPedido: (parcelas: number | null) => Observable<{ id: number; email: string }>,
-  ): Promise<void> {
-    if (this.ocupado() || this.destroyRef.destroyed) return;
-    this.enviando.set(true);
-    this.erro.set(null);
-    let mensagemFalha = 'Confira os dados do cartão e tente novamente.';
-    try {
-      const metodo = this.metodo();
-      const parcelas = metodo === METODO_PAGAMENTO.CARTAO ? this.parcelas() : null;
-      const faturamento = metodo === METODO_PAGAMENTO.FATURAMENTO_PJ;
-      const dados = faturamento ? null : await this.prepararDados(metodo, parcelas);
-      if ((!faturamento && !dados) || this.destroyRef.destroyed) return;
+  protected formatarNumero(campo: HTMLInputElement): void {
+    campo.value = somenteDigitos(campo.value).slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 ');
+    this.numero.set(campo.value);
+  }
 
-      mensagemFalha = 'Não foi possível concluir o pagamento. Tente novamente.';
-      const pedido = await firstValueFrom(
+  protected formatarValidade(campo: HTMLInputElement): void {
+    campo.value = somenteDigitos(campo.value).slice(0, 4).replace(/^(\d{2})(\d)/, '$1/$2');
+    this.validade.set(campo.value);
+  }
+
+  protected formatarCvv(campo: HTMLInputElement): void {
+    campo.value = somenteDigitos(campo.value).slice(0, 4);
+    this.cvv.set(campo.value);
+  }
+
+  protected formatarCpf(campo: HTMLInputElement): void {
+    campo.value = mascaraCpf(campo.value);
+    this.cpfEditado.set(campo.value);
+  }
+
+  protected formatarTelefone(campo: HTMLInputElement): void {
+    campo.value = aplicarMascara(campo.value, 'telefone');
+    this.telefone.set(campo.value);
+  }
+
+  async pagar(obterPedido: (parcelas: number | null) => Observable<number>): Promise<void> {
+    if (this.ocupado() || this.destroyRef.destroyed) return;
+    this.erro.set(null);
+    const dados = this.prepararPagamento();
+    if (!dados) return;
+
+    this.enviando.set(true);
+    try {
+      const parcelas = dados.metodo === 'CARTAO_CREDITO' ? dados.parcelas : null;
+      const id = await firstValueFrom(
         obterPedido(parcelas).pipe(takeUntilDestroyed(this.destroyRef)),
         { defaultValue: null },
       );
-      if (!pedido || this.destroyRef.destroyed) return;
-      if (!dados) {
-        const resultado = await firstValueFrom(
-          this.pedidos
-            .pagar(pedido.id, { idMetodo: metodo })
-            .pipe(takeUntilDestroyed(this.destroyRef)),
-          { defaultValue: null },
-        );
-        if (resultado && !this.destroyRef.destroyed) this.emitirAprovacao(pedido.id);
-        return;
-      }
+      if (id === null || this.destroyRef.destroyed) return;
 
-      const { identification, ...pagamento } = dados;
-      const resultado = await firstValueFrom(
-        this.pedidos
-          .pagarComBrick(pedido.id, {
-            ...pagamento,
-            payer: identification
-              ? { email: pedido.email, identification }
-              : { email: pedido.email },
-          })
-          .pipe(takeUntilDestroyed(this.destroyRef)),
+      const resposta = await firstValueFrom(
+        this.pedidos.pagarCheckout(id, dados).pipe(takeUntilDestroyed(this.destroyRef)),
         { defaultValue: null },
       );
-      if (!resultado || this.destroyRef.destroyed) return;
+      if (!resposta || this.destroyRef.destroyed) return;
 
-      switch (resultado.status.nome) {
-        case 'APROVADO':
-          this.emitirAprovacao(pedido.id);
-          break;
-        case 'PENDENTE':
-          this.aguardando.set(true);
-          if (metodo !== METODO_PAGAMENTO.CARTAO) {
-            this.idPagamento = resultado.idPagamentoGateway;
-            void this.montarStatus(resultado.idPagamentoGateway);
-          }
-          this.acompanhar(pedido.id, resultado.idPagamentoGateway);
-          break;
-        default:
-          this.erro.set(
-            MOTIVOS_RECUSA.get(resultado.detalheStatus ?? '') ??
-              'Pagamento não aprovado. Confira os dados e tente novamente.',
-          );
+      const { status, idPagamentoGateway, detalheStatus, qrCode, qrCodeBase64 } = resposta;
+      if (status.nome === 'APROVADO') {
+        this.emitirAprovacao(id);
+      } else if (status.nome === 'PENDENTE' && idPagamentoGateway) {
+        this.limparCartao();
+        this.avisoCopia.set('');
+        const pix = dados.metodo === 'PIX' && qrCode && qrCodeBase64
+          ? { codigo: qrCode, imagem: qrCodeBase64 }
+          : null;
+        this.pendente.set({ idPedido: id, idGateway: idPagamentoGateway, pix });
+        this.acompanhar(id, idPagamentoGateway);
+      } else {
+        this.erro.set(detalheStatus || 'Pagamento não aprovado. Confira os dados e tente novamente.');
       }
     } catch (erro: unknown) {
-      if (this.destroyRef.destroyed) return;
-      const problema =
-        erro instanceof HttpErrorResponse ? (erro.error as ProblemDetail | null) : null;
-      this.erro.set(problema?.errors?.[0]?.message ?? problema?.detail ?? mensagemFalha);
+      if (!this.destroyRef.destroyed) {
+        this.mostrarErro(erro, 'Não foi possível concluir o pagamento. Tente novamente.');
+      }
     } finally {
       this.enviando.set(false);
     }
   }
 
-  private async prepararDados(
-    metodo: number,
-    parcelas: number | null,
-  ): Promise<DadosPagamento | null> {
-    if (metodo === METODO_PAGAMENTO.PIX) return { paymentMethodId: 'pix' };
-
-    const boleto = metodo === METODO_PAGAMENTO.BOLETO;
-    const cpf = (boleto ? this.cpfBoleto() : this.cpfCartao()).replace(/\D/g, '');
-    if (cpf.length !== 11) {
-      this.erro.set('Informe um CPF com 11 dígitos.');
-      return null;
-    }
-    const identification = { type: 'CPF', number: cpf };
-    if (boleto) return { paymentMethodId: 'bolbradesco', identification };
-
-    const nome = this.nome().trim();
-    if (!nome) {
-      this.erro.set('Informe o nome impresso no cartão.');
-      return null;
-    }
-
-    const mp = await this.carregarCartao();
-    const bin = this.bin;
-    const consulta = this.consultaBandeira;
-    const resultado = await consulta?.resultado;
-    const bandeira =
-      resultado === undefined && consulta && this.bin === bin && !this.destroyRef.destroyed
-        ? await (consulta.resultado = consulta.buscar())
-        : resultado;
-    if (!bin || !bandeira || this.bin !== bin || this.destroyRef.destroyed) {
-      this.erro.set('Confira o número do cartão e tente novamente.');
-      return null;
-    }
-
-    const paymentMethodId = bandeira.id;
-    const exigeEmissor = bandeira.additional_info_needed?.includes('issuer_id');
-    const issuerId = exigeEmissor
-      ? (await mp.getIssuers({ paymentMethodId, bin }))[0]?.id
-      : bandeira.issuer?.id;
-    if ((exigeEmissor && issuerId == null) || this.bin !== bin || this.destroyRef.destroyed) {
-      throw new Error('Emissor do cartão indisponível.');
-    }
-    const token = await mp.fields.createCardToken({
-      cardholderName: nome,
-      identificationType: 'CPF',
-      identificationNumber: cpf,
-    });
-    if (!token?.id || this.bin !== bin) throw new Error('Token do cartão indisponível.');
-    return {
-      token: token.id,
-      paymentMethodId,
-      issuerId: issuerId?.toString(),
-      installments: parcelas,
-      identification,
-    };
-  }
-
-  private carregarCartao(): Promise<MercadoPagoSdk> {
-    if (this.montagemCartao) return this.montagemCartao;
-
-    this.carregandoCartao.set(true);
-    this.montagemCartao = this.sdk
-      .carregar()
-      .then((mp) => {
-        if (this.destroyRef.destroyed) return mp;
-        const numero = this.montarCampo(
-          mp,
-          'cardNumber',
-          'Número do cartão',
-          '0000 0000 0000 0000',
-        );
-        this.montarCampo(mp, 'expirationDate', 'Validade', 'MM/AA');
-        const cvv = this.montarCampo(mp, 'securityCode', 'CVV', '123');
-        numero.on('binChange', ({ bin }) => {
-          if (this.destroyRef.destroyed || this.bin === bin) return;
-          this.bin = bin;
-          if (!bin) {
-            this.consultaBandeira = undefined;
-            return;
-          }
-          const buscar = () => this.buscarBandeira(mp, bin, numero, cvv);
-          this.consultaBandeira = { buscar, resultado: buscar() };
-        });
-        return mp;
-      })
-      .catch((erro: unknown) => {
-        this.desmontarCartao();
-        this.montagemCartao = undefined;
-        throw erro;
-      })
-      .finally(() => this.carregandoCartao.set(false));
-    return this.montagemCartao;
-  }
-
-  private montarCampo(
-    mp: MercadoPagoSdk,
-    tipo: TipoCampoSeguro,
-    srLabel: string,
-    placeholder: string,
-  ): CampoSeguro {
-    const estilos = getComputedStyle(this.elemento.nativeElement);
-    const campo = mp.fields.create(tipo, {
-      placeholder,
-      srLabel,
-      ariaRequired: true,
-      style: {
-        color: estilos.getPropertyValue('--ink').trim(),
-        placeholderColor: estilos.getPropertyValue('--mute').trim(),
-        fontFamily: estilos.getPropertyValue('--body').trim(),
-        fontSize: estilos.fontSize,
-        height: '100%',
-        width: '100%',
-      },
-      customFonts: [
-        { src: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&display=swap' },
-      ],
-    });
-    this.campos.push(campo);
-    return campo.mount(`pagamento-${tipo}`);
-  }
-
-  private async buscarBandeira(
-    mp: MercadoPagoSdk,
-    bin: string,
-    numero: CampoSeguro,
-    cvv: CampoSeguro,
-  ): Promise<MetodoCartaoMp | null | undefined> {
+  protected async copiarPix(campo: HTMLTextAreaElement): Promise<void> {
     try {
-      const { results } = await mp.getPaymentMethods({ bin });
-      if (this.destroyRef.destroyed || this.bin !== bin) return;
-      const bandeira = results.find((resultado) => resultado.payment_type_id === 'credit_card');
-      const settings = bandeira?.settings?.[0];
-      if (settings) {
-        numero.update({ settings: settings.card_number });
-        cvv.update({ settings: settings.security_code });
+      await navigator.clipboard.writeText(campo.value);
+      this.avisoCopia.set('Código Pix copiado.');
+    } catch {
+      campo.focus();
+      campo.select();
+      this.avisoCopia.set('Código selecionado. Copie para pagar.');
+    }
+  }
+
+  protected async simularPix(): Promise<void> {
+    const pendente = this.pendente();
+    if (!this.permiteSimularPix || !pendente?.pix || this.simulandoPix()) return;
+
+    this.erro.set(null);
+    this.simulandoPix.set(true);
+    try {
+      const resposta = await firstValueFrom(
+        this.pedidos.simularPix(pendente.idPedido).pipe(takeUntilDestroyed(this.destroyRef)),
+        { defaultValue: null },
+      );
+      if (resposta && this.pendente() === pendente) {
+        this.atualizarStatus(pendente.idPedido, resposta.status.nome);
       }
-      return bandeira ?? null;
-    } catch {
-      return undefined;
+    } catch (erro: unknown) {
+      if (this.pendente() === pendente) {
+        this.mostrarErro(erro, 'Não foi possível simular o pagamento. Tente novamente.');
+      }
+    } finally {
+      this.simulandoPix.set(false);
     }
   }
 
-  private desmontarCartao(): void {
-    for (const campo of this.campos.splice(0)) campo.unmount();
-    this.bin = null;
-    this.consultaBandeira = undefined;
-  }
-
-  private async montarStatus(paymentId: string): Promise<void> {
-    const atual = () => !this.destroyRef.destroyed && this.idPagamento === paymentId;
-    const falha = () => {
-      if (!atual()) return;
-      this.carregandoStatus.set(false);
-      this.erro.set('Não foi possível exibir os dados do pagamento.');
-    };
-    this.carregandoStatus.set(true);
-    try {
-      const mp = await this.sdk.carregar();
-      if (!atual()) return;
-      const estilos = getComputedStyle(this.elemento.nativeElement);
-      const cor = (token: string) => estilos.getPropertyValue(token).trim();
-      const brick = await mp.bricks().create('statusScreen', 'status-pagamento', {
-        initialization: { paymentId },
-        customization: {
-          visual: {
-            style: {
-              theme: 'dark',
-              customVariables: {
-                formBackgroundColor: cor('--bg2'),
-                inputBackgroundColor: cor('--field'),
-                textPrimaryColor: cor('--ink'),
-                textSecondaryColor: cor('--ink2'),
-                baseColor: cor('--ink'),
-                buttonTextColor: cor('--bg'),
-                outlinePrimaryColor: cor('--amber'),
-                errorColor: cor('--warn'),
-                successColor: cor('--ok'),
-              },
-            },
-          },
-        },
-        callbacks: {
-          onReady: () => {
-            if (atual()) this.carregandoStatus.set(false);
-          },
-          onError: falha,
-        },
-      });
-      if (atual()) this.statusBrick = brick;
-      else brick.unmount();
-    } catch {
-      falha();
+  private prepararPagamento(): PagamentoCheckoutRequest | null {
+    if (this.metodo() === METODO_PAGAMENTO.PIX) return { metodo: 'PIX' };
+    if (this.metodo() !== METODO_PAGAMENTO.CARTAO) return null;
+    if (!this.perfil()) {
+      this.carregarPerfil();
+      return null;
     }
+
+    const numero = somenteDigitos(this.numero());
+    const titular = this.nome().trim();
+    const [mesValidade, anoCurto] = this.validade().split('/');
+    const anoValidade = '20' + anoCurto;
+    const agora = new Date();
+    const vencido = Number(anoValidade) * 12 + Number(mesValidade) <
+      agora.getFullYear() * 12 + agora.getMonth() + 1;
+    const cvv = this.cvv();
+    const cpf = somenteDigitos(this.cpf());
+    const telefone = this.telefonePerfil() || somenteDigitos(this.telefone());
+    const endereco = this.endereco();
+    const cep = somenteDigitos(endereco?.cep);
+    const numeroEndereco = endereco?.numero.trim();
+
+    if (!/^\d{13,19}$/.test(numero)) this.erro.set('Confira o número do cartão.');
+    else if (!titular) this.erro.set('Informe o nome impresso no cartão.');
+    else if (!/^(0[1-9]|1[0-2])$/.test(mesValidade) || !/^\d{2}$/.test(anoCurto) || vencido)
+      this.erro.set('Confira a data de validade do cartão.');
+    else if (!/^\d{3,4}$/.test(cvv)) this.erro.set('Confira o código de segurança do cartão.');
+    else if (cpf.length !== 11) this.erro.set('Informe um CPF com 11 dígitos.');
+    else if (!/^\d{10,11}$/.test(telefone)) this.erro.set('Confira o telefone no perfil ou informe-o com DDD.');
+    else if (cep.length !== 8 || !numeroEndereco) this.erro.set('Confira o endereço de entrega do pedido.');
+    else {
+      return {
+        metodo: 'CARTAO_CREDITO',
+        parcelas: this.parcelas(),
+        cartao: { titular, numero, mesValidade, anoValidade, cvv },
+        salvarCartao: this.salvarCartao(),
+        titular: { cpf, cep, numeroEndereco, telefone },
+      };
+    }
+    return null;
   }
 
-  private acompanhar(idPedido: number, paymentId: string): void {
-    timer(5000, 5000)
-      .pipe(
-        exhaustMap(() =>
-          this.pedidos.sincronizarPagamento(idPedido, paymentId).pipe(catchError(() => EMPTY)),
-        ),
-        takeWhile((pagamento) => pagamento.status.nome === 'PENDENTE', true),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(({ status }) => {
-        if (status.nome === 'PENDENTE') return;
-        this.desmontarStatus();
-        this.aguardando.set(false);
-        if (status.nome === 'APROVADO') this.emitirAprovacao(idPedido);
-        else this.erro.set('Pagamento não aprovado. Tente novamente.');
-      });
+  private acompanhar(idPedido: number, idGateway: string): void {
+    this.acompanhamento = timer(5000, 5000).pipe(
+      exhaustMap(() => this.simulandoPix()
+        ? EMPTY
+        : this.pedidos.sincronizarPagamento(idPedido, idGateway).pipe(catchError(() => EMPTY))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ status }) => this.atualizarStatus(idPedido, status.nome));
   }
 
-  private desmontarStatus(): void {
-    this.idPagamento = undefined;
-    this.carregandoStatus.set(false);
-    this.statusBrick?.unmount();
-    this.statusBrick = undefined;
+  private atualizarStatus(idPedido: number, status: string): void {
+    if (status === 'PENDENTE') return;
+    this.acompanhamento?.unsubscribe();
+    this.pendente.set(null);
+    if (status === 'APROVADO') this.emitirAprovacao(idPedido);
+    else this.erro.set('Pagamento não aprovado. Tente novamente.');
+  }
+
+  private limparCartao(): void {
+    this.numero.set('');
+    this.validade.set('');
+    this.cvv.set('');
   }
 
   private emitirAprovacao(idPedido: number): void {
+    this.limparCartao();
     this.aprovadoEmitido.set(true);
     this.aprovado.emit(idPedido);
+  }
+
+  private mostrarErro(erro: unknown, mensagem: string): void {
+    const problema = erro instanceof HttpErrorResponse ? (erro.error as ProblemDetail | null) : null;
+    this.erro.set(problema?.errors?.[0]?.message ?? problema?.detail ?? mensagem);
   }
 }

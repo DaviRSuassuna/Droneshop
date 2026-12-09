@@ -4,7 +4,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
-import { AuthService } from '../../../core/services/auth.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { reais } from '../../../core/utils/moeda';
 import { FormularioPagamento } from '../formulario-pagamento/formulario-pagamento';
@@ -12,11 +11,10 @@ import { FormularioPagamento } from '../formulario-pagamento/formulario-pagament
 const METODOS_DISPONIVEIS: Partial<Record<number, string>> = {
   [METODO_PAGAMENTO.PIX]: 'Pix',
   [METODO_PAGAMENTO.CARTAO]: 'Cartão de crédito',
-  [METODO_PAGAMENTO.BOLETO]: 'Boleto',
 };
 
 type EstadoPagamento =
-  | { tipo: 'disponivel'; pedido: Pedido; idMetodo: number; nomeMetodo: string; email: string }
+  | { tipo: 'disponivel'; pedido: Pedido; idMetodo: number; nomeMetodo: string }
   | { tipo: 'indisponivel'; mensagem: string };
 
 @Component({
@@ -42,6 +40,7 @@ type EstadoPagamento =
               <app-formulario-pagamento
                 #formulario
                 [idPedido]="dados.pedido.id"
+                [endereco]="dados.pedido.enderecoEntrega"
                 [total]="dados.pedido.valorTotal"
                 [metodo]="dados.idMetodo"
                 [parcelas]="dados.pedido.parcelas ?? 1"
@@ -49,7 +48,7 @@ type EstadoPagamento =
               />
               @if (!formulario.aguardando()) {
                 <button class="btn p block pagar" type="button"
-                  [disabled]="formulario.ocupado()" (click)="pagar(formulario, dados)">
+                  [disabled]="formulario.ocupado()" (click)="pagar(formulario, dados.pedido.id)">
                   {{ formulario.enviando() ? 'Processando…' : 'Pagar ' + reais(dados.pedido.valorTotal) }}
                 </button>
               }
@@ -87,7 +86,6 @@ export class PagamentoPedido {
   private readonly rota = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly pedidos = inject(ContaPedidoService);
-  private readonly auth = inject(AuthService);
 
   protected readonly reais = reais;
   protected readonly estado = toSignal(this.rota.paramMap.pipe(
@@ -97,36 +95,34 @@ export class PagamentoPedido {
         return of(this.indisponivel('Pedido indisponível.'));
       }
       return this.pedidos.buscar(id).pipe(
-        switchMap((pedido) => this.prepararPagamento(pedido)),
+        map((pedido) => this.prepararPagamento(pedido)),
         catchError(() => of(this.indisponivel('Não foi possível carregar o pagamento do pedido.'))),
         startWith(null),
       );
     }),
   ));
 
-  protected pagar(formulario: FormularioPagamento, dados: Extract<EstadoPagamento, { tipo: 'disponivel' }>): void {
-    void formulario.pagar(() => of({ id: dados.pedido.id, email: dados.email }));
+  protected pagar(formulario: FormularioPagamento, idPedido: number): void {
+    void formulario.pagar(() => of(idPedido));
   }
 
   protected irParaConfirmacao(id: number): void {
     void this.router.navigate(['/pedido-confirmado', id]);
   }
 
-  private prepararPagamento(pedido: Pedido) {
+  private prepararPagamento(pedido: Pedido): EstadoPagamento {
     if (pedido.status.id !== STATUS_PEDIDO.PENDENTE) {
-      return of(this.indisponivel('Este pedido não está aguardando pagamento.'));
+      return this.indisponivel('Este pedido não está aguardando pagamento.');
     }
     const idMetodo = pedido.metodoPagamento?.id;
     if (idMetodo === METODO_PAGAMENTO.FATURAMENTO_PJ) {
-      return of(this.indisponivel('Este pedido é de faturamento PJ.'));
+      return this.indisponivel('Este pedido é de faturamento PJ.');
     }
     const nomeMetodo = idMetodo === undefined ? undefined : METODOS_DISPONIVEIS[idMetodo];
     if (idMetodo === undefined || !nomeMetodo) {
-      return of(this.indisponivel('O método de pagamento deste pedido está indisponível.'));
+      return this.indisponivel('O método de pagamento deste pedido está indisponível.');
     }
-    return this.auth.eu().pipe(
-      map(({ email }): EstadoPagamento => ({ tipo: 'disponivel', pedido, idMetodo, nomeMetodo, email })),
-    );
+    return { tipo: 'disponivel', pedido, idMetodo, nomeMetodo };
   }
 
   private indisponivel(mensagem: string): EstadoPagamento {

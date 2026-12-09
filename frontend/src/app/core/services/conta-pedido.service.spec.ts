@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../environments/environment';
-import { PagamentoBrickRequest, PagamentoBrickResponse } from '../models/pagamento-brick.model';
+import { PagamentoCheckoutRequest, PagamentoCheckoutResponse } from '../models/pagamento-checkout.model';
 import { PagamentoPedido } from '../models/pedido.model';
 import { ContaPedidoService } from './conta-pedido.service';
 
@@ -39,55 +39,66 @@ describe('ContaPedidoService', () => {
     expect(http.expectOne(`${api}/conta/pedidos/9/nota-fiscal`).request.method).toBe('GET');
   });
 
-  it('paga o pedido com o método escolhido', () => {
-    service.pagar(9, { idMetodo: 1 }).subscribe();
-    const req = http.expectOne(`${api}/pedidos/9/pagamentos`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ idMetodo: 1 });
-  });
-
-  it('envia os dados do cartão ao Brick e devolve o pagamento aprovado', () => {
-    const dto: PagamentoBrickRequest = {
-      token: 'token-teste',
-      paymentMethodId: 'visa',
-      issuerId: '25',
-      installments: 2,
-      payer: {
-        email: 'cliente@example.com',
-        identification: { type: 'CPF', number: '00000000000' },
+  it('envia o cartão e os dados do titular ao checkout', () => {
+    const dto: PagamentoCheckoutRequest = {
+      metodo: 'CARTAO_CREDITO',
+      parcelas: 2,
+      cartao: {
+        titular: 'Cliente Teste',
+        numero: '4111111111111111',
+        mesValidade: '05',
+        anoValidade: '2099',
+        cvv: '123',
       },
+      salvarCartao: true,
+      titular: { cpf: '00000000000', cep: '00000000', numeroEndereco: '25', telefone: '11900000000' },
     };
-    const resposta: PagamentoBrickResponse = {
+    const resposta: PagamentoCheckoutResponse = {
       status: { id: 2, nome: 'APROVADO' },
-      idPagamentoGateway: '123456789',
-      detalheStatus: 'accredited',
+      idPagamentoGateway: 'pay_teste',
+      detalheStatus: 'CONFIRMED',
     };
 
-    service.pagarComBrick(9, dto).subscribe((r) => expect(r).toEqual(resposta));
-    const req = http.expectOne(`${api}/pedidos/9/pagamentos/brick`);
+    service.pagarCheckout(9, dto).subscribe((r) => expect(r).toEqual(resposta));
+    const req = http.expectOne(`${api}/pedidos/9/pagamentos/checkout`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(dto);
     req.flush(resposta);
   });
 
   it('envia o Pix sem dados de cartão e devolve o QR Code', () => {
-    const dto: PagamentoBrickRequest = {
-      paymentMethodId: 'pix',
-      payer: { email: 'cliente@example.com' },
-    };
-    const resposta: PagamentoBrickResponse = {
+    const dto: PagamentoCheckoutRequest = { metodo: 'PIX' };
+    const resposta: PagamentoCheckoutResponse = {
       status: { id: 1, nome: 'PENDENTE' },
-      idPagamentoGateway: '123456789',
-      detalheStatus: 'pending_waiting_transfer',
+      idPagamentoGateway: 'pay_teste',
+      detalheStatus: 'PENDING',
       qrCode: 'pix-copia-e-cola',
       qrCodeBase64: 'cGl4',
       ticketUrl: 'https://pagamento.example/pix',
     };
 
-    service.pagarComBrick(9, dto).subscribe((r) => expect(r).toEqual(resposta));
-    const req = http.expectOne(`${api}/pedidos/9/pagamentos/brick`);
+    service.pagarCheckout(9, dto).subscribe((r) => expect(r).toEqual(resposta));
+    const req = http.expectOne(`${api}/pedidos/9/pagamentos/checkout`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(dto);
+    req.flush(resposta);
+  });
+
+  it('simula o Pix do pedido com POST sem corpo', () => {
+    const resposta: PagamentoPedido = {
+      id: 3,
+      metodo: { id: 1, nome: 'PIX' },
+      status: { id: 2, nome: 'APROVADO' },
+      valor: 100,
+      vigente: true,
+      gatewayTransacaoId: 'pay_teste',
+      dataCadastro: '2026-12-04T12:30:00',
+    };
+
+    service.simularPix(9).subscribe((r) => expect(r).toEqual(resposta));
+    const req = http.expectOne(`${api}/pedidos/9/pagamentos/simular-pix`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
     req.flush(resposta);
   });
 
@@ -98,14 +109,14 @@ describe('ContaPedidoService', () => {
       status: { id: 2, nome: 'APROVADO' },
       valor: 100,
       vigente: true,
-      gatewayTransacaoId: '123456789',
+      gatewayTransacaoId: 'pay_teste',
       dataCadastro: '2026-12-04T12:30:00',
     };
 
-    service.sincronizarPagamento(9, '123456789').subscribe((r) => expect(r).toEqual(resposta));
+    service.sincronizarPagamento(9, 'pay_teste').subscribe((r) => expect(r).toEqual(resposta));
     const req = http.expectOne(`${api}/pedidos/9/pagamentos/sincronizar`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ idPagamentoGateway: '123456789' });
+    expect(req.request.body).toEqual({ idPagamentoGateway: 'pay_teste' });
     req.flush(resposta);
   });
 

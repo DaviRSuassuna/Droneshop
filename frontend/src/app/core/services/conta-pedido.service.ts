@@ -2,9 +2,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Devolucao, DevolucaoDTO, PagamentoDTO } from '../models/compra.model';
+import { Devolucao, DevolucaoDTO } from '../models/compra.model';
 import { PageResponse } from '../models/page.model';
-import { PagamentoBrickRequest, PagamentoBrickResponse } from '../models/pagamento-brick.model';
+import { PagamentoCheckoutRequest, PagamentoCheckoutResponse } from '../models/pagamento-checkout.model';
 import {
   HistoricoStatusPedido,
   NotaFiscal,
@@ -48,12 +48,12 @@ export class ContaPedidoService {
     return this.http.get(`${this.api}${caminho}`, { responseType: 'blob' });
   }
 
-  pagar(id: number, dto: PagamentoDTO): Observable<PagamentoPedido> {
-    return this.http.post<PagamentoPedido>(`${this.api}/pedidos/${id}/pagamentos`, dto);
+  pagarCheckout(id: number, dto: PagamentoCheckoutRequest): Observable<PagamentoCheckoutResponse> {
+    return this.http.post<PagamentoCheckoutResponse>(`${this.api}/pedidos/${id}/pagamentos/checkout`, dto);
   }
 
-  pagarComBrick(id: number, dto: PagamentoBrickRequest): Observable<PagamentoBrickResponse> {
-    return this.http.post<PagamentoBrickResponse>(`${this.api}/pedidos/${id}/pagamentos/brick`, dto);
+  simularPix(id: number): Observable<PagamentoPedido> {
+    return this.http.post<PagamentoPedido>(`${this.api}/pedidos/${id}/pagamentos/simular-pix`, null);
   }
 
   sincronizarPagamento(id: number, idPagamentoGateway: string): Observable<PagamentoPedido> {

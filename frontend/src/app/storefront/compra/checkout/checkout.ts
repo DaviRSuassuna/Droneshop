@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { EMPTY, catchError, map, of, switchMap, tap } from 'rxjs';
+import { EMPTY, catchError, map, of, tap } from 'rxjs';
 import { EnderecoCliente } from '../../../core/models/cliente.model';
 import {
   Carrinho,
@@ -11,7 +11,6 @@ import {
 } from '../../../core/models/compra.model';
 import { Pedido } from '../../../core/models/pedido.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
-import { AuthService } from '../../../core/services/auth.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
@@ -38,7 +37,6 @@ export class Checkout implements OnInit {
   private readonly checkout = inject(CheckoutService);
   private readonly enderecosService = inject(EnderecoClienteService);
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
 
   protected readonly reais = reais;
   protected readonly METODO = METODO_PAGAMENTO;
@@ -53,21 +51,24 @@ export class Checkout implements OnInit {
   /** null = o máximo sem juros, primeira opção do protótipo. */
   readonly parcelas = signal<number | null>(null);
   readonly erro = signal<string | null>(null);
-  protected readonly pedidoCriado = signal<{ pedido: Pedido; email: string } | null>(null);
+  protected readonly pedidoCriado = signal<Pedido | null>(null);
+  protected readonly enderecoSelecionado = computed(() =>
+    this.enderecos().find((endereco) => endereco.id === this.idEndereco()) ?? null,
+  );
   readonly cotacao = computed(
     () => this.cotacoes().find((c) => c.modalidade.id === this.modalidade()) ?? null,
   );
   readonly frete = computed(() => this.cotacao()?.custo ?? 0);
-  /** Total sem o desconto Pix (é o que vai para cartão e boleto). */
+  /** Total sem o desconto Pix. */
   readonly bruto = computed(() => (this.carrinho()?.total ?? 0) + this.frete());
   readonly pix = computed(() => this.metodo() === METODO_PAGAMENTO.PIX);
   readonly descontoPix = computed(() => (this.pix() ? descontoPix(this.bruto()) : 0));
   readonly total = computed(() =>
-    this.pedidoCriado()?.pedido.valorTotal ?? (this.pix() ? valorNoPix(this.bruto()) : this.bruto()),
+    this.pedidoCriado()?.valorTotal ?? (this.pix() ? valorNoPix(this.bruto()) : this.bruto()),
   );
   readonly maxParcelas = computed(() => maxParcelas(this.bruto()));
   readonly parcelasSelecionadas = computed(() =>
-    this.pedidoCriado()?.pedido.parcelas ??
+    this.pedidoCriado()?.parcelas ??
     Math.min(this.parcelas() ?? this.maxParcelas(), this.maxParcelas()),
   );
 
@@ -109,7 +110,7 @@ export class Checkout implements OnInit {
     this.erro.set(null);
     const criado = this.pedidoCriado();
     if (criado) {
-      void formulario.pagar(() => of({ id: criado.pedido.id, email: criado.email }));
+      void formulario.pagar(() => of(criado.id));
       return;
     }
 
@@ -124,23 +125,18 @@ export class Checkout implements OnInit {
   }
 
   private criarPedido(idEndereco: number, cotacao: CotacaoFrete, metodo: number, parcelas: number | null) {
-    const emailCliente = metodo === METODO_PAGAMENTO.FATURAMENTO_PJ
-      ? of('')
-      : this.auth.eu().pipe(map((usuario) => usuario.email));
-    return emailCliente.pipe(
-      switchMap((email) => this.checkout.confirmar({
-        idEndereco,
-        idModalidadeEntrega: cotacao.modalidade.id,
-        codigoServicoTransportadora: cotacao.codigoServicoTransportadora,
-        idMetodoPagamento: metodo,
-        parcelas,
-      }).pipe(
-        tap((pedido) => {
-          this.pedidoCriado.set({ pedido, email });
-          this.carrinhos.esquecer();
-        }),
-        map((pedido) => ({ id: pedido.id, email })),
-      )),
+    return this.checkout.confirmar({
+      idEndereco,
+      idModalidadeEntrega: cotacao.modalidade.id,
+      codigoServicoTransportadora: cotacao.codigoServicoTransportadora,
+      idMetodoPagamento: metodo,
+      parcelas,
+    }).pipe(
+      tap((pedido) => {
+        this.pedidoCriado.set(pedido);
+        this.carrinhos.esquecer();
+      }),
+      map((pedido) => pedido.id),
       catchError((e: HttpErrorResponse) => {
         this.erro.set(this.texto(e, 'Não foi possível confirmar o pedido.'));
         return EMPTY;

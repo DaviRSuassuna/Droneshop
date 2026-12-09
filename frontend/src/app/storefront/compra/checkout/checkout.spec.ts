@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import {
   CheckoutDTO,
@@ -9,12 +9,11 @@ import {
   MODALIDADE_ENTREGA,
 } from '../../../core/models/compra.model';
 import { Pedido } from '../../../core/models/pedido.model';
-import { AuthService } from '../../../core/services/auth.service';
+import { ClienteService } from '../../../core/services/cliente.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
-import { MercadoPagoSdkService } from '../../../core/services/mercado-pago-sdk.service';
 import { Checkout } from './checkout';
 
 const FRETE: CotacaoFrete = {
@@ -26,52 +25,50 @@ const FRETE: CotacaoFrete = {
   prazoDias: 2,
 };
 
-const EMAIL = 'cliente@example.test';
-const PEDIDO = { id: 27, numero: '2026-0027', valorTotal: 483.55, parcelas: 1 };
-const PIX = { paymentMethodId: 'pix', payer: { email: EMAIL } };
+const ENDERECO = { id: 1, cep: '89223-005', numero: '277' };
+const PEDIDO = { id: 27, numero: '2026-0027', valorTotal: 483.55, parcelas: 1, enderecoEntrega: ENDERECO };
+const PIX = { metodo: 'PIX' };
 
 describe('Checkout', () => {
   let fixture: ComponentFixture<Checkout>;
   let pagina: HTMLElement;
   const confirmarPedido = vi.fn();
   const esquecer = vi.fn();
-  const pagarComBrick = vi.fn();
-  const carregarSdk = vi.fn();
-  const criarCampo = vi.fn((tipo: string) => {
-    const campo = {
-      mount: vi.fn(),
-      unmount: vi.fn(),
-      on: vi.fn((_evento: string, callback: (dados: { bin: string }) => void) => {
-        if (tipo === 'cardNumber') callback({ bin: '41111111' });
-      }),
-    };
-    campo.mount.mockReturnValue(campo);
-    return campo;
-  });
+  const pagarCheckout = vi.fn();
 
   beforeEach(() => {
     vi.resetAllMocks();
-    carregarSdk.mockResolvedValue({
-      fields: { create: criarCampo, createCardToken: async () => ({ id: 'token-teste' }) },
-      getPaymentMethods: async () => ({
-        results: [{ id: 'visa', payment_type_id: 'credit_card', additional_info_needed: [] }],
-      }),
-    });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { eu: () => of({ email: EMAIL }) } },
+        {
+          provide: ClienteService,
+          useValue: { perfil: () => of({ tipoPessoa: { id: 1 }, documento: '00000000000', telefone: '11900000000' }) },
+        },
         { provide: CarrinhoService, useValue: { reservar: () => of(null), esquecer } },
         { provide: CheckoutService, useValue: { confirmar: confirmarPedido } },
-        { provide: ContaPedidoService, useValue: { pagarComBrick } },
-        { provide: EnderecoClienteService, useValue: { listar: () => of([]) } },
-        { provide: MercadoPagoSdkService, useValue: { carregar: carregarSdk } },
+        { provide: ContaPedidoService, useValue: { pagarCheckout } },
+        { provide: EnderecoClienteService, useValue: { listar: () => EMPTY } },
       ],
     });
     fixture = TestBed.createComponent(Checkout);
     pagina = fixture.nativeElement;
     const checkout = fixture.componentInstance;
     checkout.idEndereco.set(1);
+    checkout.enderecos.set([{
+      ...ENDERECO,
+      apelido: null,
+      logradouro: 'Rua de Teste',
+      complemento: null,
+      bairro: 'Centro',
+      principal: true,
+      municipio: {
+        id: 1,
+        nome: 'Joinville',
+        codigoIbge: 4209102,
+        estado: { id: 1, nome: 'Santa Catarina', sigla: 'SC', codigoIbge: 42 },
+      },
+    }]);
     checkout.cotacoes.set([FRETE]);
     checkout.modalidade.set(FRETE.modalidade.id);
     checkout.metodo.set(METODO_PAGAMENTO.PIX);
@@ -82,17 +79,17 @@ describe('Checkout', () => {
     return pagina.querySelector('aside button.pagar')!;
   }
 
-  it('cria o pedido só no Pagar, esquece o carrinho após a criação e paga o Pix sem token', async () => {
+  it('cria o pedido só no Pagar, esquece o carrinho após a criação e envia o Pix ao checkout de pagamento', async () => {
     const resposta = new Subject<Pick<Pedido, 'id' | 'numero' | 'valorTotal' | 'parcelas'>>();
     confirmarPedido.mockReturnValue(resposta);
-    pagarComBrick.mockReturnValue(of({ status: { nome: 'APROVADO' } }));
+    pagarCheckout.mockReturnValue(of({ status: { nome: 'APROVADO' } }));
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(botaoPagar().textContent).toContain('Pagar R$');
     expect(pagina.querySelector('.mbar button')?.textContent).toContain('Pagar R$');
     expect(pagina.textContent).toContain('Total no Pix');
     expect(confirmarPedido).not.toHaveBeenCalled();
-    expect(pagarComBrick).not.toHaveBeenCalled();
+    expect(pagarCheckout).not.toHaveBeenCalled();
 
     botaoPagar().click();
     botaoPagar().click();
@@ -106,7 +103,7 @@ describe('Checkout', () => {
       } satisfies CheckoutDTO),
     );
     expect(esquecer).not.toHaveBeenCalled();
-    expect(pagarComBrick).not.toHaveBeenCalled();
+    expect(pagarCheckout).not.toHaveBeenCalled();
 
     resposta.next(PEDIDO);
     resposta.complete();
@@ -114,21 +111,21 @@ describe('Checkout', () => {
       expect(navegar).toHaveBeenCalledExactlyOnceWith(['/pedido-confirmado', 27]),
     );
     expect(esquecer).toHaveBeenCalledTimes(1);
-    expect(pagarComBrick).toHaveBeenCalledExactlyOnceWith(27, PIX);
-    expect(carregarSdk).not.toHaveBeenCalled();
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(27, PIX);
   });
 
   it('libera os rádios antes de criar o pedido e reaproveita o pedido em nova tentativa', async () => {
     confirmarPedido.mockReturnValue(of(PEDIDO));
-    pagarComBrick
+    pagarCheckout
       .mockReturnValueOnce(throwError(() => new Error('Falha no pagamento')))
       .mockReturnValueOnce(of({ status: { nome: 'APROVADO' } }));
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const radios = Array.from(pagina.querySelectorAll<HTMLInputElement>('input[name="pg"]'));
     expect(radios.every((radio) => !radio.disabled)).toBe(true);
-    radios[2].click();
+    expect(radios).toHaveLength(2);
+    radios[0].click();
     fixture.detectChanges();
-    expect(pagina.textContent).toContain('Boleto de');
+    expect(pagina.textContent).toContain('Número do cartão');
     radios[1].click();
     fixture.detectChanges();
     expect(pagina.textContent).toContain('Total no Pix');
@@ -151,7 +148,7 @@ describe('Checkout', () => {
     );
     expect(confirmarPedido).toHaveBeenCalledTimes(1);
     expect(esquecer).toHaveBeenCalledTimes(1);
-    expect(pagarComBrick.mock.calls).toEqual([
+    expect(pagarCheckout.mock.calls).toEqual([
       [27, PIX],
       [27, PIX],
     ]);
@@ -171,10 +168,11 @@ describe('Checkout', () => {
     });
     pagina.querySelector<HTMLInputElement>('input[name="pg"]')!.click();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(criarCampo).toHaveBeenCalledTimes(3));
     for (const [id, valor] of [
       ['nome-cartao', 'Cliente Teste'],
-      ['cpf-cartao', '000.000.000-00'],
+      ['numero-cartao', '4111111111111111'],
+      ['validade-cartao', '0599'],
+      ['cvv-cartao', '123'],
     ]) {
       const campo = pagina.querySelector<HTMLInputElement>('#' + id)!;
       campo.value = valor;
@@ -186,7 +184,7 @@ describe('Checkout', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     confirmarPedido.mockReturnValue(of({ ...PEDIDO, valorTotal: 4000, parcelas: 6 }));
-    pagarComBrick.mockReturnValue(of({ status: { nome: 'APROVADO' } }));
+    pagarCheckout.mockReturnValue(of({ status: { nome: 'APROVADO' } }));
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     botaoPagar().click();
@@ -194,9 +192,13 @@ describe('Checkout', () => {
     expect(confirmarPedido).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ parcelas: 6 }),
     );
-    expect(pagarComBrick).toHaveBeenCalledExactlyOnceWith(
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(
       27,
-      expect.objectContaining({ installments: 6 }),
+      expect.objectContaining({
+        metodo: 'CARTAO_CREDITO',
+        parcelas: 6,
+        titular: { cpf: '00000000000', cep: '89223005', numeroEndereco: '277', telefone: '11900000000' },
+      }),
     );
   });
 
@@ -212,7 +214,7 @@ describe('Checkout', () => {
       expect(botao.disabled).toBe(false);
     });
 
-    expect(pagarComBrick).not.toHaveBeenCalled();
+    expect(pagarCheckout).not.toHaveBeenCalled();
     expect(esquecer).not.toHaveBeenCalled();
     botao.click();
     await vi.waitFor(() => expect(confirmarPedido).toHaveBeenCalledTimes(2));

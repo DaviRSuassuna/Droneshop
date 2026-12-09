@@ -5,9 +5,8 @@ import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
-import { AuthService } from '../../../core/services/auth.service';
+import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
-import { MercadoPagoSdkService } from '../../../core/services/mercado-pago-sdk.service';
 import { FormularioPagamento } from '../formulario-pagamento/formulario-pagamento';
 import { PagamentoPedido } from './pagamento-pedido';
 
@@ -21,39 +20,38 @@ const PEDIDO: Pedido = {
   valorDesconto: 0,
   valorTotal: 250.5,
   itens: [],
-  enderecoEntrega: null,
+  enderecoEntrega: {
+    destinatario: 'Cliente Teste',
+    logradouro: 'Rua de Teste',
+    numero: '42',
+    complemento: null,
+    bairro: 'Centro',
+    cidade: 'Joinville',
+    uf: 'SC',
+    cep: '89223-005',
+  },
   descontos: [],
   metodoPagamento: { id: METODO_PAGAMENTO.CARTAO, nome: 'CARTAO' },
   parcelas: 3,
   pagamentos: [],
   entrega: null,
 };
-const EMAIL = 'cliente@example.test';
 
 describe('PagamentoPedido', () => {
   const buscar = vi.fn();
-  const pagarComBrick = vi.fn();
-  const eu = vi.fn();
+  const pagarCheckout = vi.fn();
+  const perfil = vi.fn();
   let fixture: ComponentFixture<PagamentoPedido>;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    eu.mockReturnValue(of({ email: EMAIL }));
+    perfil.mockReturnValue(of({ tipoPessoa: { id: 1 }, documento: '00000000000', telefone: '11900000000' }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '42' })) } },
-        { provide: ContaPedidoService, useValue: { buscar, pagarComBrick } },
-        { provide: AuthService, useValue: { eu } },
-        {
-          provide: MercadoPagoSdkService,
-          useValue: {
-            carregar: async () => {
-              const campo = { mount: () => campo, on: vi.fn(), unmount: vi.fn() };
-              return { fields: { create: () => campo } };
-            },
-          },
-        },
+        { provide: ContaPedidoService, useValue: { buscar, pagarCheckout } },
+        { provide: ClienteService, useValue: { perfil } },
       ],
     });
   });
@@ -76,7 +74,7 @@ describe('PagamentoPedido', () => {
     resposta.complete();
     fixture.detectChanges();
 
-    expect(eu).toHaveBeenCalledTimes(1);
+    expect(perfil).toHaveBeenCalledTimes(1);
     expect(pagina.textContent).toContain('#2026-0042');
     expect(pagina.textContent).toContain('250,50');
     expect(pagina.textContent).toContain('Cartão de crédito');
@@ -84,12 +82,13 @@ describe('PagamentoPedido', () => {
       .componentInstance as FormularioPagamento;
     expect(formulario.idPedido()).toBe(42);
     expect(formulario.total()).toBe(250.5);
+    expect(formulario.endereco()).toEqual(PEDIDO.enderecoEntrega);
     expect(formulario.metodo()).toBe(METODO_PAGAMENTO.CARTAO);
     expect(formulario.parcelas()).toBe(3);
     const select = pagina.querySelector<HTMLSelectElement>('#parc')!;
     expect(select.value).toBe('3');
     expect(select.disabled).toBe(true);
-    expect(pagarComBrick).not.toHaveBeenCalled();
+    expect(pagarCheckout).not.toHaveBeenCalled();
   });
 
   it('paga o Pix de um pedido existente e redireciona na aprovação', async () => {
@@ -100,19 +99,17 @@ describe('PagamentoPedido', () => {
         parcelas: 1,
       }),
     );
-    pagarComBrick.mockReturnValue(of({ status: { nome: 'APROVADO' } }));
+    pagarCheckout.mockReturnValue(of({ status: { nome: 'APROVADO' } }));
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const pagina = abrir();
-    expect(pagarComBrick).not.toHaveBeenCalled();
+    expect(pagarCheckout).not.toHaveBeenCalled();
 
     pagina.querySelector<HTMLButtonElement>('button.pagar')!.click();
     await vi.waitFor(() =>
       expect(navegar).toHaveBeenCalledExactlyOnceWith(['/pedido-confirmado', 42]),
     );
-    expect(pagarComBrick).toHaveBeenCalledExactlyOnceWith(42, {
-      paymentMethodId: 'pix',
-      payer: { email: EMAIL },
-    });
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(42, { metodo: 'PIX' });
+    expect(perfil).not.toHaveBeenCalled();
     expect(buscar).toHaveBeenCalledExactlyOnceWith(42);
   });
 
@@ -121,6 +118,10 @@ describe('PagamentoPedido', () => {
     [
       { metodoPagamento: { id: METODO_PAGAMENTO.FATURAMENTO_PJ, nome: 'FATURAMENTO_PJ' } },
       'faturamento PJ',
+    ],
+    [
+      { metodoPagamento: { id: METODO_PAGAMENTO.BOLETO, nome: 'BOLETO' } },
+      'método de pagamento deste pedido está indisponível',
     ],
     [{ metodoPagamento: null }, 'método de pagamento deste pedido está indisponível'],
   ])(
@@ -132,7 +133,7 @@ describe('PagamentoPedido', () => {
       expect(pagina.textContent).toContain(mensagem);
       expect(pagina.querySelector('a')?.getAttribute('href')).toBe('/conta/pedidos');
       expect(pagina.querySelector('app-formulario-pagamento')).toBeNull();
-      expect(eu).not.toHaveBeenCalled();
+      expect(perfil).not.toHaveBeenCalled();
     },
   );
 

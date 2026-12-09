@@ -2,263 +2,232 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+import { environment } from '../../../../environments/environment';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
+import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
-import { MercadoPagoSdkService } from '../../../core/services/mercado-pago-sdk.service';
 import { FormularioPagamento } from './formulario-pagamento';
 
-const EMAIL = 'cliente@example.test';
-const BIN = '41111111';
-const CPF = { type: 'CPF', number: '00000000000' };
-const PEDIDO = { id: 42, email: EMAIL };
-const PENDENTE = { status: { nome: 'PENDENTE' }, idPagamentoGateway: '123' };
+const PEDIDO = 42;
+const PERFIL = { tipoPessoa: { id: 1 }, documento: '12345678909', telefone: '11900000000' };
+const PENDENTE = {
+  status: { nome: 'PENDENTE' },
+  idPagamentoGateway: 'pay_teste',
+  qrCode: 'pix-copia-e-cola',
+  qrCodeBase64: 'cGl4',
+};
 const APROVADO = { status: { nome: 'APROVADO' } };
+const SIMULACAO_AMBIENTE = environment.simularPix;
 
 describe('FormularioPagamento', () => {
   let fixture: ComponentFixture<FormularioPagamento>;
-  let mudarBin: ((dados: { bin: string | null }) => void) | undefined;
-  const montarCampo = vi.fn();
-  const desmontarCampo = vi.fn();
-  const atualizarCampo = vi.fn();
-  const criarCampo = vi.fn((tipo: string) => {
-    const campo = {
-      mount: (id: string) => {
-        montarCampo(tipo, id);
-        return campo;
-      },
-      on: (_evento: string, callback: typeof mudarBin) => {
-        if (tipo === 'cardNumber') mudarBin = callback;
-      },
-      unmount: desmontarCampo,
-      update: atualizarCampo,
-    };
-    return campo;
-  });
-  const criarToken = vi.fn();
-  const buscarMetodos = vi.fn();
-  const buscarEmissores = vi.fn();
-  const desmontarStatus = vi.fn();
-  const criarStatus = vi.fn(async (_tipo: string, _id: string, configuracao: object) => {
-    (configuracao as { callbacks: { onReady(): void } }).callbacks.onReady();
-    return { unmount: desmontarStatus };
-  });
-  const carregarSdk = vi.fn();
-  const pagar = vi.fn();
-  const sincronizar = vi.fn();
+  let pagina: HTMLElement;
+  const perfil = vi.fn();
+  const pagarCheckout = vi.fn();
+  const sincronizarPagamento = vi.fn();
+  const simularPix = vi.fn();
 
   beforeEach(() => {
     vi.resetAllMocks();
-    mudarBin = undefined;
-    buscarMetodos.mockResolvedValue({
-      results: [
-        { id: 'debvisa', payment_type_id: 'debit_card' },
-        {
-          id: 'visa',
-          payment_type_id: 'credit_card',
-          additional_info_needed: ['issuer_id'],
-          settings: [{ card_number: { length: 16 }, security_code: { length: 3 } }],
-        },
-      ],
-    });
-    buscarEmissores.mockResolvedValue([{ id: 25 }]);
-    carregarSdk.mockResolvedValue({
-      fields: { create: criarCampo, createCardToken: criarToken },
-      getPaymentMethods: buscarMetodos,
-      getIssuers: buscarEmissores,
-      bricks: () => ({ create: criarStatus }),
-    });
+    perfil.mockReturnValue(of(PERFIL));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: MercadoPagoSdkService, useValue: { carregar: carregarSdk } },
-        {
-          provide: ContaPedidoService,
-          useValue: { pagarComBrick: pagar, sincronizarPagamento: sincronizar },
-        },
+        { provide: ClienteService, useValue: { perfil } },
+        { provide: ContaPedidoService, useValue: { pagarCheckout, sincronizarPagamento, simularPix } },
       ],
     });
-    fixture = TestBed.createComponent(FormularioPagamento);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    environment.simularPix = SIMULACAO_AMBIENTE;
+    vi.useRealTimers();
+  });
 
-  async function montar(metodo: number): Promise<void> {
-    fixture.componentRef.setInput('idPedido', 42);
+  function montar(metodo: number, simulacao = false): void {
+    environment.simularPix = simulacao;
+    fixture = TestBed.createComponent(FormularioPagamento);
+    pagina = fixture.nativeElement;
+    fixture.componentRef.setInput('idPedido', PEDIDO);
     fixture.componentRef.setInput('total', 250);
     fixture.componentRef.setInput('metodo', metodo);
     fixture.componentRef.setInput('parcelas', 3);
+    fixture.componentRef.setInput('endereco', { cep: '89223-005', numero: '277' });
     fixture.detectChanges();
-    await fixture.whenStable();
+  }
+
+  function campo(seletor: string): HTMLInputElement {
+    return pagina.querySelector<HTMLInputElement>(seletor)!;
   }
 
   function preencher(seletor: string, valor: string): HTMLInputElement {
-    const campo: HTMLInputElement = fixture.nativeElement.querySelector(seletor);
-    campo.value = valor;
-    campo.dispatchEvent(new Event('input'));
-    return campo;
+    const input = campo(seletor);
+    input.value = valor;
+    input.dispatchEvent(new Event('input'));
+    return input;
+  }
+
+  function preencherCartao(): void {
+    preencher('#numero-cartao', '4111111111111111');
+    preencher('#nome-cartao', 'Cliente Teste');
+    preencher('#validade-cartao', '0599');
+    preencher('#cvv-cartao', '123');
   }
 
   function obterPedido() {
     return of(PEDIDO);
   }
 
-  it('monta os campos seguros e refaz o token com as mesmas parcelas após recusa', async () => {
-    await montar(METODO_PAGAMENTO.CARTAO);
-    await vi.waitFor(() =>
-      expect(montarCampo.mock.calls).toEqual([
-        ['cardNumber', 'pagamento-cardNumber'],
-        ['expirationDate', 'pagamento-expirationDate'],
-        ['securityCode', 'pagamento-securityCode'],
-      ]),
-    );
-    mudarBin?.({ bin: BIN });
-    const nome = preencher('#nome-cartao', 'Cliente Teste');
-    const cpf = preencher('#cpf-cartao', '000.000.000-00');
-    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#parc');
+  function botao(rotulo: string): HTMLButtonElement | undefined {
+    return Array.from(pagina.querySelectorAll('button')).find((b) => b.textContent?.trim() === rotulo);
+  }
+
+  it('envia o cartão com as parcelas do pedido, usa o telefone do perfil e permite editar o CPF', async () => {
+    montar(METODO_PAGAMENTO.CARTAO);
+    expect(campo('#cpf-cartao').value).toBe('123.456.789-09');
+    expect(campo('#telefone-cartao')).toBeNull();
+    const select = pagina.querySelector<HTMLSelectElement>('#parc')!;
     expect(select.value).toBe('3');
     expect(select.disabled).toBe(true);
-    criarToken
-      .mockResolvedValueOnce({ id: 'token-teste' })
-      .mockResolvedValueOnce({ id: 'novo-token' });
-    pagar
-      .mockReturnValueOnce(
-        of({
-          status: { nome: 'RECUSADO' },
-          detalheStatus: 'cc_rejected_insufficient_amount',
-        }),
-      )
+
+    preencherCartao();
+    preencher('#cpf-cartao', '00000000000');
+    campo('input[type="checkbox"]').click();
+    fixture.detectChanges();
+    expect(campo('#numero-cartao').value).toBe('4111 1111 1111 1111');
+    expect(campo('#validade-cartao').value).toBe('05/99');
+    expect(pagina.textContent).toContain('Visa');
+
+    pagarCheckout
+      .mockReturnValueOnce(of({ status: { nome: 'RECUSADO' }, detalheStatus: 'Cartão sem saldo.' }))
       .mockReturnValueOnce(of(APROVADO));
     const aprovado = vi.fn();
     fixture.componentInstance.aprovado.subscribe(aprovado);
 
     await fixture.componentInstance.pagar(obterPedido);
     fixture.detectChanges();
-    expect(buscarMetodos).toHaveBeenCalledExactlyOnceWith({ bin: BIN });
-    expect(buscarEmissores).toHaveBeenCalledExactlyOnceWith({ paymentMethodId: 'visa', bin: BIN });
-    expect(atualizarCampo.mock.calls).toEqual([
-      [{ settings: { length: 16 } }],
-      [{ settings: { length: 3 } }],
-    ]);
-    expect(criarToken).toHaveBeenCalledExactlyOnceWith({
-      cardholderName: 'Cliente Teste',
-      identificationType: 'CPF',
-      identificationNumber: CPF.number,
-    });
     const dados = {
-      paymentMethodId: 'visa',
-      issuerId: '25',
-      installments: 3,
-      payer: { email: EMAIL, identification: CPF },
+      metodo: 'CARTAO_CREDITO',
+      parcelas: 3,
+      cartao: { titular: 'Cliente Teste', numero: '4111111111111111', mesValidade: '05', anoValidade: '2099', cvv: '123' },
+      salvarCartao: true,
+      titular: { cpf: '00000000000', cep: '89223005', numeroEndereco: '277', telefone: '11900000000' },
     };
-    expect(pagar).toHaveBeenCalledExactlyOnceWith(42, { ...dados, token: 'token-teste' });
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
-      'sem limite suficiente',
-    );
-    expect(nome.value).toBe('Cliente Teste');
-    expect(cpf.value).toBe('000.000.000-00');
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(PEDIDO, dados);
+    expect(pagina.querySelector('[role="alert"]')?.textContent).toContain('Cartão sem saldo.');
+    expect(campo('#nome-cartao').value).toBe('Cliente Teste');
+    expect(campo('#cpf-cartao').value).toBe('000.000.000-00');
     expect(aprovado).not.toHaveBeenCalled();
 
     await fixture.componentInstance.pagar(obterPedido);
-    expect(pagar).toHaveBeenNthCalledWith(2, 42, { ...dados, token: 'novo-token' });
-    expect(criarCampo).toHaveBeenCalledTimes(3);
-    expect(criarStatus).not.toHaveBeenCalled();
-    expect(aprovado).toHaveBeenCalledExactlyOnceWith(42);
-    fixture.destroy();
-    expect(desmontarCampo).toHaveBeenCalledTimes(3);
+    expect(pagarCheckout).toHaveBeenNthCalledWith(2, PEDIDO, dados);
+    expect(aprovado).toHaveBeenCalledExactlyOnceWith(PEDIDO);
   });
 
-  it('exige CPF no boleto e o envia sem token de cartão', async () => {
-    await montar(METODO_PAGAMENTO.BOLETO);
+  it('pede o telefone quando falta no perfil e só abre o pedido com os dados completos', async () => {
+    perfil.mockReturnValue(of({ ...PERFIL, telefone: null }));
+    montar(METODO_PAGAMENTO.CARTAO);
+    preencherCartao();
     const obter = vi.fn(obterPedido);
     await fixture.componentInstance.pagar(obter);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
-      'CPF com 11 dígitos',
-    );
+    expect(pagina.querySelector('[role="alert"]')?.textContent).toContain('telefone');
     expect(obter).not.toHaveBeenCalled();
-    expect(pagar).not.toHaveBeenCalled();
+    expect(pagarCheckout).not.toHaveBeenCalled();
 
-    preencher('#cpf-boleto', '000.000.000-00');
-    pagar.mockReturnValue(of(APROVADO));
+    const telefone = preencher('#telefone-cartao', '11911112222');
+    expect(telefone.value).toBe('(11) 91111-2222');
+    pagarCheckout.mockReturnValue(of(APROVADO));
     await fixture.componentInstance.pagar(obter);
-    expect(pagar).toHaveBeenCalledExactlyOnceWith(42, {
-      paymentMethodId: 'bolbradesco',
-      payer: { email: EMAIL, identification: CPF },
-    });
-    expect(carregarSdk).not.toHaveBeenCalled();
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(
+      PEDIDO,
+      expect.objectContaining({
+        salvarCartao: false,
+        titular: { cpf: '12345678909', cep: '89223005', numeroEndereco: '277', telefone: '11911112222' },
+      }),
+    );
   });
 
-  it.each([METODO_PAGAMENTO.PIX, METODO_PAGAMENTO.BOLETO])(
-    'exibe o resultado do método %s e acompanha até aprovar',
-    async (metodo) => {
-      await montar(metodo);
-      vi.useFakeTimers();
-      if (metodo === METODO_PAGAMENTO.BOLETO) preencher('#cpf-boleto', '000.000.000-00');
-      pagar.mockReturnValue(of(PENDENTE));
-      sincronizar
-        .mockReturnValueOnce(of(PENDENTE))
-        .mockReturnValueOnce(throwError(() => new Error('Falha temporária')))
-        .mockReturnValueOnce(of(APROVADO));
-      const aprovado = vi.fn();
-      fixture.componentInstance.aprovado.subscribe(aprovado);
-
-      await fixture.componentInstance.pagar(obterPedido);
-      expect(fixture.componentInstance.aguardando()).toBe(true);
-      expect(criarStatus).toHaveBeenCalledExactlyOnceWith(
-        'statusScreen',
-        'status-pagamento',
-        expect.objectContaining({ initialization: { paymentId: '123' } }),
-      );
-      await fixture.componentInstance.pagar(obterPedido);
-      expect(pagar).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(4999);
-      expect(sincronizar).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(1);
-      expect(sincronizar).toHaveBeenCalledExactlyOnceWith(42, '123');
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(aprovado).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(15000);
-      expect(sincronizar).toHaveBeenCalledTimes(3);
-      expect(aprovado).toHaveBeenCalledExactlyOnceWith(42);
-      expect(desmontarStatus).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('reabre a mesma tela e permite pagar o mesmo pedido se o Pix deixa de estar pendente', async () => {
-    await montar(METODO_PAGAMENTO.PIX);
+  it('exibe a imagem e o código Pix, mantém a consulta após falha temporária e emite a aprovação', async () => {
+    montar(METODO_PAGAMENTO.PIX);
     vi.useFakeTimers();
-    pagar.mockReturnValueOnce(of(PENDENTE)).mockReturnValueOnce(of(APROVADO));
-    sincronizar.mockReturnValue(of({ status: { nome: 'RECUSADO' } }));
+    pagarCheckout.mockReturnValue(of(PENDENTE));
+    sincronizarPagamento
+      .mockReturnValueOnce(of(PENDENTE))
+      .mockReturnValueOnce(throwError(() => new Error('Falha temporária')))
+      .mockReturnValueOnce(of(APROVADO));
+    const aprovado = vi.fn();
+    fixture.componentInstance.aprovado.subscribe(aprovado);
+
+    await fixture.componentInstance.pagar(obterPedido);
+    fixture.detectChanges();
+    expect(perfil).not.toHaveBeenCalled();
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(PEDIDO, { metodo: 'PIX' });
+    expect(fixture.componentInstance.aguardando()).toBe(true);
+    expect(pagina.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,cGl4');
+    expect(pagina.querySelector('textarea')?.value).toBe('pix-copia-e-cola');
+    expect(botao('Simular pagamento')).toBeUndefined();
+    expect(botao('Copiar código Pix')).toBeDefined();
+    await fixture.componentInstance.pagar(obterPedido);
+    expect(pagarCheckout).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(sincronizarPagamento).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sincronizarPagamento).toHaveBeenCalledExactlyOnceWith(PEDIDO, 'pay_teste');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(aprovado).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(sincronizarPagamento).toHaveBeenCalledTimes(3);
+    expect(aprovado).toHaveBeenCalledExactlyOnceWith(PEDIDO);
+  });
+
+  it('simula o Pix em dev e encerra o acompanhamento ao receber a aprovação', async () => {
+    montar(METODO_PAGAMENTO.PIX, true);
+    vi.useFakeTimers();
+    pagarCheckout.mockReturnValue(of(PENDENTE));
+    simularPix.mockReturnValue(of(APROVADO));
+    const aprovado = vi.fn();
+    fixture.componentInstance.aprovado.subscribe(aprovado);
+    expect(botao('Simular pagamento')).toBeUndefined();
+
+    await fixture.componentInstance.pagar(obterPedido);
+    fixture.detectChanges();
+    botao('Simular pagamento')!.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(simularPix).toHaveBeenCalledExactlyOnceWith(PEDIDO);
+    expect(aprovado).toHaveBeenCalledExactlyOnceWith(PEDIDO);
+    expect(pagina.querySelector('textarea')).toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sincronizarPagamento).not.toHaveBeenCalled();
+  });
+
+  it('libera uma nova tentativa no mesmo pedido quando o Pix deixa de estar pendente', async () => {
+    montar(METODO_PAGAMENTO.PIX);
+    vi.useFakeTimers();
+    pagarCheckout.mockReturnValueOnce(of(PENDENTE)).mockReturnValueOnce(of(APROVADO));
+    sincronizarPagamento.mockReturnValue(of({ status: { nome: 'RECUSADO' } }));
     await fixture.componentInstance.pagar(obterPedido);
     await vi.advanceTimersByTimeAsync(5000);
     expect(fixture.componentInstance.aguardando()).toBe(false);
-    expect(desmontarStatus).toHaveBeenCalledTimes(1);
 
     await fixture.componentInstance.pagar(obterPedido);
-    const dados = { paymentMethodId: 'pix', payer: { email: EMAIL } };
-    expect(pagar.mock.calls).toEqual([
-      [42, dados],
-      [42, dados],
+    expect(pagarCheckout.mock.calls).toEqual([
+      [PEDIDO, { metodo: 'PIX' }],
+      [PEDIDO, { metodo: 'PIX' }],
     ]);
   });
 
-  it('cancela a consulta e desmonta o Status Screen inicializado depois da destruição', async () => {
-    await montar(METODO_PAGAMENTO.PIX);
+  it('cancela a consulta ao sair do formulário com Pix pendente', async () => {
+    montar(METODO_PAGAMENTO.PIX);
     vi.useFakeTimers();
-    let concluir!: () => void;
-    const status = new Promise<{ unmount: typeof desmontarStatus }>((resolve) => {
-      concluir = () => resolve({ unmount: desmontarStatus });
-    });
-    criarStatus.mockReturnValueOnce(status);
-    pagar.mockReturnValue(of(PENDENTE));
+    pagarCheckout.mockReturnValue(of(PENDENTE));
 
     await fixture.componentInstance.pagar(obterPedido);
-    expect(criarStatus).toHaveBeenCalledTimes(1);
     fixture.destroy();
-    concluir();
-    await status;
     await vi.advanceTimersByTimeAsync(5000);
-    expect(sincronizar).not.toHaveBeenCalled();
-    expect(desmontarStatus).toHaveBeenCalledTimes(1);
+
+    expect(sincronizarPagamento).not.toHaveBeenCalled();
   });
 });
