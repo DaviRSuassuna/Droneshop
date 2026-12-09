@@ -1,21 +1,23 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  Component, DestroyRef, computed, effect, inject, input, model, output, signal, untracked,
+  Component, DestroyRef, computed, effect, inject, input, linkedSignal, model, output, signal, untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subscription, catchError, exhaustMap, firstValueFrom, timer } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { PerfilCliente, TIPO_PESSOA } from '../../../core/models/cliente.model';
-import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
+import { CartaoSalvo, METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { PagamentoCheckoutRequest } from '../../../core/models/pagamento-checkout.model';
 import { EnderecoPedido } from '../../../core/models/pedido.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
+import { ContaService } from '../../../core/services/conta.service';
 import { aplicarMascara, somenteDigitos } from '../../../core/utils/documentos';
 import { reais } from '../../../core/utils/moeda';
 import { opcoesParcelas, reaisInteiro } from '../../../core/utils/pagamento';
+import { InclinacaoCartaoDirective } from '../../../shared/directives/inclinacao-cartao.directive';
 
 const BANDEIRAS: ReadonlyArray<{ prefixo: RegExp; nome: string }> = [
   { prefixo: /^4/, nome: 'Visa' },
@@ -39,7 +41,7 @@ interface PagamentoPendente {
 
 @Component({
   selector: 'app-formulario-pagamento',
-  imports: [RouterLink],
+  imports: [RouterLink, InclinacaoCartaoDirective],
   templateUrl: './formulario-pagamento.html',
   styleUrl: './formulario-pagamento.scss',
 })
@@ -53,8 +55,10 @@ export class FormularioPagamento {
 
   private readonly clientes = inject(ClienteService);
   private readonly pedidos = inject(ContaPedidoService);
+  private readonly conta = inject(ContaService);
   private readonly destroyRef = inject(DestroyRef);
   private acompanhamento?: Subscription;
+  private consultouCartoes = false;
   private readonly aprovadoEmitido = signal(false);
   private readonly pendente = signal<PagamentoPendente | null>(null);
   private readonly cpfEditado = signal<string | null>(null);
@@ -67,6 +71,9 @@ export class FormularioPagamento {
   protected readonly reais = reais;
   protected readonly permiteSimularPix = environment.simularPix;
   protected readonly erro = signal<string | null>(null);
+  protected readonly cartoes = signal<CartaoSalvo[] | null>(null);
+  protected readonly erroCartoes = signal(false);
+  protected readonly idCartaoSalvo = linkedSignal(() => this.cartoes()?.find((c) => c.padrao)?.id ?? null);
   protected readonly perfil = signal<PerfilCliente | null>(null);
   protected readonly carregandoPerfil = signal(false);
   protected readonly numero = signal('');
@@ -100,8 +107,28 @@ export class FormularioPagamento {
     effect(() => {
       const metodo = this.metodo();
       this.erro.set(null);
-      if (metodo === METODO_PAGAMENTO.CARTAO) untracked(() => this.carregarPerfil());
+      if (metodo === METODO_PAGAMENTO.CARTAO && !this.consultouCartoes) {
+        this.consultouCartoes = true;
+        this.conta.cartoes().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: (cartoes) => this.cartoes.set(cartoes),
+          error: () => {
+            this.erroCartoes.set(true);
+            this.cartoes.set([]);
+          },
+        });
+      }
     });
+    effect(() => {
+      if (this.metodo() === METODO_PAGAMENTO.CARTAO && this.cartoes() !== null && this.idCartaoSalvo() === null) {
+        untracked(() => this.carregarPerfil());
+      }
+    });
+  }
+
+  protected escolherCartao(id: number | null): void {
+    this.erro.set(null);
+    this.idCartaoSalvo.set(id);
+    if (id !== null) this.limparCartao();
   }
 
   private carregarPerfil(): void {
@@ -225,7 +252,11 @@ export class FormularioPagamento {
 
   private prepararPagamento(): PagamentoCheckoutRequest | null {
     if (this.metodo() === METODO_PAGAMENTO.PIX) return { metodo: 'PIX' };
-    if (this.metodo() !== METODO_PAGAMENTO.CARTAO) return null;
+    if (this.metodo() !== METODO_PAGAMENTO.CARTAO || this.cartoes() === null) return null;
+    const idCartaoSalvo = this.idCartaoSalvo();
+    if (idCartaoSalvo !== null) {
+      return { metodo: 'CARTAO_CREDITO', parcelas: this.parcelas(), idCartaoSalvo };
+    }
     if (!this.perfil()) {
       this.carregarPerfil();
       return null;

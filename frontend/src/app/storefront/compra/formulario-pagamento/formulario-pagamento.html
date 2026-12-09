@@ -1,6 +1,43 @@
 @if (!aguardando()) {
   @if (metodo() === METODO.CARTAO) {
-    @if (perfil()) {
+    @if (cartoes() === null) {
+      <p class="formnote" role="status">Carregando cartões salvos…</p>
+    } @else if (erroCartoes()) {
+      <p class="formnote" role="status">Não foi possível carregar os cartões salvos.</p>
+    }
+    @if (cartoes()?.length) {
+      <fieldset class="pgbox escolha-cartao" [disabled]="enviando()">
+        <legend>Cartões salvos</legend>
+        <div class="cartoes-salvos">
+          @for (cartao of cartoes(); track cartao.id; let i = $index) {
+            <label class="opcao-cartao" appInclinacaoCartao>
+              <input type="radio" name="cartao-checkout" [checked]="idCartaoSalvo() === cartao.id"
+                [attr.aria-label]="(cartao.bandeira ?? 'Cartão') + ' final ' + cartao.ultimosDigitos +
+                  ', validade ' + cartao.validade + (cartao.padrao ? ', padrão' : '')"
+                (change)="escolherCartao(cartao.id)" />
+              <span class="cc" [class.alt]="i % 2 === 1" aria-hidden="true">
+                <span class="cctop">
+                  <span class="chipc"></span>
+                  @if (cartao.padrao) { <span class="chip">PADRÃO</span> }
+                </span>
+                <span class="n">•••• •••• •••• {{ cartao.ultimosDigitos }}</span>
+                <span class="b">
+                  <span>VALIDADE {{ cartao.validade }}</span>
+                  <span class="brand">{{ (cartao.bandeira ?? 'cartão').toUpperCase() }}</span>
+                </span>
+                <span class="cartao-brilho"></span>
+              </span>
+            </label>
+          }
+        </div>
+        <label class="outro-cartao">
+          <input type="radio" name="cartao-checkout" [checked]="idCartaoSalvo() === null"
+            (change)="escolherCartao(null)" />
+          Usar outro cartão
+        </label>
+      </fieldset>
+    }
+    @if (idCartaoSalvo() === null && perfil()) {
       <div class="fg pgbox" [inert]="enviando()">
         <div class="f numero">
           <label for="numero-cartao">Número do cartão <span class="req">*</span></label>
@@ -39,23 +76,25 @@
               (input)="formatarTelefone(telefoneInput)" />
           </div>
         }
-        <div class="f w6">
-          <label for="parc">Parcelamento <span class="req">*</span></label>
-          <select #selectParcelas id="parc" [disabled]="idPedido() !== null"
-            (change)="parcelas.set(+selectParcelas.value)">
-            @for (opcao of opcoes(); track opcao.n) {
-              <option [value]="opcao.n" [selected]="opcao.n === parcelas()">{{ opcao.rotulo }}</option>
-            }
-          </select>
-        </div>
         <label class="check">
           <input #salvarInput class="ck" type="checkbox" [checked]="salvarCartao()"
             (change)="salvarCartao.set(salvarInput.checked)" />
           Salvar cartão
         </label>
       </div>
-    } @else if (carregandoPerfil()) {
+    } @else if (idCartaoSalvo() === null && carregandoPerfil()) {
       <p class="formnote" role="status">Carregando dados do titular…</p>
+    }
+    @if (idCartaoSalvo() !== null || perfil()) {
+      <div class="f pgbox">
+        <label for="parc">Parcelamento <span class="req">*</span></label>
+        <select #selectParcelas id="parc" [disabled]="enviando() || idPedido() !== null"
+          (change)="parcelas.set(+selectParcelas.value)">
+          @for (opcao of opcoes(); track opcao.n) {
+            <option [value]="opcao.n" [selected]="opcao.n === parcelas()">{{ opcao.rotulo }}</option>
+          }
+        </select>
+      </div>
     }
   } @else if (metodo() === METODO.PIX) {
     <div class="panel pgbox">

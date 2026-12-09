@@ -13,6 +13,7 @@ import { ClienteService } from '../../../core/services/cliente.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
+import { ContaService } from '../../../core/services/conta.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
 import { Checkout } from './checkout';
 
@@ -48,6 +49,7 @@ describe('Checkout', () => {
         { provide: CarrinhoService, useValue: { reservar: () => of(null), esquecer } },
         { provide: CheckoutService, useValue: { confirmar: confirmarPedido } },
         { provide: ContaPedidoService, useValue: { pagarCheckout } },
+        { provide: ContaService, useValue: { cartoes: () => of([]) } },
         { provide: EnderecoClienteService, useValue: { listar: () => EMPTY } },
       ],
     });

@@ -16,6 +16,57 @@
   margin: 6px 0 0;
 }
 
+.escolha-cartao {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cartoes-salvos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 12px;
+  margin-block: 12px;
+}
+
+.opcao-cartao {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.opcao-cartao .cc {
+  width: 100%;
+  color: var(--ink);
+  container-type: inline-size;
+}
+
+.opcao-cartao .n {
+  font-size: min(17px, 7cqi);
+}
+
+.opcao-cartao input:checked + .cc {
+  border-color: var(--amber);
+}
+
+.escolha-cartao input {
+  accent-color: var(--amber);
+}
+
+.cctop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.outro-cartao {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+
 .fg.pgbox {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }

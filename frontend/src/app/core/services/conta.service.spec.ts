@@ -23,10 +23,10 @@ describe('ContaService', () => {
     service.cartoes().subscribe();
     expect(http.expectOne(`${api}/conta/cartoes`).request.method).toBe('GET');
     const c = {
-      tokenGateway: 'card_tok',
-      ultimosDigitos: '4242',
-      bandeira: 'visa',
-      validade: '12/30',
+      cartao: {
+        titular: 'Cliente Teste', numero: '4111111111111111', mesValidade: '12', anoValidade: '2099', cvv: '123',
+      },
+      titular: { cpf: '12345678909', cep: '89223005', numeroEndereco: '277', telefone: '11900000000' },
     };
     service.salvarCartao(c).subscribe();
     const post = http.expectOne(`${api}/conta/cartoes`);

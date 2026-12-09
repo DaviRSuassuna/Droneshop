@@ -6,10 +6,15 @@ import { environment } from '../../../../environments/environment';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
+import { ContaService } from '../../../core/services/conta.service';
 import { FormularioPagamento } from './formulario-pagamento';
 
 const PEDIDO = 42;
 const PERFIL = { tipoPessoa: { id: 1 }, documento: '12345678909', telefone: '11900000000' };
+const CARTOES = [
+  { id: 7, ultimosDigitos: '4417', bandeira: 'Visa', validade: '09/29', padrao: true },
+  { id: 8, ultimosDigitos: '8032', bandeira: 'Mastercard', validade: '03/28', padrao: false },
+];
 const PENDENTE = {
   status: { nome: 'PENDENTE' },
   idPagamentoGateway: 'pay_teste',
@@ -23,6 +28,7 @@ describe('FormularioPagamento', () => {
   let fixture: ComponentFixture<FormularioPagamento>;
   let pagina: HTMLElement;
   const perfil = vi.fn();
+  const cartoes = vi.fn();
   const pagarCheckout = vi.fn();
   const sincronizarPagamento = vi.fn();
   const simularPix = vi.fn();
@@ -30,10 +36,12 @@ describe('FormularioPagamento', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     perfil.mockReturnValue(of(PERFIL));
+    cartoes.mockReturnValue(of([]));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: ClienteService, useValue: { perfil } },
+        { provide: ContaService, useValue: { cartoes } },
         { provide: ContaPedidoService, useValue: { pagarCheckout, sincronizarPagamento, simularPix } },
       ],
     });
@@ -148,6 +156,42 @@ describe('FormularioPagamento', () => {
     );
   });
 
+  it('mostra os cartões salvos e paga com o ID escolhido sem pedir CVV', async () => {
+    cartoes.mockReturnValue(of(CARTOES));
+    pagarCheckout.mockReturnValue(of(APROVADO));
+    montar(METODO_PAGAMENTO.CARTAO);
+
+    expect(cartoes).toHaveBeenCalledTimes(1);
+    expect(perfil).not.toHaveBeenCalled();
+    expect(pagina.textContent).toContain('•••• •••• •••• 4417');
+    expect(pagina.textContent).toContain('VALIDADE 03/28');
+    expect(campo('input[aria-label*="4417"]').checked).toBe(true);
+    campo('input[aria-label*="8032"]').click();
+    fixture.detectChanges();
+    expect(campo('#cvv-cartao')).toBeNull();
+    expect(campo('#cpf-cartao')).toBeNull();
+    expect(pagina.querySelector<HTMLSelectElement>('#parc')?.value).toBe('3');
+
+    await fixture.componentInstance.pagar(obterPedido);
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(PEDIDO, {
+      metodo: 'CARTAO_CREDITO', parcelas: 3, idCartaoSalvo: 8,
+    });
+  });
+
+  it('exibe os campos de cartão novo ao escolher usar outro cartão', () => {
+    cartoes.mockReturnValue(of(CARTOES));
+    montar(METODO_PAGAMENTO.CARTAO);
+
+    expect(campo('#numero-cartao')).toBeNull();
+    campo('.outro-cartao input').click();
+    fixture.detectChanges();
+
+    expect(perfil).toHaveBeenCalledTimes(1);
+    expect(campo('#numero-cartao')).not.toBeNull();
+    expect(campo('#cvv-cartao')).not.toBeNull();
+    expect(campo('#cpf-cartao').value).toBe('123.456.789-09');
+  });
+
   it('exibe a imagem e o código Pix, mantém a consulta após falha temporária e emite a aprovação', async () => {
     montar(METODO_PAGAMENTO.PIX);
     vi.useFakeTimers();
@@ -162,6 +206,7 @@ describe('FormularioPagamento', () => {
     await fixture.componentInstance.pagar(obterPedido);
     fixture.detectChanges();
     expect(perfil).not.toHaveBeenCalled();
+    expect(cartoes).not.toHaveBeenCalled();
     expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(PEDIDO, { metodo: 'PIX' });
     expect(fixture.componentInstance.aguardando()).toBe(true);
     expect(pagina.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,cGl4');

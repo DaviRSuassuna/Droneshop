@@ -1,0 +1,51 @@
+@media (prefers-reduced-motion: no-preference) {
+  :root.loja {
+    .cartao-inclinavel .cc {
+      transform: perspective(1100px) rotateX(0deg) rotateY(0deg) scale(1);
+      transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .cartao-inclinavel.inclinado .cc {
+      transform: perspective(1100px) rotateX(var(--cartao-rx)) rotateY(var(--cartao-ry)) scale(1.03);
+      transition-duration: 0.15s;
+    }
+
+    .cartao-inclinavel .cc::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+      background: radial-gradient(
+        360px circle at var(--cartao-x, 50%) var(--cartao-y, 50%),
+        rgb(255 255 255 / 12%),
+        transparent 50%
+      );
+    }
+
+    .cartao-inclinavel.inclinado .cc::before {
+      opacity: 1;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      .cartao-inclinavel {
+        touch-action: pan-y;
+      }
+
+      .cartao-inclinavel .cartao-brilho {
+        position: absolute;
+        inset: -20%;
+        pointer-events: none;
+        background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 10%) 50%, transparent 60%);
+        animation: cartao-brilho 5s ease-in-out 1s infinite backwards;
+      }
+    }
+  }
+}
+
+@keyframes cartao-brilho {
+  0%, 70% { transform: translateX(-70%); }
+  100% { transform: translateX(70%); }
+}

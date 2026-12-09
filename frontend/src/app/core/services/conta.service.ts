@@ -8,6 +8,7 @@ import {
   ListaCompartilhada,
   MoverParaCarrinho,
 } from '../models/compra.model';
+import { CartaoCheckout, TitularCheckout } from '../models/pagamento-checkout.model';
 
 export interface Termo {
   tipo: string;
@@ -34,13 +35,8 @@ export class ContaService {
     return this.http.get<CartaoSalvo[]>(`${this.api}/conta/cartoes`);
   }
 
-  salvarCartao(c: {
-    tokenGateway: string;
-    ultimosDigitos: string;
-    bandeira: string;
-    validade: string;
-  }): Observable<CartaoSalvo> {
-    return this.http.post<CartaoSalvo>(`${this.api}/conta/cartoes`, c);
+  salvarCartao(dados: { cartao: CartaoCheckout; titular: TitularCheckout }): Observable<CartaoSalvo> {
+    return this.http.post<CartaoSalvo>(`${this.api}/conta/cartoes`, dados);
   }
 
   excluirCartao(id: number): Observable<void> {

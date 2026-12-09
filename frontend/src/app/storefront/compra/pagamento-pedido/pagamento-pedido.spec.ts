@@ -7,6 +7,7 @@ import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
+import { ContaService } from '../../../core/services/conta.service';
 import { FormularioPagamento } from '../formulario-pagamento/formulario-pagamento';
 import { PagamentoPedido } from './pagamento-pedido';
 
@@ -51,6 +52,7 @@ describe('PagamentoPedido', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '42' })) } },
         { provide: ContaPedidoService, useValue: { buscar, pagarCheckout } },
+        { provide: ContaService, useValue: { cartoes: () => of([]) } },
         { provide: ClienteService, useValue: { perfil } },
       ],
     });
