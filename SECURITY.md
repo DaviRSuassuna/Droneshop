@@ -10,7 +10,7 @@ Checklist usado na revisão de pull requests (por pessoas e por agentes, ver `AG
 
 ### Segredos e configuração
 
-- Nenhum segredo no repositório: chave JWT, senha de banco de produção, token de API (Mercado Pago, Resend, Google, agregador de frete), chave do armazenamento S3 ou `GH_TOKEN`. Em produção, tudo vem de variável de ambiente (`JWT_PUBLIC_KEY`, `JWT_PRIVATE_KEY`, `QUARKUS_DATASOURCE_*`, `AERIA_S3_*`).
+- Segredos ficam em variáveis de ambiente. Isso inclui chaves JWT (`JWT_PUBLIC_KEY`, `JWT_PRIVATE_KEY`), senha do banco (`QUARKUS_DATASOURCE_*`), tokens do Asaas (`AERIA_ASAAS_TOKEN`, `AERIA_ASAAS_WEBHOOK_TOKEN`), Resend, Google e agregador de frete, chaves do armazenamento S3 (`AERIA_S3_*`) e `GH_TOKEN`.
 - O usuário e a senha padrão do RustFS só valem no `compose.yaml` de desenvolvimento.
 - Valores fixos em `application.properties` só nos perfis `%dev` e `%test`.
 - Chaves de desenvolvimento ficam em `target/` e não são versionadas.
@@ -39,7 +39,9 @@ Checklist usado na revisão de pull requests (por pessoas e por agentes, ver `AG
 
 ### Pagamento e dados pessoais
 
-- Cartão só como token do Mercado Pago: número, validade e CVV nunca passam pelo backend nem são gravados.
+- O backend recebe número e CVV em trânsito, repassa ao Asaas e descarta. É proibido gravar esses dados ou registrar em log o corpo das requisições de pagamento e de cadastro de cartão.
+- Para cartões salvos, o banco guarda apenas o token do Asaas, a bandeira, os quatro últimos dígitos e a validade como dados do cartão.
+- `POST /webhooks/asaas` exige o header `asaas-access-token` com o valor de `AERIA_ASAAS_WEBHOOK_TOKEN`. O backend consulta o pagamento no Asaas antes de aplicar o status.
 - Dados pessoais seguem a LGPD (#46): exportação e exclusão a pedido do titular, consentimento registrado com versão.
 - Massa de teste, carga de dados e protótipo usam só dados fictícios.
 

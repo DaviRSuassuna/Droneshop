@@ -2,7 +2,7 @@
 
 E-commerce de drones e acessórios, com **loja** (storefront) para o cliente pesquisar, comparar e comprar, e **painel administrativo** para a operação cadastrar catálogo, controlar estoque, processar pedidos, tratar devoluções e atender clientes.
 
-> Projeto de estudo, não uma operação comercial. O escopo funcional e o modelo de dados são completos, mas pagamento roda em **sandbox** (Mercado Pago) e a NF-e é **simulada**. O e-mail é a única integração com envio real.
+> Projeto de estudo. O pagamento roda no **sandbox do Asaas** e a NF-e é **simulada**. O e-mail é a única integração com envio real.
 
 Drone não é um produto de varejo comum: tem alto valor unitário, ficha técnica extensa, garantia relevante e, em parte dos modelos, registro na ANAC. Por isso o projeto prevê rastreio por número de série, catálogo com especificações comparáveis e um pós-venda mais exigente.
 
@@ -14,7 +14,7 @@ Drone não é um produto de varejo comum: tem alto valor unitário, ficha técni
 | Identidade | Keycloak 26 (OAuth 2.0 / OpenID Connect), intermediado pela API: o Angular só fala com `/auth/*` |
 | Banco | PostgreSQL 16 (via Docker Compose) |
 | Frontend | Angular 22 (standalone components, lazy loading), TypeScript, SCSS, Vitest |
-| Integrações | ViaCEP (consulta de CEP) · previstas: armazenamento S3 com RustFS (D42), Mercado Pago sandbox, Resend, agregador de frete |
+| Integrações | ViaCEP (consulta de CEP) · Asaas sandbox (pagamento, D61) · previstas: armazenamento S3 com RustFS (D42), Resend, agregador de frete |
 | Documentação | PlantUML (diagramas de classes), PRD em Markdown |
 
 ## Estrutura do repositório

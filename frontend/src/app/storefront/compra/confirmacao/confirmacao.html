@@ -13,7 +13,7 @@
           @if (pago()) {
             <p>O pedido segue para separação.</p>
           } @else if (statusPagamento() === 'PENDENTE' && !faturamento()) {
-            <p>Aguardamos a confirmação do Mercado Pago para separar o pedido.</p>
+            <p>Aguardamos a confirmação do Asaas para separar o pedido.</p>
           } @else if (statusPagamento() === 'RECUSADO' || !statusPagamento()) {
             <p>
               Tente novamente em <a class="tlink" routerLink="/conta/pedidos">Meus pedidos</a>.

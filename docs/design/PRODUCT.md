@@ -21,7 +21,7 @@ Loja de drones e acessórios. Drone é bem de alto valor, com ficha técnica ext
 
 ## Contexto
 
-Projeto de estudo, não operação comercial real. Pagamento em sandbox (Mercado Pago) e NF-e simulada; e-mail é envio real. Por isso o protótipo e o site publicado usam só dados fictícios.
+Projeto de estudo. O pagamento usa o sandbox do Asaas, a NF-e é simulada e o e-mail tem envio real. O protótipo e o site publicado usam só dados fictícios.
 
 ## Princípios
 

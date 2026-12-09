@@ -105,8 +105,9 @@ services:
       AERIA_S3_REGION: ${AERIA_S3_REGION:-us-east-1}
       AERIA_S3_ACCESS_KEY: ${AERIA_S3_ACCESS_KEY:?Execute deploy/scripts/setup-vps.sh}
       AERIA_S3_SECRET_KEY: ${AERIA_S3_SECRET_KEY:?Execute deploy/scripts/setup-vps.sh}
-      AERIA_MERCADOPAGO_URL: ${AERIA_MERCADOPAGO_URL:-https://api.mercadopago.com}
-      AERIA_MERCADOPAGO_TOKEN: ${AERIA_MERCADOPAGO_TOKEN:-}
+      AERIA_ASAAS_URL: ${AERIA_ASAAS_URL:-https://api-sandbox.asaas.com/v3}
+      AERIA_ASAAS_TOKEN: ${AERIA_ASAAS_TOKEN:-}
+      AERIA_ASAAS_WEBHOOK_TOKEN: ${AERIA_ASAAS_WEBHOOK_TOKEN:-}
       AERIA_FRETE_URL: ${AERIA_FRETE_URL:-https://sandbox.melhorenvio.com.br}
       AERIA_FRETE_TOKEN: ${AERIA_FRETE_TOKEN:-}
       AERIA_RESEND_URL: ${AERIA_RESEND_URL:-https://api.resend.com}
