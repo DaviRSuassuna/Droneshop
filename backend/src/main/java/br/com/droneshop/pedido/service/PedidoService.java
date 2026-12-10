@@ -1,5 +1,6 @@
 package br.com.droneshop.pedido.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import br.com.droneshop.pedido.dto.PedidoFiltro;
@@ -27,6 +28,8 @@ public interface PedidoService {
     void alterarStatus(long id, StatusPedidoRequestDTO dto, long idAutor);
     // ordem cronológica
     List<HistoricoStatusPedido> historico(long id);
+
+    int cancelarVencidos(LocalDateTime referencia);
 
     // mudança feita pelo sistema ou por integração (D11: sem autor); dispara StatusPedidoAlterado
     void mudarSemAutor(Pedido pedido, br.com.droneshop.pedido.model.StatusPedido novo, br.com.droneshop.model.OrigemRegistro origem, String observacao);

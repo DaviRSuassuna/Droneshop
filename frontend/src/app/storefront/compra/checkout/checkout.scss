@@ -1,14 +1,5 @@
 // Classes do protótipo 02 (two, steps, choices, sum, mbar) vêm do _loja.scss; aqui só o que
 // o protótipo faz com style inline.
-.pgbox {
-  margin-top: 18px;
-}
-.b5 {
-  font-weight: 500;
-}
-.pgbox .formnote {
-  margin: 6px 0 0;
-}
 .sum {
   margin-top: 14px;
   padding-top: 14px;
@@ -26,11 +17,8 @@
   white-space: normal;
   text-align: center;
 }
-.com-pagamento > aside {
-  min-width: 0;
-}
-@media (min-width: 801px) {
-  .two.com-pagamento {
-    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+@media (max-width: 640px) {
+  .btn.block.pagar {
+    display: none;
   }
 }

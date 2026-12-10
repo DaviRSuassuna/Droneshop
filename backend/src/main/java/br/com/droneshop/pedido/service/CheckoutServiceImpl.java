@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import br.com.droneshop.catalogo.model.EscopoPromocao;
 import br.com.droneshop.catalogo.model.Produto;
 import br.com.droneshop.catalogo.model.Promocao;
@@ -52,6 +54,9 @@ import jakarta.ws.rs.NotAuthorizedException;
 /** Fecha o carrinho em pedido PENDENTE: itens, endereço e entrega congelados (#26), descontos e cupom (#29). */
 @ApplicationScoped
 public class CheckoutServiceImpl implements CheckoutService {
+
+    @ConfigProperty(name = "aeria.pedido.prazo-pagamento-dias")
+    int prazoPagamentoDias;
 
     @Inject
     Event<PedidoCriado> pedidoCriado;
@@ -178,6 +183,10 @@ public class CheckoutServiceImpl implements CheckoutService {
             uso.setPedido(pedido);
             usosCupom.persist(uso);
         }
+        LocalDateTime expiraEm = pedido.getDataCadastro().plusDays(prazoPagamentoDias);
+        carrinho.getItens().stream().flatMap(item -> item.getReservas().stream())
+                .filter(reserva -> reserva.getStatus() == StatusReserva.ATIVA)
+                .forEach(reserva -> reserva.setExpiraEm(expiraEm));
         carrinho.setStatus(StatusCarrinho.CONVERTIDO);
         return pedido;
     }

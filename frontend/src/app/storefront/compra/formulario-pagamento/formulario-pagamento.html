@@ -1,0 +1,139 @@
+@if (!aguardando()) {
+  @if (metodo() === METODO.CARTAO) {
+    @if (cartoes() === null) {
+      <p class="formnote" role="status">Carregando cartões salvos…</p>
+    } @else if (erroCartoes()) {
+      <p class="formnote" role="status">Não foi possível carregar os cartões salvos.</p>
+    }
+    @if (cartoes()?.length) {
+      <fieldset class="pgbox escolha-cartao" [disabled]="enviando()">
+        <legend>Cartões salvos</legend>
+        <div class="cartoes-salvos">
+          @for (cartao of cartoes(); track cartao.id; let i = $index) {
+            <label class="opcao-cartao" appInclinacaoCartao>
+              <input type="radio" name="cartao-checkout" [checked]="idCartaoSalvo() === cartao.id"
+                [attr.aria-label]="(cartao.bandeira ?? 'Cartão') + ' final ' + cartao.ultimosDigitos +
+                  ', validade ' + cartao.validade + (cartao.padrao ? ', padrão' : '')"
+                (change)="escolherCartao(cartao.id)" />
+              <span class="cc" [class.alt]="i % 2 === 1" aria-hidden="true">
+                <span class="cctop">
+                  <span class="chipc"></span>
+                  @if (cartao.padrao) { <span class="chip">PADRÃO</span> }
+                </span>
+                <span class="n">•••• •••• •••• {{ cartao.ultimosDigitos }}</span>
+                <span class="b">
+                  <span>VALIDADE {{ cartao.validade }}</span>
+                  <span class="brand">{{ (cartao.bandeira ?? 'cartão').toUpperCase() }}</span>
+                </span>
+                <span class="cartao-brilho"></span>
+              </span>
+            </label>
+          }
+        </div>
+        <label class="outro-cartao">
+          <input type="radio" name="cartao-checkout" [checked]="idCartaoSalvo() === null"
+            (change)="escolherCartao(null)" />
+          Usar outro cartão
+        </label>
+      </fieldset>
+    }
+    @if (idCartaoSalvo() === null && perfil()) {
+      <div class="fg pgbox" [inert]="enviando()">
+        <div class="f numero">
+          <label for="numero-cartao">Número do cartão <span class="req">*</span></label>
+          <input #numeroInput id="numero-cartao" autocomplete="cc-number" inputmode="numeric"
+            placeholder="0000 0000 0000 0000" required [value]="numero()"
+            (input)="formatarNumero(numeroInput)" />
+          @if (bandeira(); as nomeBandeira) {
+            <span class="formnote" role="status">{{ nomeBandeira }}</span>
+          }
+        </div>
+        <div class="f curto">
+          <label for="validade-cartao">Validade <span class="req">*</span></label>
+          <input #validadeInput id="validade-cartao" autocomplete="cc-exp" inputmode="numeric"
+            placeholder="MM/AA" required [value]="validade()" (input)="formatarValidade(validadeInput)" />
+        </div>
+        <div class="f curto">
+          <label for="cvv-cartao">CVV <span class="req">*</span></label>
+          <input #cvvInput id="cvv-cartao" type="password" autocomplete="cc-csc" inputmode="numeric"
+            placeholder="123" required [value]="cvv()" (input)="formatarCvv(cvvInput)" />
+        </div>
+        <div class="f">
+          <label for="nome-cartao">Nome impresso no cartão <span class="req">*</span></label>
+          <input #nomeInput id="nome-cartao" autocomplete="cc-name" placeholder="Como está no cartão"
+            maxlength="150" required [value]="nome()" (input)="nome.set(nomeInput.value)" />
+        </div>
+        <div class="f">
+          <label for="cpf-cartao">CPF do titular <span class="req">*</span></label>
+          <input #cpfInput id="cpf-cartao" inputmode="numeric" placeholder="000.000.000-00"
+            required [value]="cpf()" (input)="formatarCpf(cpfInput)" />
+        </div>
+        @if (!telefonePerfil()) {
+          <div class="f w6">
+            <label for="telefone-cartao">Telefone do titular <span class="req">*</span></label>
+            <input #telefoneInput id="telefone-cartao" type="tel" autocomplete="tel-national"
+              placeholder="(00) 00000-0000" required [value]="telefone()"
+              (input)="formatarTelefone(telefoneInput)" />
+          </div>
+        }
+        <label class="check">
+          <input #salvarInput class="ck" type="checkbox" [checked]="salvarCartao()"
+            (change)="salvarCartao.set(salvarInput.checked)" />
+          Salvar cartão
+        </label>
+      </div>
+    } @else if (idCartaoSalvo() === null && carregandoPerfil()) {
+      <p class="formnote" role="status">Carregando dados do titular…</p>
+    }
+    @if (idCartaoSalvo() !== null || perfil()) {
+      <div class="f pgbox">
+        <label for="parc">Parcelamento <span class="req">*</span></label>
+        <select #selectParcelas id="parc" [disabled]="enviando() || idPedido() !== null"
+          (change)="parcelas.set(+selectParcelas.value)">
+          @for (opcao of opcoes(); track opcao.n) {
+            <option [value]="opcao.n" [selected]="opcao.n === parcelas()">{{ opcao.rotulo }}</option>
+          }
+        </select>
+      </div>
+    }
+  } @else if (metodo() === METODO.PIX) {
+    <div class="panel pgbox">
+      <b>Total no Pix: {{ reais(total()) }}</b>
+      <p class="formnote">O QR Code aparece depois de confirmar. Aprovação na hora.</p>
+    </div>
+  }
+}
+
+@if (erro(); as mensagem) {
+  <p class="erro" role="alert">{{ mensagem }}</p>
+  @if (idPedido() !== null && !aguardando()) {
+    <p class="formnote">
+      Seu pedido ficou em <a class="tlink" routerLink="/conta/pedidos">Meus pedidos</a>. Você pode
+      pagar depois em até 3 dias.
+    </p>
+  }
+}
+
+@if (aguardando()) {
+  <p class="formnote" role="status">Aguardando confirmação do pagamento.</p>
+  @if (pix(); as dados) {
+    <div class="pgbox pix">
+      <img class="qr-pix" [src]="'data:image/png;base64,' + dados.imagem" alt="QR Code para pagar com Pix" />
+      <div class="f">
+        <label for="codigo-pix">Pix copia e cola</label>
+        <textarea #codigoPix id="codigo-pix" readonly rows="3" [value]="dados.codigo"></textarea>
+      </div>
+      <div class="acoes-pix">
+        <button class="btn" type="button" (click)="copiarPix(codigoPix)">Copiar código Pix</button>
+        @if (permiteSimularPix) {
+          <button class="btn" type="button" [disabled]="simulandoPix()" (click)="simularPix()">
+            {{ simulandoPix() ? 'Simulando…' : 'Simular pagamento' }}
+          </button>
+        }
+      </div>
+      @if (avisoCopia(); as aviso) {
+        <p class="formnote" role="status">{{ aviso }}</p>
+      }
+    </div>
+  }
+}

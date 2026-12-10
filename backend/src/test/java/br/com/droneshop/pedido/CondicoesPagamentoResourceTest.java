@@ -89,7 +89,7 @@ class CondicoesPagamentoResourceTest {
         Fixtures.Cliente cli = Fixtures.novoCliente();
         long pedido = checkout(cli, Fixtures.criarAcessorio(1000.0, 5).id(), Fixtures.PIX, null)
                 .then().statusCode(200).extract().jsonPath().getLong("id");
-        Fixtures.pagarComCartao(cli, pedido, "tok_aprovado").then().statusCode(400)
-                .body("errors.field", hasItem("idMetodo"));
+        Fixtures.pagarComCartao(cli, pedido).then().statusCode(400)
+                .body("errors.field", hasItem("metodo"));
     }
 }

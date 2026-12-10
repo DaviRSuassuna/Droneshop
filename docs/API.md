@@ -22,7 +22,7 @@ As telas citadas são as do [protótipo](design/README.md).
 | Exclusão | excluir o que não existe responde 404 (D22) |
 | Rascunho | `RASCUNHO` (id 1) aceita campos vazios; obrigatórios só ao publicar (D21, D28) |
 | Rotinas | Rotinas agendadas também rodam por `POST /admin/rotinas/{nome}?referencia=` (D33) |
-| Integrações | Mercado Pago e agregador de frete têm REST Client com URL configurável; nos testes apontam para falsos em `src/test` (D34). O e-mail sai por SMTP (Gmail, D57) e nos testes cai na caixa falsa do Quarkus (`MockMailbox`) |
+| Integrações | Asaas e agregador de frete têm REST Client com URL configurável; nos testes apontam para falsos em `src/test` (D34). O e-mail sai por SMTP (Gmail, D57) e nos testes cai na caixa falsa do Quarkus (`MockMailbox`) |
 | Autenticação | Bearer JWT emitido pelo Keycloak (D56). Rotas administrativas exigem ADMINISTRATIVO (também concedido por ADMIN) e a permissão local do módulo. Rotas de conta exigem CLIENTE. Falhas de autenticação e autorização respondem 401 e 403 em Problem. |
 | Prefixos | cadastro do admin na raiz (`/marcas`); leitura pública da loja em `/loja`; dados do cliente logado em `/conta` |
 
@@ -151,25 +151,41 @@ O backend em produção usa `AERIA_KEYCLOAK_URL` para a URL do realm e `AERIA_KE
 | POST DELETE | `/carrinho/cupom` | Aplicar cupom | #25 | a fazer |
 | POST · CRUD | `/frete/cotacao` · `/admin/regras-frete` | Calcular frete (CEP + itens; agregador com fallback, D4) | #30 | a fazer |
 | POST | `/checkout` | Finalizar compra: cria o pedido a partir do carrinho reservado | #26, #29 | a fazer |
-| POST | `/pedidos/{id}/pagamentos` · `/webhooks/mercadopago` | pagar (sandbox, D2) e receber a confirmação | #27 | a fazer |
-| POST | `/pedidos/{id}/pagamentos/brick` | cliente dono envia os dados do Payment Brick e recebe o status da tentativa | #27 | entregue |
-| POST | `/pedidos/{id}/pagamentos/sincronizar` | cliente dono envia `{ idPagamentoGateway }`; consulta o Mercado Pago e devolve o pagamento atualizado | #27 | entregue |
-| GET POST DELETE · PATCH | `/conta/cartoes` · `/conta/cartoes/{id}` · `/conta/cartoes/{id}/padrao` | Meios de pagamento (token do gateway) | #28 | a fazer |
+| POST | `/pedidos/{id}/pagamentos/checkout` | Cliente dono paga com Pix ou crédito no Asaas sandbox | #27 | entregue |
+| POST | `/pedidos/{id}/pagamentos/simular-pix` | Cliente dono confirma o Pix pendente no sandbox. Habilitado no perfil `dev` | #27 | entregue |
+| POST | `/pedidos/{id}/pagamentos/sincronizar` | Cliente dono envia `{ idPagamentoGateway }`. A API consulta o Asaas e devolve o pagamento atualizado | #27 | entregue |
+| POST | `/webhooks/asaas` | Recebe notificação do Asaas com o header `asaas-access-token` | #27 | entregue |
+| GET POST · DELETE · PATCH | `/conta/cartoes` · `/conta/cartoes/{id}` · `/conta/cartoes/{id}/padrao` | Lista, cadastra, exclui e define o cartão padrão | #28 | entregue |
 | GET | `/conta/pedidos` · `/conta/pedidos/{id}` | Meus pedidos, Pedido confirmado | #29 | a fazer |
 
-### Pagamento via Brick (#27)
+### Pagamento via Asaas (#27)
 
-O corpo aceita `token`, `paymentMethodId` (obrigatório), `issuerId`, `installments` e
-`payer { email, identification { type, number } }`. O e-mail é obrigatório. O backend
-usa o valor total do pedido. O meio deve corresponder ao pedido: `pix` para Pix,
-`bolbradesco` ou outro `ticket` para boleto, e um meio de crédito com token e parcelas
-entre 1 e o limite do pedido para cartão.
+O checkout recebe `metodo` (`PIX` ou `CARTAO_CREDITO`), que deve corresponder ao método do pedido.
+A cobrança usa o total do pedido. Para crédito, envie `parcelas` entre 1 e o limite do pedido e
+informe um destes conjuntos de campos.
 
-A resposta 200 traz `status { id, nome }`, `idPagamentoGateway` e `detalheStatus` quando informado
-pelo gateway. Pix pode trazer `qrCode`, `qrCodeBase64` e `ticketUrl`. Boleto pode trazer
-`ticketUrl` e `codigoBarras`. Entradas inválidas retornam 400 com o campo em `errors[].field`,
-inclusive `idMetodo` para pedido sem método ou com faturamento PJ. Pedido inexistente
-ou de outro cliente retorna 404. Pedido fora de aguardo de pagamento retorna 409.
+- Cartão salvo com `idCartaoSalvo`.
+- Cartão novo com `cartao { titular, numero, mesValidade, anoValidade, cvv }` e
+  `titular { cpf, cep, numeroEndereco, telefone }`. Envie `salvarCartao: true` para salvar o token após a aprovação.
+
+A resposta 200 inclui `status { id, nome }` e, quando disponíveis, `idPagamentoGateway`,
+`detalheStatus` e `ticketUrl`. O Pix pendente inclui `qrCode` (copia e cola) e `qrCodeBase64`.
+Uma cobrança recusada pelo Asaas retorna 200 com status `RECUSADO` e omite `idPagamentoGateway`.
+Entradas inválidas retornam 400 com o campo em `errors[].field`. Pedido inexistente ou de outro cliente
+retorna 404. Pedido fora de aguardo retorna 409. Falha 5xx ao criar a cobrança retorna 502, sem reenvio automático.
+
+`POST /pedidos/{id}/pagamentos/simular-pix` dispensa corpo e devolve o pagamento atualizado.
+A rota retorna 404 com a simulação desabilitada e 409 quando o pedido carece de um Pix pendente.
+
+`POST /webhooks/asaas` usa `payment.id` do corpo para consultar o pagamento no gateway e aplicar
+o status. O header `asaas-access-token` deve corresponder a `AERIA_ASAAS_WEBHOOK_TOKEN`.
+A resposta é 401 se o token estiver ausente ou inválido.
+
+### Cadastro de cartão (#28)
+
+`POST /conta/cartoes` exige os mesmos objetos `cartao` e `titular` do checkout.
+O backend tokeniza o cartão no Asaas e devolve 200 com `id`, `ultimosDigitos`,
+`bandeira`, `validade` e `padrao`. Uma recusa na tokenização retorna 400 com `errors[].field = "cartao"`.
 
 ## Pós-venda e atendimento
 

@@ -10,7 +10,8 @@ import org.jboss.logging.Logger;
 import br.com.droneshop.exception.ConflitoException;
 import br.com.droneshop.exception.ServicoExternoIndisponivelException;
 import br.com.droneshop.exception.ValidationException;
-import br.com.droneshop.pagamento.client.MercadoPagoClient;
+import br.com.droneshop.pagamento.client.AsaasClient;
+import br.com.droneshop.pagamento.client.AsaasClient.NovoEstorno;
 import br.com.droneshop.pagamento.model.Estorno;
 import br.com.droneshop.pagamento.model.Pagamento;
 import br.com.droneshop.pagamento.model.StatusPagamento;
@@ -28,7 +29,7 @@ public class EstornoServiceImpl implements EstornoService {
 
     @Inject
     @RestClient
-    MercadoPagoClient gateway;
+    AsaasClient gateway;
 
     @Inject
     PagamentoService pagamentos;
@@ -49,9 +50,8 @@ public class EstornoServiceImpl implements EstornoService {
         if (v.signum() <= 0 || v.compareTo(resta) > 0)
             throw ValidationException.of("valor", "Informe um valor entre 0,01 e " + resta + " (back)");
 
-        MercadoPagoClient.EstornoGateway resposta;
         try {
-            resposta = gateway.estornar(p.getGatewayTransacaoId(), new MercadoPagoClient.NovoEstorno(v));
+            gateway.estornar(p.getGatewayTransacaoId(), new NovoEstorno(v));
         } catch (ProcessingException | WebApplicationException e) {
             LOG.errorf("Falha de integração no estorno do pagamento %d: %s", p.getId(), e.getMessage());
             throw new ServicoExternoIndisponivelException("O meio de pagamento está fora do ar. Tente de novo.", e);
@@ -60,7 +60,6 @@ public class EstornoServiceImpl implements EstornoService {
         e.setPagamento(p);
         e.setValor(v);
         e.setMotivo(motivo.trim());
-        e.setGatewayEstornoId(resposta == null ? null : resposta.id());
         estornos.persist(e);
         p.getEstornos().add(e);
         p.setStatus(v.compareTo(resta) == 0 ? StatusPagamento.ESTORNADO : StatusPagamento.ESTORNADO_PARCIAL);

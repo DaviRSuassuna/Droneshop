@@ -1,0 +1,120 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.pgbox {
+  margin-top: 18px;
+}
+
+.pgbox b {
+  font-weight: 500;
+}
+
+.pgbox .formnote {
+  margin: 6px 0 0;
+}
+
+.escolha-cartao {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cartoes-salvos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 12px;
+  margin-block: 12px;
+}
+
+.opcao-cartao {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.opcao-cartao .cc {
+  width: 100%;
+  color: var(--ink);
+  container-type: inline-size;
+}
+
+.opcao-cartao .n {
+  font-size: min(17px, 7cqi);
+}
+
+.opcao-cartao input:checked + .cc {
+  border-color: var(--amber);
+}
+
+.escolha-cartao input {
+  accent-color: var(--amber);
+}
+
+.cctop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.outro-cartao {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.fg.pgbox {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.f.numero {
+  grid-column: span 4;
+}
+
+.f.curto {
+  grid-column: span 1;
+}
+
+.fg.pgbox > .check {
+  grid-column: 1 / -1;
+}
+
+.pix {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.qr-pix {
+  width: min(100%, 14rem);
+  height: auto;
+  align-self: flex-start;
+}
+
+.acoes-pix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@container (max-width: 540px) {
+  .fg.pgbox {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fg.pgbox > .f {
+    grid-column: span 2;
+  }
+
+  .fg.pgbox > .f.curto {
+    grid-column: span 1;
+  }
+}
+
+.erro {
+  color: var(--warn);
+}

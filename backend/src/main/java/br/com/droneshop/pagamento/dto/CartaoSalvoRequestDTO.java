@@ -1,15 +1,11 @@
 package br.com.droneshop.pagamento.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import br.com.droneshop.pagamento.dto.PagamentoCheckoutRequestDTO.Cartao;
+import br.com.droneshop.pagamento.dto.PagamentoCheckoutRequestDTO.Titular;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 
-/**
- * numero só existe para recusar o corpo que traga o número completo (RN11).
- * Formato dos últimos dígitos e da validade: conferidos no CartaoSalvoService.
- */
 public record CartaoSalvoRequestDTO(
-        @NotBlank(message = "Informe o token do cartão (back)") String tokenGateway,
-        String ultimosDigitos,
-        String bandeira,
-        String validade,
-        String numero) {
+        @NotNull(message = "Informe o cartão (back)") @Valid Cartao cartao,
+        @NotNull(message = "Informe os dados do titular (back)") @Valid Titular titular) {
 }

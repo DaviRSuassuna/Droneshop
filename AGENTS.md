@@ -56,7 +56,7 @@ Confira em todo PR de backend:
 - Testes de API com RestAssured (`@QuarkusTest`), etiquetados com `@Tag("issue-N")`. As etiquetas em `backend/src/test/issues-entregues.txt` bloqueiam o merge.
 - Massa de dados só pela API, com `testes/Fixtures.java`; cada teste cria os próprios registros e não depende do total das tabelas.
 - Teste que foi afrouxado para passar (asserção removida, status trocado sem mudança no contrato) é bloqueante: a correção é no código.
-- Serviços externos usam os falsos de teste (`ViaCepFalso`, `MercadoPagoFalso`, `FreteFalso`, `GoogleFalso` e o `MockMailbox` do Quarkus para e-mail); nenhum teste depende da internet.
+- Serviços externos usam os falsos de teste (`ViaCepFalso`, `AsaasFalso`, `FreteFalso`, `GoogleFalso` e o `MockMailbox` do Quarkus para e-mail); nenhum teste depende da internet.
 
 ## Frontend
 

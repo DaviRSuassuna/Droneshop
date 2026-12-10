@@ -43,7 +43,7 @@ A ordem respeita a seção "Depende de" de cada issue. **Portão** é a única d
 | 6 | #25 | compra | [Aplicar cupom no carrinho](../issues/025.md) | |
 | 7 | #30 | pedido | [Frete híbrido: agregador + RegraFrete de fallback](../issues/030.md) | |
 | 8 | #26 | compra | [Checkout: endereço, entrega, pagamento e confirmação](../issues/026.md) | |
-| 9 | #27 | pagamento | [Pagamento via Mercado Pago sandbox com webhook](../issues/027.md) | |
+| 9 | #27 | pagamento | [Pagamento via Asaas sandbox com webhook](../issues/027.md) | |
 | 10 | #29 | pedido | [Criação do pedido no checkout com descontos e uso de cupom](../issues/029.md) | |
 | 11 | #28 | pagamento | [Cartões salvos por token do gateway](../issues/028.md) | |
 | 12 | #31 | pedido | [Rastreio da entrega com eventos](../issues/031.md) | |

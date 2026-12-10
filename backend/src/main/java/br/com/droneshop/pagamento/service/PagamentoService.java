@@ -2,17 +2,16 @@ package br.com.droneshop.pagamento.service;
 
 import java.util.List;
 
-import br.com.droneshop.pagamento.dto.PagamentoBrickRequestDTO;
-import br.com.droneshop.pagamento.dto.PagamentoBrickResponseDTO;
-import br.com.droneshop.pagamento.dto.PagamentoRequestDTO;
+import br.com.droneshop.pagamento.dto.PagamentoCheckoutRequestDTO;
+import br.com.droneshop.pagamento.dto.PagamentoCheckoutResponseDTO;
 import br.com.droneshop.pagamento.model.Pagamento;
 
 public interface PagamentoService {
 
-    /** Nova tentativa vigente; cartão aprova ou recusa na hora, PIX e boleto esperam o webhook (#27). */
-    Pagamento pagar(Long idUsuario, Long idPedido, PagamentoRequestDTO dto);
+    PagamentoCheckoutResponseDTO checkout(Long idUsuario, Long idPedido, PagamentoCheckoutRequestDTO dto,
+            String ipCliente);
 
-    PagamentoBrickResponseDTO pagarComBrick(Long idUsuario, Long idPedido, PagamentoBrickRequestDTO dto);
+    Pagamento simularPix(Long idUsuario, Long idPedido);
 
     Pagamento sincronizar(Long idUsuario, Long idPedido, String idPagamentoGateway);
 

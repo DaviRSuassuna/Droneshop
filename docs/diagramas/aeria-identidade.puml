@@ -31,6 +31,7 @@ class PerfilCliente {
   -nome: String
   -documento: String
   -telefone: String
+  -idClienteGateway: String
 }
 
 class EnderecoCliente {

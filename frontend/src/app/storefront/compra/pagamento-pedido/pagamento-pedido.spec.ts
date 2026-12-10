@@ -5,10 +5,10 @@ import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
-import { AuthService } from '../../../core/services/auth.service';
+import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
-import { MercadoPagoSdkService } from '../../../core/services/mercado-pago-sdk.service';
-import { PagamentoBrick } from '../pagamento-brick/pagamento-brick';
+import { ContaService } from '../../../core/services/conta.service';
+import { FormularioPagamento } from '../formulario-pagamento/formulario-pagamento';
 import { PagamentoPedido } from './pagamento-pedido';
 
 const PEDIDO: Pedido = {
@@ -21,35 +21,39 @@ const PEDIDO: Pedido = {
   valorDesconto: 0,
   valorTotal: 250.5,
   itens: [],
-  enderecoEntrega: null,
+  enderecoEntrega: {
+    destinatario: 'Cliente Teste',
+    logradouro: 'Rua de Teste',
+    numero: '42',
+    complemento: null,
+    bairro: 'Centro',
+    cidade: 'Joinville',
+    uf: 'SC',
+    cep: '89223-005',
+  },
   descontos: [],
   metodoPagamento: { id: METODO_PAGAMENTO.CARTAO, nome: 'CARTAO' },
   parcelas: 3,
   pagamentos: [],
   entrega: null,
 };
-const EMAIL = 'cliente@example.test';
 
 describe('PagamentoPedido', () => {
   const buscar = vi.fn();
-  const eu = vi.fn();
+  const pagarCheckout = vi.fn();
+  const perfil = vi.fn();
   let fixture: ComponentFixture<PagamentoPedido>;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    eu.mockReturnValue(of({ email: EMAIL }));
+    perfil.mockReturnValue(of({ tipoPessoa: { id: 1 }, documento: '00000000000', telefone: '11900000000' }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '42' })) } },
-        { provide: ContaPedidoService, useValue: { buscar } },
-        { provide: AuthService, useValue: { eu } },
-        {
-          provide: MercadoPagoSdkService,
-          useValue: {
-            carregar: async () => ({ bricks: () => ({ create: async () => ({ unmount() {} }) }) }),
-          },
-        },
+        { provide: ContaPedidoService, useValue: { buscar, pagarCheckout } },
+        { provide: ContaService, useValue: { cartoes: () => of([]) } },
+        { provide: ClienteService, useValue: { perfil } },
       ],
     });
   });
@@ -60,49 +64,80 @@ describe('PagamentoPedido', () => {
     return fixture.nativeElement;
   }
 
-  it('carrega o pedido existente e passa os dados ao Brick antes de redirecionar na aprovação', () => {
+  it('carrega o pedido existente e mantém as parcelas registradas', () => {
     const resposta = new Subject<Pedido>();
     buscar.mockReturnValue(resposta);
-    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const pagina = abrir();
     expect(buscar).toHaveBeenCalledExactlyOnceWith(42);
     expect(pagina.textContent).toContain('Carregando pedido');
-    expect(pagina.querySelector('app-pagamento-brick')).toBeNull();
+    expect(pagina.querySelector('app-formulario-pagamento')).toBeNull();
 
     resposta.next(PEDIDO);
     resposta.complete();
     fixture.detectChanges();
 
-    expect(eu).toHaveBeenCalledTimes(1);
+    expect(perfil).toHaveBeenCalledTimes(1);
     expect(pagina.textContent).toContain('#2026-0042');
     expect(pagina.textContent).toContain('250,50');
     expect(pagina.textContent).toContain('Cartão de crédito');
-    const brick = fixture.debugElement.query(By.directive(PagamentoBrick)).injector.get(PagamentoBrick);
-    expect(brick.idPedido()).toBe(42);
-    expect(brick.total()).toBe(250.5);
-    expect(brick.metodo()).toBe(METODO_PAGAMENTO.CARTAO);
-    expect(brick.parcelas()).toBe(3);
-    expect(brick.email()).toBe(EMAIL);
+    const formulario = fixture.debugElement.query(By.directive(FormularioPagamento))
+      .componentInstance as FormularioPagamento;
+    expect(formulario.idPedido()).toBe(42);
+    expect(formulario.total()).toBe(250.5);
+    expect(formulario.endereco()).toEqual(PEDIDO.enderecoEntrega);
+    expect(formulario.metodo()).toBe(METODO_PAGAMENTO.CARTAO);
+    expect(formulario.parcelas()).toBe(3);
+    const select = pagina.querySelector<HTMLSelectElement>('#parc')!;
+    expect(select.value).toBe('3');
+    expect(select.disabled).toBe(true);
+    expect(pagarCheckout).not.toHaveBeenCalled();
+  });
 
-    brick.pendente.emit();
-    expect(navegar).not.toHaveBeenCalled();
-    brick.aprovado.emit();
-    expect(navegar).toHaveBeenCalledExactlyOnceWith(['/pedido-confirmado', 42]);
+  it('paga o Pix de um pedido existente e redireciona na aprovação', async () => {
+    buscar.mockReturnValue(
+      of({
+        ...PEDIDO,
+        metodoPagamento: { id: METODO_PAGAMENTO.PIX, nome: 'PIX' },
+        parcelas: 1,
+      }),
+    );
+    pagarCheckout.mockReturnValue(of({ status: { nome: 'APROVADO' } }));
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const pagina = abrir();
+    expect(pagarCheckout).not.toHaveBeenCalled();
+
+    pagina.querySelector<HTMLButtonElement>('button.pagar')!.click();
+    await vi.waitFor(() =>
+      expect(navegar).toHaveBeenCalledExactlyOnceWith(['/pedido-confirmado', 42]),
+    );
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(42, { metodo: 'PIX' });
+    expect(perfil).not.toHaveBeenCalled();
+    expect(buscar).toHaveBeenCalledExactlyOnceWith(42);
   });
 
   it.each([
     [{ status: { id: STATUS_PEDIDO.PAGO, nome: 'PAGO' } }, 'não está aguardando pagamento'],
-    [{ metodoPagamento: { id: METODO_PAGAMENTO.FATURAMENTO_PJ, nome: 'FATURAMENTO_PJ' } }, 'faturamento PJ'],
+    [
+      { metodoPagamento: { id: METODO_PAGAMENTO.FATURAMENTO_PJ, nome: 'FATURAMENTO_PJ' } },
+      'faturamento PJ',
+    ],
+    [
+      { metodoPagamento: { id: METODO_PAGAMENTO.BOLETO, nome: 'BOLETO' } },
+      'método de pagamento deste pedido está indisponível',
+    ],
     [{ metodoPagamento: null }, 'método de pagamento deste pedido está indisponível'],
-  ])('mostra o motivo e o link de retorno quando o pedido não aceita o Brick', (mudanca, mensagem) => {
-    buscar.mockReturnValue(of({ ...PEDIDO, ...mudanca }));
-    const pagina = abrir();
+  ])(
+    'mostra o motivo e o link de retorno quando o pedido não aceita pagamento',
+    (mudanca, mensagem) => {
+      buscar.mockReturnValue(of({ ...PEDIDO, ...mudanca }));
+      const pagina = abrir();
 
-    expect(pagina.textContent).toContain(mensagem);
-    expect(pagina.querySelector('a')?.getAttribute('href')).toBe('/conta/pedidos');
-    expect(pagina.querySelector('app-pagamento-brick')).toBeNull();
-    expect(eu).not.toHaveBeenCalled();
-  });
+      expect(pagina.textContent).toContain(mensagem);
+      expect(pagina.querySelector('a')?.getAttribute('href')).toBe('/conta/pedidos');
+      expect(pagina.querySelector('app-formulario-pagamento')).toBeNull();
+      expect(perfil).not.toHaveBeenCalled();
+    },
+  );
 
   it('mostra o link de retorno quando a consulta falha', () => {
     buscar.mockReturnValue(throwError(() => new Error('Falha na consulta')));
@@ -110,6 +145,6 @@ describe('PagamentoPedido', () => {
 
     expect(pagina.textContent).toContain('Não foi possível carregar o pagamento do pedido');
     expect(pagina.querySelector('a')?.getAttribute('href')).toBe('/conta/pedidos');
-    expect(pagina.querySelector('app-pagamento-brick')).toBeNull();
+    expect(pagina.querySelector('app-formulario-pagamento')).toBeNull();
   });
 });

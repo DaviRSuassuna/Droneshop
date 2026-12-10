@@ -10,8 +10,7 @@
           <h1>Meios de pagamento</h1>
           <div class="sub">
             {{ cartoes().length }}
-            {{ cartoes().length === 1 ? 'cartão salvo' : 'cartões salvos' }} · Pix e boleto
-            disponíveis no checkout
+            {{ cartoes().length === 1 ? 'cartão salvo' : 'cartões salvos' }} · Pix disponível no checkout
           </div>
         </div>
         <div class="acoes-topo">
@@ -58,18 +57,22 @@
         </div>
       </div>
 
-      <dialog class="dlg wide" #dlgCartao aria-labelledby="dlgCartaoT">
+      <dialog class="dlg wide" #dlgCartao aria-labelledby="dlgCartaoT"
+        (close)="limparFormulario()" (cancel)="salvando() ? $event.preventDefault() : undefined">
         <form class="dlgbox" [formGroup]="form" (ngSubmit)="salvar()">
           <div class="dlghead">
             <div>
               <span class="lbl">Meios de pagamento</span>
               <h2 id="dlgCartaoT">Novo cartão</h2>
             </div>
-            <button class="iconbtn" type="button" aria-label="Fechar" (click)="fechar()">
+            <button class="iconbtn" type="button" aria-label="Fechar" [disabled]="salvando()" (click)="fechar()">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
-          <div class="fg">
+          @if (carregandoTitular()) {
+            <p class="formnote" role="status">Carregando dados do titular…</p>
+          }
+          <div class="fg" [inert]="carregandoTitular() || salvando()">
             <div class="f w6">
               <label for="cn">Número do cartão <span class="req">*</span></label>
               <input
@@ -77,6 +80,8 @@
                 type="text"
                 inputmode="numeric"
                 autocomplete="cc-number"
+                placeholder="0000 0000 0000 0000"
+                maxlength="23"
                 formControlName="numero"
               />
             </div>
@@ -86,24 +91,59 @@
                 id="cv"
                 type="text"
                 placeholder="MM/AA"
+                inputmode="numeric"
                 autocomplete="cc-exp"
+                maxlength="5"
                 formControlName="validade"
               />
             </div>
+            <div class="f">
+              <label for="cc">CVV <span class="req">*</span></label>
+              <input id="cc" type="password" inputmode="numeric" autocomplete="cc-csc"
+                placeholder="123" maxlength="4" formControlName="cvv" />
+            </div>
             <div class="f w6">
               <label for="cnm">Nome impresso no cartão <span class="req">*</span></label>
-              <input id="cnm" type="text" autocomplete="cc-name" formControlName="nome" />
+              <input id="cnm" type="text" autocomplete="cc-name" maxlength="150" formControlName="nome" />
+            </div>
+            <div class="f">
+              <label for="ccpf">CPF do titular <span class="req">*</span></label>
+              <input id="ccpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"
+                formControlName="cpf" />
+            </div>
+            <div class="f">
+              <label for="ctel">Telefone do titular <span class="req">*</span></label>
+              <input id="ctel" type="tel" autocomplete="tel-national" placeholder="(00) 00000-0000"
+                appMascara="telefone" formControlName="telefone" />
+            </div>
+            <div class="f w6">
+              <label for="cend">Endereço de cobrança <span class="req">*</span></label>
+              <select id="cend" formControlName="idEndereco">
+                <option [ngValue]="null" disabled>Selecione um endereço</option>
+                @for (endereco of enderecosCobranca(); track endereco.id) {
+                  <option [ngValue]="endereco.id">
+                    {{ endereco.apelido ? endereco.apelido + ' · ' : '' }}{{ endereco.logradouro }}, {{ endereco.numero }}
+                  </option>
+                }
+              </select>
+              @if (enderecosCobranca()?.length === 0) {
+                <p class="formnote">
+                  Indique um endereço de cobrança em <a class="tlink" routerLink="/conta/enderecos">Endereços</a>.
+                </p>
+              }
             </div>
             <p class="formnote check">
               Dados processados pelo adquirente, não armazenados pela Aeria.
             </p>
           </div>
           @if (mensagem(); as m) {
-            <p class="pwmsg err" role="status">{{ m.texto }}</p>
+            <p class="pwmsg err" role="alert">{{ m }}</p>
           }
           <div class="dlgfoot">
-            <button class="btn" type="button" (click)="fechar()">Cancelar</button>
-            <button class="btn p" type="submit">Salvar cartão</button>
+            <button class="btn" type="button" [disabled]="salvando()" (click)="fechar()">Cancelar</button>
+            <button class="btn p" type="submit" [disabled]="salvando() || !enderecosCobranca()?.length">
+              {{ salvando() ? 'Salvando…' : 'Salvar cartão' }}
+            </button>
           </div>
         </form>
       </dialog>

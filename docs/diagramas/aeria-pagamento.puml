@@ -48,8 +48,8 @@ class Pagamento {
   -gatewayTransacaoId: String
 }
 note bottom of Pagamento
-  Gateway: Mercado Pago em modo sandbox
-  (permanente, sem dinheiro real)
+  Asaas sandbox (D2, D61)
+  Pix e cartão de crédito
 end note
 
 class CartaoSalvo {
@@ -59,8 +59,8 @@ class CartaoSalvo {
   -validade: String
 }
 note bottom of CartaoSalvo
-  Nunca armazena o número completo
-  do cartão (RN11)
+  tokenGateway guarda o creditCardToken do Asaas
+  Número completo e CVV só em trânsito (RN11)
 end note
 
 class Estorno {

@@ -33,6 +33,9 @@ public class PerfilCliente extends DefaultEntity {
     @Column(name = "perfil_piloto")
     private PerfilPiloto perfilPiloto;
 
+    @Column(name = "id_cliente_gateway", length = 120)
+    private String idClienteGateway;
+
     @OneToOne(optional = false)
     @JoinColumn(name = "usuario_id", nullable = false, unique = true)
     private Usuario usuario;
@@ -83,6 +86,14 @@ public class PerfilCliente extends DefaultEntity {
 
     public void setPerfilPiloto(PerfilPiloto perfilPiloto) {
         this.perfilPiloto = perfilPiloto;
+    }
+
+    public String getIdClienteGateway() {
+        return idClienteGateway;
+    }
+
+    public void setIdClienteGateway(String idClienteGateway) {
+        this.idClienteGateway = idClienteGateway;
     }
 
     public Usuario getUsuario() {

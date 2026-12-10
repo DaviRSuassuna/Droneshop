@@ -1,13 +1,14 @@
 package br.com.droneshop.pagamento;
 
 import static br.com.droneshop.testes.Api.como;
+import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 
-import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Tag;
@@ -26,13 +27,16 @@ import io.restassured.response.ValidatableResponse;
 @Tag("issue-28")
 class CartaoSalvoResourceTest {
 
-    static Map<String, Object> cartao() {
-        Map<String, Object> c = new HashMap<>();
-        c.put("tokenGateway", "card_tok_" + System.nanoTime());
-        c.put("ultimosDigitos", "4242");
-        c.put("bandeira", "visa");
-        c.put("validade", "12/30");
-        return c;
+    private static final String NUMERO_CARTAO = "4242424242424242";
+
+    private static Map<String, Object> cartao() {
+        return cartao("Cliente Teste", NUMERO_CARTAO, "2035");
+    }
+
+    private static Map<String, Object> cartao(String nomeNoCartao, String numero, String anoValidade) {
+        return Map.of("cartao", Map.of("titular", nomeNoCartao, "numero", numero, "mesValidade", "12",
+                "anoValidade", anoValidade, "cvv", "123"),
+                "titular", Fixtures.pagamentoComCartao(nomeNoCartao).get("titular"));
     }
 
     static ValidatableResponse salvar(String token, Map<String, Object> c) {
@@ -42,32 +46,38 @@ class CartaoSalvoResourceTest {
     @Test
     void salvaEListaSemOToken() {
         Fixtures.Cliente cli = Fixtures.novoCliente();
-        Map<String, Object> c = cartao();
-        salvar(cli.token(), c).statusCode(200).body("ultimosDigitos", equalTo("4242"));
+        salvar(cli.token(), cartao()).statusCode(200)
+                .body("ultimosDigitos", equalTo("4242"))
+                .body("bandeira", equalTo("MASTERCARD"))
+                .body("validade", equalTo("12/35"))
+                .body(not(containsString("tok_")))
+                .body(not(containsString(NUMERO_CARTAO)))
+                .body(not(containsString("\"cvv\"")));
         como(cli.token()).when().get("/conta/cartoes")
                 .then().statusCode(200)
                 .body("$", hasSize(1))
                 .body("[0].padrao", equalTo(true))
-                .body(not(containsString((String) c.get("tokenGateway"))));
+                .body(not(containsString("tok_")))
+                .body(not(containsString(NUMERO_CARTAO)))
+                .body(not(containsString("\"cvv\"")));
     }
 
     @Test
-    void numeroCompletoNuncaEAceito() {
+    void recusaNaTokenizacaoRetornaProblemESemCartaoSalvo() {
         Fixtures.Cliente cli = Fixtures.novoCliente();
-        Map<String, Object> c = cartao();
-        c.put("numero", "4242424242424242");
-        salvar(cli.token(), c).statusCode(400).body("errors.field", hasItem("numero"));
+        salvar(cli.token(), cartao("RECUSADO", NUMERO_CARTAO, "2035"))
+                .statusCode(400).header("Content-Type", startsWith("application/problem+json"))
+                .body("errors.field", hasItem("cartao"));
+        como(cli.token()).when().get("/conta/cartoes").then().statusCode(200).body("$", hasSize(0));
     }
 
     @Test
     void validacoesDeDigitosEValidade() {
         Fixtures.Cliente cli = Fixtures.novoCliente();
-        Map<String, Object> digitos = cartao();
-        digitos.put("ultimosDigitos", "424");
-        salvar(cli.token(), digitos).statusCode(400).body("errors.field", hasItem("ultimosDigitos"));
-        Map<String, Object> vencido = cartao();
-        vencido.put("validade", "01/20");
-        salvar(cli.token(), vencido).statusCode(400).body("errors.field", hasItem("validade"));
+        salvar(cli.token(), cartao("Cliente Teste", "424", "2035"))
+                .statusCode(400).body("errors.field", hasItem("numero"));
+        salvar(cli.token(), cartao("Cliente Teste", NUMERO_CARTAO, "2020"))
+                .statusCode(400).body("errors.field", hasItem("cartao.anoValidade"));
     }
 
     @Test
@@ -94,13 +104,13 @@ class CartaoSalvoResourceTest {
     @Test
     void pagaComCartaoSalvo() {
         Fixtures.Cliente cli = Fixtures.novoCliente();
-        Map<String, Object> c = cartao();
-        c.put("tokenGateway", MercadoPagoFalso.CARTAO_APROVADO);
-        long idCartao = salvar(cli.token(), c).statusCode(200).extract().jsonPath().getLong("id");
+        long idCartao = salvar(cli.token(), cartao()).statusCode(200).extract().jsonPath().getLong("id");
         long pedido = Fixtures.pedidoPendente(cli, Fixtures.criarAcessorio(100.0, 5).id(), 1, Fixtures.CARTAO);
-        como(cli.token()).contentType(ContentType.JSON)
-                .body(Map.of("idMetodo", Fixtures.CARTAO, "idCartaoSalvo", idCartao))
-                .when().post("/pedidos/{id}/pagamentos", pedido)
-                .then().statusCode(200).body("status.nome", equalTo("APROVADO"));
+        String transacao = como(cli.token()).contentType(ContentType.JSON)
+                .body(Map.of("metodo", "CARTAO_CREDITO", "parcelas", 1, "idCartaoSalvo", idCartao))
+                .when().post("/pedidos/{id}/pagamentos/checkout", pedido)
+                .then().statusCode(200).body("status.nome", equalTo("APROVADO")).extract().path("idPagamentoGateway");
+        given().when().get("/asaas-falso/teste/cobrancas/{id}", transacao)
+                .then().statusCode(200).body("usouToken", equalTo(true));
     }
 }

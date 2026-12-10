@@ -74,8 +74,8 @@ class PainelPedidosResourceTest {
         Fixtures.Cliente c = Fixtures.novoCliente();
         long idProduto = Fixtures.criarAcessorio(300.0, 5).id();
         long pix = Fixtures.pedidoPendente(c, idProduto, 1, Fixtures.PIX);
-        como(c.token()).contentType(ContentType.JSON).body(Map.of("idMetodo", Fixtures.PIX))
-                .when().post("/pedidos/{id}/pagamentos", pix).then().statusCode(200);
+        como(c.token()).contentType(ContentType.JSON).body(Map.of("metodo", "PIX"))
+                .when().post("/pedidos/{id}/pagamentos/checkout", pix).then().statusCode(200);
         long cartao = Fixtures.pedidoPago(c, idProduto, 1);
         String nome = c.email().split("@")[0];
 
