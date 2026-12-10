@@ -62,9 +62,7 @@ public class DisparosNotificacao {
     }
 
     void aoMudarStatus(@Observes(during = TransactionPhase.AFTER_SUCCESS) StatusPedidoAlterado e) {
-        if (e.novo() == StatusPedido.PAGO)
-            doPedido(e.pedido().getId(), "PAGAMENTO_APROVADO");
-        else if (e.novo() == StatusPedido.ENVIADO)
+        if (e.novo() == StatusPedido.ENVIADO)
             doPedido(e.pedido().getId(), "PEDIDO_ENVIADO");
     }
 
@@ -81,14 +79,22 @@ public class DisparosNotificacao {
     }
 
     private void doPedido(Long idPedido, String codigo) {
-        Object[] d = QuarkusTransaction.requiringNew().call(() -> {
+        DadosEmailPedido dados = dadosDoPedido(idPedido);
+        notificacoes.enviar(codigo, dados.email(), dados.idUsuario(), dados.variaveis());
+    }
+
+    DadosEmailPedido dadosDoPedido(Long idPedido) {
+        return QuarkusTransaction.requiringNew().call(() -> {
             Pedido p = em.find(Pedido.class, idPedido);
             Usuario u = p.getCliente().getUsuario();
-            return new Object[] { u.getId(), u.getEmail(), p.getCliente().getNome(), p.getValorTotal() };
+            String nome = p.getCliente().getNome();
+            return new DadosEmailPedido(u.getId(), u.getEmail(), Map.of(
+                    "nome", nome == null ? "" : nome,
+                    "numeroPedido", String.valueOf(idPedido),
+                    "valorTotal", String.valueOf(p.getValorTotal())));
         });
-        notificacoes.enviar(codigo, (String) d[1], (Long) d[0], Map.of(
-                "nome", d[2] == null ? "" : (String) d[2],
-                "numeroPedido", String.valueOf(idPedido),
-                "valorTotal", String.valueOf(d[3])));
+    }
+
+    record DadosEmailPedido(Long idUsuario, String email, Map<String, String> variaveis) {
     }
 }

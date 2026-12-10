@@ -22,7 +22,7 @@ As telas citadas são as do [protótipo](design/README.md).
 | Exclusão | excluir o que não existe responde 404 (D22) |
 | Rascunho | `RASCUNHO` (id 1) aceita campos vazios; obrigatórios só ao publicar (D21, D28) |
 | Rotinas | Rotinas agendadas também rodam por `POST /admin/rotinas/{nome}?referencia=` (D33) |
-| Integrações | Asaas, agregador de frete e Resend têm REST Client com URL configurável. Nos testes apontam para falsos em `src/test` (D34) |
+| Integrações | Asaas e agregador de frete têm REST Client com URL configurável; nos testes apontam para falsos em `src/test` (D34). O e-mail sai por SMTP (Gmail, D57) e nos testes cai na caixa falsa do Quarkus (`MockMailbox`) |
 | Autenticação | Bearer JWT emitido pelo Keycloak (D56). Rotas administrativas exigem ADMINISTRATIVO (também concedido por ADMIN) e a permissão local do módulo. Rotas de conta exigem CLIENTE. Falhas de autenticação e autorização respondem 401 e 403 em Problem. |
 | Prefixos | cadastro do admin na raiz (`/marcas`); leitura pública da loja em `/loja`; dados do cliente logado em `/conta` |
 

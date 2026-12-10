@@ -10,7 +10,7 @@ Checklist usado na revisão de pull requests (por pessoas e por agentes, ver `AG
 
 ### Segredos e configuração
 
-- Segredos ficam em variáveis de ambiente. Isso inclui chaves JWT (`JWT_PUBLIC_KEY`, `JWT_PRIVATE_KEY`), senha do banco (`QUARKUS_DATASOURCE_*`), tokens do Asaas (`AERIA_ASAAS_TOKEN`, `AERIA_ASAAS_WEBHOOK_TOKEN`), Resend, Google e agregador de frete, chaves do armazenamento S3 (`AERIA_S3_*`) e `GH_TOKEN`.
+- Nenhum segredo no repositório: chave JWT, senha de banco de produção, token de API (Asaas, Google, agregador de frete), senha de app do Gmail, chave do armazenamento S3 ou `GH_TOKEN`. Tudo vem de variável de ambiente (`JWT_PUBLIC_KEY`, `JWT_PRIVATE_KEY`, `QUARKUS_DATASOURCE_*`, `AERIA_ASAAS_TOKEN`, `AERIA_ASAAS_WEBHOOK_TOKEN`, `AERIA_S3_*`).
 - O usuário e a senha padrão do RustFS só valem no `compose.yaml` de desenvolvimento.
 - Valores fixos em `application.properties` só nos perfis `%dev` e `%test`.
 - Chaves de desenvolvimento ficam em `target/` e não são versionadas.

@@ -6,7 +6,8 @@ import static br.com.droneshop.testes.Api.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -18,8 +19,11 @@ import org.junit.jupiter.api.Test;
 
 import br.com.droneshop.testes.Api;
 import br.com.droneshop.testes.Fixtures;
+import io.quarkus.mailer.Mail;
+import io.quarkus.mailer.MockMailbox;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import jakarta.inject.Inject;
 
 /**
  * #42 Preferências de notificação, marketing e descadastro (RF18, RF41, RN10).
@@ -28,6 +32,9 @@ import io.restassured.http.ContentType;
 @QuarkusTest
 @Tag("issue-42")
 class PreferenciaNotificacaoResourceTest {
+
+    @Inject
+    MockMailbox caixaPostal;
 
     static void preferir(String token, String tipo, boolean habilitado) {
         como(token).contentType(ContentType.JSON).body(List.of(Map.of("tipoNotificacao", tipo, "habilitado", habilitado)))
@@ -41,11 +48,6 @@ class PreferenciaNotificacaoResourceTest {
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/vincular").then().statusCode(200);
         given().queryParam("referencia", "2099-01-01T00:00:00").when().post("/admin/rotinas/carrinhos-abandonados")
                 .then().statusCode(200);
-    }
-
-    static List<Map<String, Object>> emails(String para) {
-        return anonimo().queryParam("para", para).when().get("/resend-falso/emails")
-                .then().statusCode(200).extract().jsonPath().getList("$");
     }
 
     @Test
@@ -70,7 +72,7 @@ class PreferenciaNotificacaoResourceTest {
     void semOptInNaoRecebeCarrinhoAbandonado() {
         Fixtures.Cliente c = Fixtures.novoCliente();
         carrinhoParado(c);
-        org.junit.jupiter.api.Assertions.assertTrue(emails(c.email()).isEmpty());
+        assertTrue(caixaPostal.getMessagesSentTo(c.email()).isEmpty());
     }
 
     @Test
@@ -78,10 +80,12 @@ class PreferenciaNotificacaoResourceTest {
         Fixtures.Cliente c = Fixtures.novoCliente();
         preferir(c.token(), "CARRINHO_ABANDONADO", true);
         carrinhoParado(c);
-        List<Map<String, Object>> recebidos = emails(c.email());
-        org.junit.jupiter.api.Assertions.assertEquals(1, recebidos.size());
-        Matcher m = Pattern.compile("/descadastro/([A-Za-z0-9_\\-]+)").matcher(String.valueOf(recebidos.get(0).get("html")));
-        org.junit.jupiter.api.Assertions.assertTrue(m.find(), "e-mail de marketing sem link de descadastro");
+        List<Mail> recebidos = caixaPostal.getMessagesSentTo(c.email());
+        assertEquals(1, recebidos.size());
+        Mail email = recebidos.getFirst();
+        assertEquals("Seus itens ainda estão no carrinho", email.getSubject());
+        Matcher m = Pattern.compile("/descadastro/([A-Za-z0-9_\\-]+)").matcher(email.getHtml());
+        assertTrue(m.find(), "e-mail de marketing sem link de descadastro");
         anonimo().when().get("/descadastro/{token}", m.group(1))
                 .then().statusCode(200).body("habilitado", equalTo(false));
         como(c.token()).when().get("/conta/preferencias-notificacao")
@@ -92,9 +96,10 @@ class PreferenciaNotificacaoResourceTest {
     @Test
     void transacionalSaiMesmoSemOptIn() {
         Fixtures.Cliente c = Fixtures.novoCliente();
-        Fixtures.pedidoPendente(c, Fixtures.criarAcessorio(100.0, 5).id(), 1, Fixtures.PIX);
-        anonimo().queryParam("para", c.email()).when().get("/resend-falso/emails")
-                .then().statusCode(200).body("$", org.hamcrest.Matchers.not(hasSize(0)));
+        long idPedido = Fixtures.pedidoPendente(c, Fixtures.criarAcessorio(100.0, 5).id(), 1, Fixtures.PIX);
+        String assunto = "Pedido " + idPedido + " confirmado";
+        assertTrue(caixaPostal.getMessagesSentTo(c.email()).stream()
+                .anyMatch(email -> assunto.equals(email.getSubject())));
     }
 
     @Test

@@ -43,7 +43,7 @@ Quando a decisão sair, basta tirar o `@Disabled` e ajustar o teste, se preciso.
 | `testes/Totp.java` | Código TOTP para os testes de 2FA (#45) |
 | `endereco/ViaCepFalso.java` | ViaCEP falso que só existe nos testes. O `%test` aponta o REST Client para ele, então nenhum teste depende da internet |
 | `pagamento/AsaasFalso.java` | Simula cadastro de cliente, cobrança Pix e cartão, tokenização, consulta e estorno. No `%test`, o REST Client usa `/asaas-falso` (D34) |
-| `pedido/FreteFalso.java`, `notificacao/ResendFalso.java`, `identidade/GoogleFalso.java` | Os outros serviços externos, no mesmo esquema do ViaCEP (D34). Cada um documenta como simular recusa ou serviço fora do ar |
+| `pedido/FreteFalso.java`, `identidade/GoogleFalso.java` | Os outros serviços externos, no mesmo esquema do ViaCEP (D34). Cada um documenta como simular recusa ou serviço fora do ar |
 | `issues-entregues.txt` | Etiquetas que bloqueiam o merge no CI |
 
 ## Matriz issue × testes

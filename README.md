@@ -14,7 +14,7 @@ Drone não é um produto de varejo comum: tem alto valor unitário, ficha técni
 | Identidade | Keycloak 26 (OAuth 2.0 / OpenID Connect), intermediado pela API: o Angular só fala com `/auth/*` |
 | Banco | PostgreSQL 16 (via Docker Compose) |
 | Frontend | Angular 22 (standalone components, lazy loading), TypeScript, SCSS, Vitest |
-| Integrações | ViaCEP (consulta de CEP) · Asaas sandbox (pagamento, D61) · previstas: armazenamento S3 com RustFS (D42), Resend, agregador de frete |
+| Integrações | ViaCEP (consulta de CEP) · Asaas sandbox (pagamento, D61) · Gmail via SMTP (D57) · RabbitMQ (D59) · previstas: armazenamento S3 com RustFS (D42), agregador de frete |
 | Documentação | PlantUML (diagramas de classes), PRD em Markdown |
 
 ## Estrutura do repositório

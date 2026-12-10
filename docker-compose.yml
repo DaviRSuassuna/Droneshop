@@ -38,6 +38,22 @@ services:
       start_period: 30s
     networks: [aeria]
 
+  rabbitmq:
+    image: docker.io/rabbitmq:4.1
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${AERIA_RABBITMQ_USER:-aeria}
+      RABBITMQ_DEFAULT_PASS: ${AERIA_RABBITMQ_PASSWORD:?Execute deploy/scripts/setup-vps.sh}
+    volumes:
+      - aeria-rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [aeria]
+
   keycloak:
     build: ./backend/keycloak
     command: start --import-realm
@@ -110,15 +126,24 @@ services:
       AERIA_ASAAS_WEBHOOK_TOKEN: ${AERIA_ASAAS_WEBHOOK_TOKEN:-}
       AERIA_FRETE_URL: ${AERIA_FRETE_URL:-https://sandbox.melhorenvio.com.br}
       AERIA_FRETE_TOKEN: ${AERIA_FRETE_TOKEN:-}
-      AERIA_RESEND_URL: ${AERIA_RESEND_URL:-https://api.resend.com}
-      AERIA_RESEND_TOKEN: ${AERIA_RESEND_TOKEN:-}
-      AERIA_RESEND_REMETENTE: ${AERIA_RESEND_REMETENTE:-Aeria Drones <onboarding@resend.dev>}
+      AERIA_SMTP_HOST: ${AERIA_SMTP_HOST:-localhost}
+      AERIA_SMTP_PORT: ${AERIA_SMTP_PORT:-1025}
+      AERIA_SMTP_FROM: ${AERIA_SMTP_FROM:-contato@aeria.invalid}
+      AERIA_SMTP_USER: ${AERIA_SMTP_USER:-}
+      AERIA_SMTP_PASSWORD: ${AERIA_SMTP_PASSWORD:-}
+      AERIA_SMTP_STARTTLS: ${AERIA_SMTP_STARTTLS:-false}
+      AERIA_RABBITMQ_HOST: rabbitmq
+      AERIA_RABBITMQ_PORT: "5672"
+      AERIA_RABBITMQ_USER: ${AERIA_RABBITMQ_USER:-aeria}
+      AERIA_RABBITMQ_PASSWORD: ${AERIA_RABBITMQ_PASSWORD:?Execute deploy/scripts/setup-vps.sh}
     depends_on:
       postgres:
         condition: service_healthy
       rustfs:
         condition: service_healthy
       keycloak:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks: [aeria]
 
@@ -143,3 +168,5 @@ volumes:
     name: aeria-postgres-data
   aeria-rustfs-data:
     name: aeria-rustfs-data
+  aeria-rabbitmq-data:
+    name: aeria-rabbitmq-data
