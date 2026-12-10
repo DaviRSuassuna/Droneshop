@@ -374,6 +374,11 @@ public final class Fixtures {
     }
 
     public static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas) {
+        return pedidoPendente(c, idProduto, quantidade, idMetodo, parcelas, ENTREGA_PADRAO);
+    }
+
+    private static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas,
+            long idModalidadeEntrega) {
         String carrinho = novoCarrinho();
         adicionar(carrinho, idProduto, quantidade);
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/vincular").then().statusCode(200);
@@ -382,10 +387,10 @@ public final class Fixtures {
         String servico = Api.carrinho(c.token(), carrinho).contentType(ContentType.JSON)
                 .body(Map.of("cep", CEP_DESTINO)).when().post("/frete/cotacao")
                 .then().statusCode(200).extract().jsonPath()
-                .getString("find { it.modalidade.id == " + ENTREGA_PADRAO + " }.codigoServicoTransportadora");
+                .getString("find { it.modalidade.id == " + idModalidadeEntrega + " }.codigoServicoTransportadora");
         Map<String, Object> checkout = new HashMap<>();
         checkout.put("idEndereco", idEndereco);
-        checkout.put("idModalidadeEntrega", ENTREGA_PADRAO);
+        checkout.put("idModalidadeEntrega", idModalidadeEntrega);
         checkout.put("codigoServicoTransportadora", servico);
         checkout.put("idMetodoPagamento", idMetodo);
         if (parcelas != null)
@@ -396,9 +401,32 @@ public final class Fixtures {
 
     /** Pedido PAGO: pendente + cartão aprovado no Asaas falso. */
     public static long pedidoPago(Cliente c, long idProduto, int quantidade) {
-        long id = pedidoPendente(c, idProduto, quantidade, CARTAO);
+        return pedidoPago(c, idProduto, quantidade, ENTREGA_PADRAO);
+    }
+
+    private static long pedidoPago(Cliente c, long idProduto, int quantidade, long idModalidadeEntrega) {
+        long id = pedidoPendente(c, idProduto, quantidade, CARTAO, null, idModalidadeEntrega);
         pagarComCartao(c, id).then().statusCode(200).body("status.nome", org.hamcrest.Matchers.equalTo("APROVADO"));
         return id;
+    }
+
+    public static long pedidoEnviado(Cliente c, long idModalidadeEntrega) {
+        long pedido = pedidoPago(c, criarAcessorio(100.0, 5).id(), 1, idModalidadeEntrega);
+        mudarStatus(pedido, PEDIDO_SEPARACAO).then().statusCode(204);
+        mudarStatus(pedido, PEDIDO_ENVIADO).then().statusCode(204);
+        return pedido;
+    }
+
+    public static void informarCodigoRastreio(long idPedido, String codigo) {
+        given().contentType(ContentType.JSON).body(Map.of("codigoRastreio", codigo))
+                .when().put("/pedidos/{id}/entrega/codigo-rastreio", idPedido).then().statusCode(204);
+    }
+
+    public static long criarEventoRastreio(long idPedido, String descricao, String localizacao) {
+        return given().contentType(ContentType.JSON)
+                .body(Map.of("descricao", descricao, "localizacao", localizacao))
+                .when().post("/pedidos/{id}/rastreio", idPedido).then().statusCode(200)
+                .extract().jsonPath().getLong("id");
     }
 
     public static io.restassured.response.Response pagarComCartao(Cliente c, long idPedido) {

@@ -59,3 +59,4 @@ issue-39
 issue-empresas
 issue-42
 issue-59
+rastreio-simulado

@@ -1,12 +1,15 @@
 package br.com.droneshop.notificacao.service;
 
 import java.util.Map;
+import java.util.Objects;
 
 import br.com.droneshop.atendimento.model.Chamado;
 import br.com.droneshop.atendimento.service.ChamadoRespondido;
 import br.com.droneshop.compra.model.Carrinho;
 import br.com.droneshop.compra.service.CarrinhoAbandonado;
+import br.com.droneshop.exception.ResourceNotFoundException;
 import br.com.droneshop.identidade.model.Usuario;
+import br.com.droneshop.pedido.model.EventoRastreio;
 import br.com.droneshop.pedido.model.Pedido;
 import br.com.droneshop.pedido.model.StatusPedido;
 import br.com.droneshop.pedido.service.PedidoCriado;
@@ -36,7 +39,6 @@ public class DisparosNotificacao {
     @Inject
     PreferenciaNotificacaoService preferencias;
 
-    /** Endereço da loja, usado no link de descadastro dos e-mails de marketing. */
     @ConfigProperty(name = "aeria.loja.url", defaultValue = "http://localhost:4200")
     String urlLoja;
 
@@ -92,6 +94,25 @@ public class DisparosNotificacao {
                     "nome", nome == null ? "" : nome,
                     "numeroPedido", String.valueOf(idPedido),
                     "valorTotal", String.valueOf(p.getValorTotal())));
+        });
+    }
+
+    DadosEmailPedido dadosDoRastreio(Long idPedido, Long idEvento) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            Pedido pedido = em.find(Pedido.class, idPedido);
+            EventoRastreio evento = em.find(EventoRastreio.class, idEvento);
+            if (pedido == null || pedido.getEntrega() == null || evento == null
+                    || !pedido.getEntrega().getId().equals(evento.getEntrega().getId()))
+                throw new ResourceNotFoundException("Evento de rastreio do pedido não encontrado.");
+
+            Usuario usuario = pedido.getCliente().getUsuario();
+            return new DadosEmailPedido(usuario.getId(), usuario.getEmail(), Map.of(
+                    "nome", Objects.toString(pedido.getCliente().getNome(), ""),
+                    "numeroPedido", String.valueOf(idPedido),
+                    "descricao", evento.getDescricao(),
+                    "localizacao", Objects.toString(evento.getLocalizacao(), ""),
+                    "codigoRastreio", Objects.toString(pedido.getEntrega().getCodigoRastreio(), ""),
+                    "linkPedido", urlLoja + "/conta/pedidos/" + idPedido));
         });
     }
 
