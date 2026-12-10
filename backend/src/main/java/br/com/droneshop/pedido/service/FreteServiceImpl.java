@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.logging.Logger;
@@ -53,9 +54,15 @@ public class FreteServiceImpl implements FreteService {
     @Override
     @Transactional
     public List<CotacaoFreteResponseDTO> cotar(String cep, Map<Produto, Integer> itens) {
+        return cotarComServico(cep, itens).stream().map(Cotacao::resposta).toList();
+    }
+
+    @Override
+    @Transactional
+    public List<Cotacao> cotarComServico(String cep, Map<Produto, Integer> itens) {
         String destino = cepValido(cep);
-        List<CotacaoFreteResponseDTO> cotacoes = new ArrayList<>();
-        List<CotacaoFreteResponseDTO> doAgregador = itens.isEmpty() ? List.of() : agregador(destino, itens);
+        List<Cotacao> cotacoes = new ArrayList<>();
+        List<Cotacao> doAgregador = itens.isEmpty() ? List.of() : agregador(destino, itens);
         if (doAgregador.isEmpty()) {
             regra(ModalidadeEntrega.EXPRESSA).ifPresent(cotacoes::add);
             regra(ModalidadeEntrega.PADRAO).ifPresent(cotacoes::add);
@@ -66,13 +73,13 @@ public class FreteServiceImpl implements FreteService {
         return cotacoes;
     }
 
-    private java.util.Optional<CotacaoFreteResponseDTO> regra(ModalidadeEntrega m) {
+    private Optional<Cotacao> regra(ModalidadeEntrega m) {
         RegraFrete r = regras.daModalidade(m);
         if (r == null)
-            return java.util.Optional.empty();
+            return Optional.empty();
         String transportadora = m == ModalidadeEntrega.RETIRADA_SHOWROOM ? "Showroom Aeria" : "Aeria";
-        return java.util.Optional.of(new CotacaoFreteResponseDTO(m, OrigemCalculoFrete.REGRA_FRETE, transportadora,
-                "REGRA-" + m.getNome(), r.getCustoFixo(), r.getPrazoDias()));
+        return Optional.of(new Cotacao(new CotacaoFreteResponseDTO(m, OrigemCalculoFrete.REGRA_FRETE, transportadora,
+                "REGRA-" + m.getNome(), r.getCustoFixo(), r.getPrazoDias()), null));
     }
 
     private String cepOrigem() {
@@ -99,7 +106,7 @@ public class FreteServiceImpl implements FreteService {
     }
 
     // O mais barato vira PADRAO e o mais rápido vira EXPRESSA; falha vira log de integração (RNF10)
-    private List<CotacaoFreteResponseDTO> agregador(String destino, Map<Produto, Integer> itens) {
+    private List<Cotacao> agregador(String destino, Map<Produto, Integer> itens) {
         FreteClient.Cotacao pedido = new FreteClient.Cotacao(new FreteClient.Cep(cepOrigem()),
                 new FreteClient.Cep(destino), pacote(itens));
         try {
@@ -120,10 +127,12 @@ public class FreteServiceImpl implements FreteService {
         }
     }
 
-    private static CotacaoFreteResponseDTO cotacao(ModalidadeEntrega m, FreteClient.Servico s) {
-        return new CotacaoFreteResponseDTO(m, OrigemCalculoFrete.INTEGRACAO_AGREGADOR,
+    private static Cotacao cotacao(ModalidadeEntrega m, FreteClient.Servico s) {
+        var resposta = new CotacaoFreteResponseDTO(m, OrigemCalculoFrete.INTEGRACAO_AGREGADOR,
                 s.company() == null ? null : s.company().name(), s.name(),
                 s.price().setScale(2, RoundingMode.HALF_UP), s.deliveryTime());
+        Integer idServico = s.id() == null ? null : Math.toIntExact(s.id());
+        return new Cotacao(resposta, idServico);
     }
 
     // ---------------------------------------------------------------- RegraFrete (admin)

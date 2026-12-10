@@ -72,6 +72,9 @@ class Entrega {
   -origemCalculo: OrigemCalculoFrete
   -transportadora: String
   -codigoServicoTransportadora: String
+  -idServicoFrete: Integer
+  -idEtiquetaFrete: String
+  -urlEtiquetaFrete: String
   -custoCongelado: BigDecimal
   -prazoCongeladoDias: int
   -codigoRastreio: String

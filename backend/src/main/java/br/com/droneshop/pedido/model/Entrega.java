@@ -35,6 +35,15 @@ public class Entrega extends DefaultEntity {
     @Column(name = "codigo_servico_transportadora", length = 60)
     private String codigoServicoTransportadora;
 
+    @Column(name = "id_servico_frete")
+    private Integer idServicoFrete;
+
+    @Column(name = "id_etiqueta_frete", length = 36)
+    private String idEtiquetaFrete;
+
+    @Column(name = "url_etiqueta_frete", length = 500)
+    private String urlEtiquetaFrete;
+
     @Column(name = "custo_congelado", nullable = false, precision = 12, scale = 2)
     private BigDecimal custoCongelado;
 
@@ -86,6 +95,30 @@ public class Entrega extends DefaultEntity {
 
     public void setCodigoServicoTransportadora(String codigoServicoTransportadora) {
         this.codigoServicoTransportadora = codigoServicoTransportadora;
+    }
+
+    public Integer getIdServicoFrete() {
+        return idServicoFrete;
+    }
+
+    public void setIdServicoFrete(Integer idServicoFrete) {
+        this.idServicoFrete = idServicoFrete;
+    }
+
+    public String getIdEtiquetaFrete() {
+        return idEtiquetaFrete;
+    }
+
+    public void setIdEtiquetaFrete(String idEtiquetaFrete) {
+        this.idEtiquetaFrete = idEtiquetaFrete;
+    }
+
+    public String getUrlEtiquetaFrete() {
+        return urlEtiquetaFrete;
+    }
+
+    public void setUrlEtiquetaFrete(String urlEtiquetaFrete) {
+        this.urlEtiquetaFrete = urlEtiquetaFrete;
     }
 
     public BigDecimal getCustoCongelado() {
