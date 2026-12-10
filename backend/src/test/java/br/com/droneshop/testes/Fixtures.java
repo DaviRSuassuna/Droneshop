@@ -404,7 +404,7 @@ public final class Fixtures {
         return pedidoPago(c, idProduto, quantidade, ENTREGA_PADRAO);
     }
 
-    private static long pedidoPago(Cliente c, long idProduto, int quantidade, long idModalidadeEntrega) {
+    public static long pedidoPago(Cliente c, long idProduto, int quantidade, long idModalidadeEntrega) {
         long id = pedidoPendente(c, idProduto, quantidade, CARTAO, null, idModalidadeEntrega);
         pagarComCartao(c, id).then().statusCode(200).body("status.nome", org.hamcrest.Matchers.equalTo("APROVADO"));
         return id;

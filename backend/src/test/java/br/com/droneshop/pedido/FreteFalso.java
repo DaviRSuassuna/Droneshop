@@ -2,7 +2,12 @@ package br.com.droneshop.pedido;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import jakarta.annotation.security.PermitAll;
 import jakarta.ws.rs.Consumes;
@@ -32,6 +37,17 @@ public class FreteFalso {
 
     private static final AtomicReference<Map<String, Object>> ULTIMA = new AtomicReference<>(Map.of());
 
+    public enum EtapaEtiqueta {
+        CARRINHO, CHECKOUT, GERACAO, IMPRESSAO
+    }
+
+    private static final Map<EtapaEtiqueta, Map<String, Object>> CORPOS_ETIQUETA = new ConcurrentHashMap<>();
+    private static final Map<EtapaEtiqueta, Integer> CHAMADAS_ETIQUETA = new ConcurrentHashMap<>();
+    private static final Set<String> REMESSAS = ConcurrentHashMap.newKeySet();
+    private static final Set<String> PAGAS = ConcurrentHashMap.newKeySet();
+    private static final Set<String> GERADAS = ConcurrentHashMap.newKeySet();
+    private static final AtomicBoolean FALHAR_GERACAO = new AtomicBoolean();
+
     @POST
     @Path("/api/v2/me/shipment/calculate")
     @SuppressWarnings("unchecked")
@@ -55,5 +71,90 @@ public class FreteFalso {
     @Path("/teste/ultima-requisicao")
     public Map<String, Object> ultima() {
         return ULTIMA.get();
+    }
+
+    @POST
+    @Path("/api/v2/me/cart")
+    public Response adicionar(Map<String, Object> corpo) {
+        registrar(EtapaEtiqueta.CARRINHO, corpo);
+        String id = UUID.randomUUID().toString();
+        REMESSAS.add(id);
+        return Response.status(201).entity(remessa(id, "pending")).build();
+    }
+
+    @POST
+    @Path("/api/v2/me/shipment/checkout")
+    public Response comprar(Map<String, Object> corpo) {
+        registrar(EtapaEtiqueta.CHECKOUT, corpo);
+        List<?> ids = (List<?>) corpo.get("orders");
+        if (!REMESSAS.containsAll(ids))
+            return Response.status(404).build();
+        if (ids.stream().anyMatch(PAGAS::contains))
+            return Response.status(422).build();
+        var ordens = ids.stream().map(Object::toString).map(id -> {
+            PAGAS.add(id);
+            return remessa(id, "released");
+        }).toList();
+        return Response.ok(Map.of("purchase", Map.of("orders", ordens))).build();
+    }
+
+    @POST
+    @Path("/api/v2/me/shipment/generate")
+    public Response gerar(Map<String, Object> corpo) {
+        registrar(EtapaEtiqueta.GERACAO, corpo);
+        if (FALHAR_GERACAO.getAndSet(false))
+            return Response.status(503).build();
+        List<?> ids = (List<?>) corpo.get("orders");
+        var geracoes = ids.stream().map(Object::toString).collect(Collectors.toMap(id -> id, id -> {
+            boolean paga = PAGAS.contains(id);
+            if (paga)
+                GERADAS.add(id);
+            return Map.of("status", paga, "message", paga ? "Etiqueta gerada" : "Remessa não paga");
+        }));
+        return Response.ok(geracoes).build();
+    }
+
+    @POST
+    @Path("/api/v2/me/shipment/print")
+    public Response imprimir(Map<String, Object> corpo) {
+        registrar(EtapaEtiqueta.IMPRESSAO, corpo);
+        List<?> ids = (List<?>) corpo.get("orders");
+        if (!"public".equals(corpo.get("mode")) || ids.isEmpty() || !GERADAS.containsAll(ids))
+            return Response.status(422).build();
+        return Response.ok(Map.of("url", urlImpressao(ids.getFirst().toString()))).build();
+    }
+
+    static String urlImpressao(String id) {
+        return "https://frete.aeria.invalid/etiquetas/" + id;
+    }
+
+    static void falharProximaGeracao() {
+        FALHAR_GERACAO.set(true);
+    }
+
+    static void limparEtiquetas() {
+        CORPOS_ETIQUETA.clear();
+        CHAMADAS_ETIQUETA.clear();
+        REMESSAS.clear();
+        PAGAS.clear();
+        GERADAS.clear();
+        FALHAR_GERACAO.set(false);
+    }
+
+    static Map<String, Object> ultimoCorpo(EtapaEtiqueta etapa) {
+        return CORPOS_ETIQUETA.get(etapa);
+    }
+
+    static int chamadas(EtapaEtiqueta etapa) {
+        return CHAMADAS_ETIQUETA.getOrDefault(etapa, 0);
+    }
+
+    private static void registrar(EtapaEtiqueta etapa, Map<String, Object> corpo) {
+        CORPOS_ETIQUETA.put(etapa, corpo);
+        CHAMADAS_ETIQUETA.merge(etapa, 1, Integer::sum);
+    }
+
+    private static Map<String, String> remessa(String id, String status) {
+        return Map.of("id", id, "status", status, "tracking", "RASTREIO-TESTE-" + id.substring(0, 8));
     }
 }
