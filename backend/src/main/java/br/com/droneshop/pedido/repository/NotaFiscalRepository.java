@@ -27,6 +27,11 @@ public class NotaFiscalRepository implements PanacheRepository<NotaFiscal> {
         return list("pedido.id = ?1 order by id", idPedido);
     }
 
+    public NotaFiscal vendaAutorizada(Long idPedido) {
+        return find("pedido.id = ?1 and tipoOrigem = ?2 and situacao = ?3 order by id",
+                idPedido, TipoOrigemNota.VENDA, SituacaoNotaFiscal.AUTORIZADA).firstResult();
+    }
+
     public List<Long> idsEmProcessamento() {
         return getEntityManager().createQuery("select n.id from NotaFiscal n where n.situacao = :situacao order by n.id",
                 Long.class).setParameter("situacao", SituacaoNotaFiscal.PROCESSANDO).getResultList();

@@ -12,6 +12,7 @@ import br.com.droneshop.identidade.model.Usuario;
 import br.com.droneshop.pedido.model.EventoRastreio;
 import br.com.droneshop.pedido.model.Pedido;
 import br.com.droneshop.pedido.model.StatusPedido;
+import br.com.droneshop.pedido.repository.NotaFiscalRepository;
 import br.com.droneshop.pedido.service.PedidoCriado;
 import br.com.droneshop.pedido.service.StatusPedidoAlterado;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -35,6 +36,9 @@ public class DisparosNotificacao {
 
     @Inject
     EntityManager em;
+
+    @Inject
+    NotaFiscalRepository notas;
 
     @Inject
     PreferenciaNotificacaoService preferencias;
@@ -112,6 +116,22 @@ public class DisparosNotificacao {
                     "descricao", evento.getDescricao(),
                     "localizacao", Objects.toString(evento.getLocalizacao(), ""),
                     "codigoRastreio", Objects.toString(pedido.getEntrega().getCodigoRastreio(), ""),
+                    "linkPedido", urlLoja + "/conta/pedidos/" + idPedido));
+        });
+    }
+
+    DadosEmailPedido dadosDaNotaFiscal(Long idPedido) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            var nota = notas.vendaAutorizada(idPedido);
+            if (nota == null)
+                return null;
+
+            var cliente = nota.getPedido().getCliente();
+            Usuario usuario = cliente.getUsuario();
+            return new DadosEmailPedido(usuario.getId(), usuario.getEmail(), Map.of(
+                    "nome", Objects.toString(cliente.getNome(), ""),
+                    "numeroPedido", String.valueOf(idPedido),
+                    "numeroNota", nota.getNumero(),
                     "linkPedido", urlLoja + "/conta/pedidos/" + idPedido));
         });
     }

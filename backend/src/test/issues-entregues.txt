@@ -61,3 +61,4 @@ issue-42
 issue-59
 rastreio-simulado
 etiqueta-melhorenvio
+nfe-plugnotas

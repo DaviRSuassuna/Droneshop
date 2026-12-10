@@ -326,14 +326,18 @@ public final class Fixtures {
 
     /** Endereço principal do cliente em Palmas; devolve o id. */
     public static long enderecoCliente(Cliente c) {
+        return enderecoCliente(c, CEP_DESTINO, idPalmas());
+    }
+
+    private static long enderecoCliente(Cliente c, String cep, long idMunicipio) {
         Map<String, Object> e = new HashMap<>();
         e.put("apelido", "Casa");
-        e.put("cep", CEP_DESTINO);
+        e.put("cep", cep);
         e.put("logradouro", "Quadra 104 Norte");
         e.put("numero", "10");
         e.put("complemento", "");
         e.put("bairro", "Plano Diretor Norte");
-        e.put("idMunicipio", idPalmas());
+        e.put("idMunicipio", idMunicipio);
         e.put("principal", true);
         return Api.como(c.token()).contentType(ContentType.JSON).body(e)
                 .when().post("/conta/enderecos").then().statusCode(200).extract().jsonPath().getLong("id");
@@ -379,13 +383,19 @@ public final class Fixtures {
 
     private static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas,
             long idModalidadeEntrega) {
+        return pedidoPendente(c, idProduto, quantidade, idMetodo, parcelas, idModalidadeEntrega,
+                CEP_DESTINO, idPalmas());
+    }
+
+    private static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas,
+            long idModalidadeEntrega, String cep, long idMunicipio) {
         String carrinho = novoCarrinho();
         adicionar(carrinho, idProduto, quantidade);
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/vincular").then().statusCode(200);
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/reservar").then().statusCode(200);
-        long idEndereco = enderecoCliente(c);
+        long idEndereco = enderecoCliente(c, cep, idMunicipio);
         String servico = Api.carrinho(c.token(), carrinho).contentType(ContentType.JSON)
-                .body(Map.of("cep", CEP_DESTINO)).when().post("/frete/cotacao")
+                .body(Map.of("cep", cep)).when().post("/frete/cotacao")
                 .then().statusCode(200).extract().jsonPath()
                 .getString("find { it.modalidade.id == " + idModalidadeEntrega + " }.codigoServicoTransportadora");
         Map<String, Object> checkout = new HashMap<>();
@@ -414,6 +424,19 @@ public final class Fixtures {
         long pedido = pedidoPago(c, criarAcessorio(100.0, 5).id(), 1, idModalidadeEntrega);
         mudarStatus(pedido, PEDIDO_SEPARACAO).then().statusCode(204);
         mudarStatus(pedido, PEDIDO_ENVIADO).then().statusCode(204);
+        return pedido;
+    }
+
+    public static long pedidoPagoComPix(Cliente cliente, long idProduto, String cep, long idMunicipio) {
+        long pedido = pedidoPendente(cliente, idProduto, 1, PIX, null, ENTREGA_PADRAO, cep, idMunicipio);
+        String transacao = Api.como(cliente.token()).contentType(ContentType.JSON).body(Map.of("metodo", "PIX"))
+                .when().post("/pedidos/{id}/pagamentos/checkout", pedido)
+                .then().statusCode(200).extract().path("idPagamentoGateway");
+        Api.anonimo().when().post("/asaas-falso/sandbox/payment/{id}/confirm", transacao)
+                .then().statusCode(200);
+        Api.como(cliente.token()).contentType(ContentType.JSON).body(Map.of("idPagamentoGateway", transacao))
+                .when().post("/pedidos/{id}/pagamentos/sincronizar", pedido)
+                .then().statusCode(200).body("status.nome", org.hamcrest.Matchers.equalTo("APROVADO"));
         return pedido;
     }
 
