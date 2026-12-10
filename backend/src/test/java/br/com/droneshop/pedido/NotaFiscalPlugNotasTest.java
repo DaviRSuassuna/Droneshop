@@ -48,7 +48,7 @@ class NotaFiscalPlugNotasTest {
     public static class Perfil implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("aeria.plugnotas.token", "plugnotas-falso",
+            return Map.of("aeria.nfe.provedor", "plugnotas", "aeria.plugnotas.token", "plugnotas-falso",
                     "quarkus.rest-client.plugnotas.url",
                     "http://localhost:${quarkus.http.test-port:8081}/plugnotas-falso",
                     "aeria.nfe.emitente-cnpj", "12345678000195",

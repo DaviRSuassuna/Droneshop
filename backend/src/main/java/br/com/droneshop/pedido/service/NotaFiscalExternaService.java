@@ -48,6 +48,9 @@ public class NotaFiscalExternaService {
     @ConfigProperty(name = "aeria.plugnotas.token")
     Optional<String> token;
 
+    @ConfigProperty(name = "aeria.nfe.provedor")
+    String provedor;
+
     @ConfigProperty(name = "aeria.nfe.emitente-cnpj")
     Optional<String> cnpjEmitente;
 
@@ -58,7 +61,7 @@ public class NotaFiscalExternaService {
     String ncm;
 
     boolean configurada() {
-        return token.filter(valor -> !valor.isBlank()).isPresent();
+        return "plugnotas".equals(provedor) && token.filter(valor -> !valor.isBlank()).isPresent();
     }
 
     String emitir(Pedido pedido) {
