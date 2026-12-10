@@ -43,7 +43,7 @@ public class ArquivoNotaFiscalResource {
     @Transactional
     public Response xml(@PathParam("id") Long id) {
         NotaFiscal n = permitida(id);
-        return Response.ok(notas.xml(id), "application/xml")
+        return Response.ok(notas.xml(n), "application/xml")
                 .header("Content-Disposition", "inline; filename=\"nfe-" + n.getNumero() + ".xml\"").build();
     }
 
@@ -53,7 +53,7 @@ public class ArquivoNotaFiscalResource {
     @Transactional
     public Response danfe(@PathParam("id") Long id) {
         NotaFiscal n = permitida(id);
-        return Response.ok(notas.danfe(id), "application/pdf")
+        return Response.ok(notas.danfe(n), "application/pdf")
                 .header("Content-Disposition", "inline; filename=\"danfe-" + n.getNumero() + ".pdf\"").build();
     }
 }

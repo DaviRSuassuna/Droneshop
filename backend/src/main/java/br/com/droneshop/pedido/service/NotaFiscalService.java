@@ -13,18 +13,16 @@ import br.com.droneshop.pedido.mapper.PedidoResponseMapper;
 import br.com.droneshop.pedido.model.ItemPedido;
 import br.com.droneshop.pedido.model.NotaFiscal;
 import br.com.droneshop.pedido.model.Pedido;
+import br.com.droneshop.pedido.model.SituacaoNotaFiscal;
 import br.com.droneshop.pedido.model.StatusPedido;
 import br.com.droneshop.pedido.model.TipoOrigemNota;
 import br.com.droneshop.pedido.repository.NotaFiscalRepository;
 import br.com.droneshop.pedido.repository.PedidoRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 
-/**
- * NF-e simulada (#35): número sequencial por série, chave de acesso de 44 dígitos com DV
- * módulo 11, XML e DANFE gerados na hora. Sem certificado, sem SEFAZ.
- */
 @ApplicationScoped
 public class NotaFiscalService {
 
@@ -40,6 +38,9 @@ public class NotaFiscalService {
 
     @Inject
     PedidoRepository pedidos;
+
+    @Inject
+    NotaFiscalExternaService externa;
 
     public static int dv(String chave43) {
         int soma = 0, peso = 2;
@@ -60,12 +61,34 @@ public class NotaFiscalService {
 
     @Transactional
     public NotaFiscal emitirVenda(Long idPedido) {
-        Pedido p = pedido(idPedido);
+        NotaFiscal nota = emitirVendaSeAusente(idPedido);
+        if (nota == null)
+            throw new ConflitoException("A nota de venda deste pedido já foi emitida.");
+        return nota;
+    }
+
+    @Transactional
+    public void emitirVendaPelaFila(Long idPedido) {
+        emitirVendaSeAusente(idPedido);
+    }
+
+    private NotaFiscal emitirVendaSeAusente(Long idPedido) {
+        Pedido p = pedidos.findById(idPedido, LockModeType.PESSIMISTIC_WRITE);
+        if (p == null)
+            throw new ResourceNotFoundException("Pedido não encontrado.");
+        if (notas.existe(p.getId(), TipoOrigemNota.VENDA))
+            return null;
         if (p.getStatus() == StatusPedido.PENDENTE || p.getStatus() == StatusPedido.CANCELADO)
             throw new ConflitoException("A nota de venda só sai depois do pagamento.");
-        if (notas.existe(p.getId(), TipoOrigemNota.VENDA))
-            throw new ConflitoException("A nota de venda deste pedido já foi emitida.");
-        return emitir(p, TipoOrigemNota.VENDA, null);
+        if (!externa.configurada())
+            return emitir(p, TipoOrigemNota.VENDA, null);
+
+        NotaFiscal nota = new NotaFiscal();
+        nota.setPedido(p);
+        nota.setTipoOrigem(TipoOrigemNota.VENDA);
+        nota.setIdExterno(externa.emitir(p));
+        nota.setSituacao(SituacaoNotaFiscal.PROCESSANDO);
+        return salvar(nota);
     }
 
     /** Nota de devolução, gerada pelo fluxo de devolução (#37). */
@@ -88,10 +111,14 @@ public class NotaFiscalService {
         n.setChaveAcesso(chave43 + dv(chave43));
         n.setDataEmissao(agora);
         n.setIdDevolucao(idDevolucao);
-        notas.persist(n);
-        n.setXmlUrl("/notas-fiscais/" + n.getId() + "/xml");
-        n.setDanfeUrl("/notas-fiscais/" + n.getId() + "/danfe");
-        return n;
+        return salvar(n);
+    }
+
+    private NotaFiscal salvar(NotaFiscal nota) {
+        notas.persist(nota);
+        nota.setXmlUrl("/notas-fiscais/" + nota.getId() + "/xml");
+        nota.setDanfeUrl("/notas-fiscais/" + nota.getId() + "/danfe");
+        return nota;
     }
 
     public NotaFiscal buscar(Long id) {
@@ -105,9 +132,10 @@ public class NotaFiscalService {
         return notas.doPedido(pedido(idPedido).getId());
     }
 
-    @Transactional
-    public byte[] xml(Long id) {
-        NotaFiscal n = buscar(id);
+    public byte[] xml(NotaFiscal n) {
+        verificarArquivoDisponivel(n);
+        if (n.getIdExterno() != null)
+            return externa.arquivo(n.getIdExterno(), false);
         Pedido p = n.getPedido();
         StringBuilder x = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         x.append("<!-- NF-e simulada: projeto de estudo, sem validade fiscal -->\n");
@@ -128,9 +156,10 @@ public class NotaFiscalService {
         return x.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    @Transactional
-    public byte[] danfe(Long id) {
-        NotaFiscal n = buscar(id);
+    public byte[] danfe(NotaFiscal n) {
+        verificarArquivoDisponivel(n);
+        if (n.getIdExterno() != null)
+            return externa.arquivo(n.getIdExterno(), true);
         Pedido p = n.getPedido();
         List<String> linhas = new ArrayList<>();
         linhas.add("DANFE simulado - sem validade fiscal");
@@ -146,6 +175,13 @@ public class NotaFiscalService {
         linhas.add("");
         linhas.add("Total: R$ " + p.getValorTotal());
         return PdfEtiqueta.gerar(linhas);
+    }
+
+    private static void verificarArquivoDisponivel(NotaFiscal nota) {
+        if (nota.getSituacao() == SituacaoNotaFiscal.PROCESSANDO)
+            throw new ConflitoException("A nota fiscal ainda está em processamento.");
+        if (nota.getSituacao() == SituacaoNotaFiscal.REJEITADA)
+            throw new ConflitoException("A nota fiscal foi rejeitada.");
     }
 
     private static String escapar(String s) {
