@@ -288,6 +288,12 @@ export const routes: Routes = [
           import('./storefront/empresas/empresas').then((m) => m.Empresas),
       },
       {
+        path: 'creditos-imagens',
+        title: 'Créditos das imagens | Aeria Drones',
+        loadComponent: () =>
+          import('./storefront/creditos-imagens/creditos-imagens').then((m) => m.CreditosImagens),
+      },
+      {
         path: 'descadastro/:token',
         loadComponent: () =>
           import('./storefront/notificacoes/descadastro').then((m) => m.Descadastro),

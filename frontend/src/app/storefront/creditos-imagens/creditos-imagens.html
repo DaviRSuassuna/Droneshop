@@ -1,0 +1,20 @@
+<main class="wrap creditos">
+  <h1>Créditos das imagens</h1>
+  <p>Fotos do Wikimedia Commons convertidas para WebP.</p>
+
+  <ul role="list">
+    @for (credito of creditos; track credito.origem) {
+      <li>
+        <img [src]="apiUrl + credito.miniatura" alt="" loading="lazy" />
+        <div>
+          <h2>{{ credito.produto }}</h2>
+          <p>{{ credito.autor }}</p>
+          <div class="links-credito">
+            <a [href]="licencas[credito.licenca]">{{ credito.licenca }}</a>
+            <a [href]="credito.origem">Foto original no Commons</a>
+          </div>
+        </div>
+      </li>
+    }
+  </ul>
+</main>

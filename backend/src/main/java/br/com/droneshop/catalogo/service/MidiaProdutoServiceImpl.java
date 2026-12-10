@@ -198,21 +198,11 @@ public class MidiaProdutoServiceImpl implements MidiaProdutoService {
     public ArquivoMidia buscarArquivo(String nome) {
         if (nome == null || !NOME_ARQUIVO.matcher(nome).matches())
             throw new ResourceNotFoundException("Arquivo de mídia não encontrado.");
-        MidiaProduto midia = midiaRepository.findByUrl(PREFIXO_URL + nome);
-        String chave;
-        if (midia != null) {
-            chave = chave(midia.getProduto().getId(), nome);
-        } else {
-            // logo da marca enviado por upload (#84)
-            Marca marca = marcaRepository.find("logoUrl", PREFIXO_URL + nome).firstResult();
-            if (marca != null)
-                chave = MarcaServiceImpl.chaveLogo(marca.getId(), nome);
-            else if (anexoExiste(nome))
-                // foto ou vídeo anexado à avaliação ou ao chamado (atendimento)
-                chave = "anexos/" + nome;
-            else
-                throw new ResourceNotFoundException("Arquivo de mídia não encontrado.");
-        }
+        String chave = chaveDeProdutoOuMarca(nome);
+        if (chave == null && anexoExiste(nome))
+            chave = "anexos/" + nome;
+        if (chave == null)
+            throw new ResourceNotFoundException("Arquivo de mídia não encontrado.");
         byte[] conteudo = armazenamento.ler(chave)
                 .orElseThrow(() -> new ResourceNotFoundException("Arquivo de mídia não encontrado."));
         return new ArquivoMidia(conteudo, contentType(nome));
@@ -222,14 +212,20 @@ public class MidiaProdutoServiceImpl implements MidiaProdutoService {
     public boolean gravarCargaSeAusente(String nome, byte[] conteudo) {
         if (nome == null || !NOME_ARQUIVO.matcher(nome).matches())
             throw new IllegalArgumentException("Nome de arquivo da carga inválido: " + nome);
-        MidiaProduto midia = midiaRepository.findByUrl(PREFIXO_URL + nome);
-        if (midia == null)
-            return false;
-        String chave = chave(midia.getProduto().getId(), nome);
-        if (armazenamento.existe(chave))
+        String chave = chaveDeProdutoOuMarca(nome);
+        if (chave == null || armazenamento.existe(chave))
             return false;
         armazenamento.gravar(chave, conteudo, contentType(nome));
         return true;
+    }
+
+    private String chaveDeProdutoOuMarca(String nome) {
+        String url = PREFIXO_URL + nome;
+        MidiaProduto midia = midiaRepository.findByUrl(url);
+        if (midia != null)
+            return chave(midia.getProduto().getId(), nome);
+        Marca marca = marcaRepository.find("logoUrl", url).firstResult();
+        return marca == null ? null : MarcaServiceImpl.chaveLogo(marca.getId(), nome);
     }
 
     private void validar(MidiaProdutoRequestDTO dto) {
