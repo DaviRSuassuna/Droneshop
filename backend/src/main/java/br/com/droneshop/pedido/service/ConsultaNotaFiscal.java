@@ -11,11 +11,14 @@ import org.jboss.logging.Logger;
 import br.com.droneshop.pedido.client.PlugNotasClient;
 import br.com.droneshop.pedido.model.NotaFiscal;
 import br.com.droneshop.pedido.model.SituacaoNotaFiscal;
+import br.com.droneshop.pedido.model.StatusPedido;
+import br.com.droneshop.pedido.model.TipoOrigemNota;
 import br.com.droneshop.pedido.repository.NotaFiscalRepository;
 import br.com.droneshop.util.Textos;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
 
@@ -31,6 +34,9 @@ public class ConsultaNotaFiscal {
 
     @Inject
     NotaFiscalExternaService externa;
+
+    @Inject
+    Event<PedidoEntregueMensagem> pedidoEntregue;
 
     @Inject
     @RestClient
@@ -80,6 +86,8 @@ public class ConsultaNotaFiscal {
                 nota.setSerie(Textos.nuloSeVazio(resumo.serie()) != null ? resumo.serie() : chave.substring(22, 25));
                 nota.setChaveAcesso(resumo.chave());
                 nota.setSituacao(SituacaoNotaFiscal.AUTORIZADA);
+                if (nota.getTipoOrigem() == TipoOrigemNota.VENDA && nota.getPedido().getStatus() == StatusPedido.ENTREGUE)
+                    pedidoEntregue.fire(new PedidoEntregueMensagem(nota.getPedido().getId()));
                 return true;
             }
             case "REJEITADO", "DENEGADO" -> {

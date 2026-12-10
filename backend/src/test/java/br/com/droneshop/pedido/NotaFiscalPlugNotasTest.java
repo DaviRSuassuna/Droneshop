@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -99,6 +100,28 @@ class NotaFiscalPlugNotasTest {
     }
 
     @Test
+    void abateDoFreteODescontoPixQuandoOCupomCobreOsProdutos() throws Exception {
+        var cliente = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(100.0, 5).id();
+        String codigo = (String) CriacaoPedidoResourceTest.cupom(100, 1)[1];
+        long pedido = Fixtures.pedidoPagoComPix(cliente, produto, "01001000", Dados.idMunicipio("SP", 3550308), codigo);
+        var pedidoApi = como(cliente.token()).when().get("/conta/pedidos/{id}", pedido).then().statusCode(200)
+                .extract().jsonPath();
+        BigDecimal totalPago = new BigDecimal(pedidoApi.getString("valorTotal"));
+        BigDecimal freteOriginal = new BigDecimal(pedidoApi.getString("valorFrete"));
+        assertTrue(totalPago.signum() > 0 && totalPago.compareTo(freteOriginal) < 0);
+
+        emitirPelaFila(pedido);
+
+        var nota = PlugNotasFalso.ultimaEmissao().corpo().get(0);
+        var item = nota.at("/itens/0");
+        assertEquals(0, item.get("valor").decimalValue().compareTo(new BigDecimal("100.00")));
+        assertEquals(0, item.get("valorDesconto").decimalValue().compareTo(item.get("valor").decimalValue()));
+        assertEquals(0, item.get("valorFrete").decimalValue().compareTo(totalPago));
+        assertEquals(0, nota.at("/pagamentos/0/valor").decimalValue().compareTo(totalPago));
+    }
+
+    @Test
     void rotinaAutorizaNotaEDisponibilizaOsArquivosDoPlugNotas() throws Exception {
         var cliente = Fixtures.novoCliente();
         long pedido = pedidoPago(cliente);
@@ -107,6 +130,7 @@ class NotaFiscalPlugNotasTest {
         String danfe = nota.getString("[0].danfeUrl");
         String xml = nota.getString("[0].xmlUrl");
         como(cliente.token()).when().get(danfe).then().statusCode(409);
+        como(cliente.token()).when().get(xml).then().statusCode(409);
 
         PlugNotasFalso.definirStatus(idExterno, PlugNotasFalso.Status.CONCLUIDO);
         consultarNotas();
@@ -162,6 +186,10 @@ class NotaFiscalPlugNotasTest {
 
         entregarEConsumirEvento(pedido);
 
+        verificarEmailDaNota(cliente, pedido);
+    }
+
+    private void verificarEmailDaNota(Fixtures.Cliente cliente, long pedido) {
         notificacoes(cliente).body(NOTIFICACOES_NFE, hasSize(1))
                 .body(NOTIFICACOES_NFE + "[0].statusEnvio.nome", equalTo("ENVIADA"));
         var email = caixaPostal.getMessagesSentTo(cliente.email()).stream()
@@ -173,10 +201,10 @@ class NotaFiscalPlugNotasTest {
     }
 
     @Test
-    void entregaComNotaEmProcessamentoConfirmaMensagemSemEnviarEmailDaNota() throws Exception {
+    void enviaEmailQuandoNotaEmProcessamentoAutorizaDepoisDaEntrega() throws Exception {
         var cliente = Fixtures.novoCliente();
         long pedido = pedidoPago(cliente);
-        emitirPelaFila(pedido);
+        String idExterno = emitirPelaFila(pedido);
         notas(pedido).body("[0].situacao.nome", equalTo("PROCESSANDO"));
 
         entregarEConsumirEvento(pedido);
@@ -184,6 +212,13 @@ class NotaFiscalPlugNotasTest {
         notificacoes(cliente).body(NOTIFICACOES_NFE, hasSize(0));
         assertTrue(caixaPostal.getMessagesSentTo(cliente.email()).stream()
                 .noneMatch(enviado -> assunto(pedido).equals(enviado.getSubject())));
+
+        PlugNotasFalso.definirStatus(idExterno, PlugNotasFalso.Status.CONCLUIDO);
+        consultarNotas();
+
+        notas(pedido).body("[0].situacao.nome", equalTo("AUTORIZADA"));
+        consumirEventoEntrega(pedido, 2);
+        verificarEmailDaNota(cliente, pedido);
     }
 
     private static long pedidoPago(Fixtures.Cliente cliente) {
@@ -213,12 +248,16 @@ class NotaFiscalPlugNotasTest {
     }
 
     private void entregarEConsumirEvento(long pedido) throws Exception {
-        var saida = connector.<PedidoEntregueMensagem>sink("pedido-entregue");
         Fixtures.avancarAteEntregue(pedido);
+        consumirEventoEntrega(pedido, 1);
+    }
+
+    private void consumirEventoEntrega(long pedido, int totalEsperado) throws Exception {
+        var saida = connector.<PedidoEntregueMensagem>sink("pedido-entregue");
         var mensagens = saida.received().stream()
                 .filter(mensagem -> mensagem.getPayload().idPedido().equals(pedido)).toList();
-        assertEquals(1, mensagens.size());
-        var mensagem = mensagens.getFirst();
+        assertEquals(totalEsperado, mensagens.size());
+        var mensagem = mensagens.getLast();
         assertEquals("pedido.entregue",
                 mensagem.getMetadata(OutgoingRabbitMQMetadata.class).orElseThrow().getRoutingKey());
         consumir("pedido-entregue-email", mensagem.getPayload());

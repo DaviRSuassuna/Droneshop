@@ -28,11 +28,14 @@ public class PublicadorPedidoEntregue {
         if (evento.novo() != StatusPedido.ENTREGUE)
             return;
 
-        Long idPedido = evento.pedido().getId();
+        publicar(new PedidoEntregueMensagem(evento.pedido().getId()));
+    }
+
+    void publicar(@Observes(during = TransactionPhase.AFTER_SUCCESS) PedidoEntregueMensagem mensagem) {
         var metadados = new OutgoingRabbitMQMetadata.Builder().withRoutingKey("pedido.entregue").build();
-        emissor.send(Message.of(new PedidoEntregueMensagem(idPedido), Metadata.of(metadados))
+        emissor.send(Message.of(mensagem, Metadata.of(metadados))
                 .withNack(erro -> {
-                    LOG.errorf(erro, "Falha ao publicar a entrega do pedido %d", idPedido);
+                    LOG.errorf(erro, "Falha ao publicar a entrega do pedido %d", mensagem.idPedido());
                     return CompletableFuture.completedFuture(null);
                 }));
     }

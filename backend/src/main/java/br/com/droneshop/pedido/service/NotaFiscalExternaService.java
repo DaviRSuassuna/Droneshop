@@ -174,8 +174,11 @@ public class NotaFiscalExternaService {
         BigDecimal totalProdutos = valores.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         if (totalProdutos.signum() <= 0)
             throw new ConflitoException("O pedido precisa ter itens com valor total positivo para emitir a nota fiscal.");
-        List<BigDecimal> fretes = ratear(pedido.getValorFrete(), valores, totalProdutos);
-        List<BigDecimal> descontos = ratear(pedido.getValorDesconto(), valores, totalProdutos);
+        BigDecimal descontoProdutos = pedido.getValorDesconto().min(totalProdutos);
+        BigDecimal descontoFrete = pedido.getValorDesconto().subtract(descontoProdutos);
+        BigDecimal freteLiquido = pedido.getValorFrete().subtract(descontoFrete).max(BigDecimal.ZERO);
+        List<BigDecimal> fretes = ratear(freteLiquido, valores, totalProdutos);
+        List<BigDecimal> descontos = ratear(descontoProdutos, valores, totalProdutos);
         List<Map<String, Object>> resultado = new ArrayList<>(itens.size());
         for (int i = 0; i < itens.size(); i++) {
             ItemPedido item = itens.get(i);

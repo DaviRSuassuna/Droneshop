@@ -389,9 +389,17 @@ public final class Fixtures {
 
     private static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas,
             long idModalidadeEntrega, String cep, long idMunicipio) {
+        return pedidoPendente(c, idProduto, quantidade, idMetodo, parcelas, idModalidadeEntrega, cep, idMunicipio, null);
+    }
+
+    private static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas,
+            long idModalidadeEntrega, String cep, long idMunicipio, String codigoCupom) {
         String carrinho = novoCarrinho();
         adicionar(carrinho, idProduto, quantidade);
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/vincular").then().statusCode(200);
+        if (codigoCupom != null)
+            Api.carrinho(c.token(), carrinho).contentType(ContentType.JSON).body(Map.of("codigo", codigoCupom))
+                    .when().post("/carrinho/cupom").then().statusCode(200);
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/reservar").then().statusCode(200);
         long idEndereco = enderecoCliente(c, cep, idMunicipio);
         String servico = Api.carrinho(c.token(), carrinho).contentType(ContentType.JSON)
@@ -428,7 +436,11 @@ public final class Fixtures {
     }
 
     public static long pedidoPagoComPix(Cliente cliente, long idProduto, String cep, long idMunicipio) {
-        long pedido = pedidoPendente(cliente, idProduto, 1, PIX, null, ENTREGA_PADRAO, cep, idMunicipio);
+        return pedidoPagoComPix(cliente, idProduto, cep, idMunicipio, null);
+    }
+
+    public static long pedidoPagoComPix(Cliente cliente, long idProduto, String cep, long idMunicipio, String codigoCupom) {
+        long pedido = pedidoPendente(cliente, idProduto, 1, PIX, null, ENTREGA_PADRAO, cep, idMunicipio, codigoCupom);
         String transacao = Api.como(cliente.token()).contentType(ContentType.JSON).body(Map.of("metodo", "PIX"))
                 .when().post("/pedidos/{id}/pagamentos/checkout", pedido)
                 .then().statusCode(200).extract().path("idPagamentoGateway");

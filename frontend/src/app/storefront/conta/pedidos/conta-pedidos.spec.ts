@@ -89,7 +89,7 @@ describe('ContaPedidos', () => {
         id: 9,
         tipoOrigem: { id: TIPO_ORIGEM_NOTA.VENDA, nome: 'VENDA' },
         situacao: { id: SITUACAO_NOTA_FISCAL[situacao], nome: situacao },
-        numero: '123',
+        numero: processando ? null : '123',
         serie: null,
         chaveAcesso: null,
         xmlUrl: '/notas-fiscais/9/xml',
@@ -99,7 +99,7 @@ describe('ContaPedidos', () => {
     ]));
     const tela = await RouterTestingHarness.create('/conta/pedidos');
     const bloco = [...tela.routeNativeElement!.querySelectorAll('.formnote')]
-      .find((elemento) => elemento.textContent.includes('NF-e 123'));
+      .find((elemento) => elemento.textContent.trim().startsWith('NF-e'));
     const botoes = bloco ? [...bloco.querySelectorAll('button')].map((botao) => botao.textContent.trim()) : [];
 
     expect(!!bloco).toBe(baixa || processando);
@@ -107,10 +107,14 @@ describe('ContaPedidos', () => {
     expect(bloco?.textContent.includes('Em processamento') ?? false).toBe(processando);
 
     if (processando) {
+      expect(bloco?.textContent.replace(/\s+/g, ' ').trim()).toBe('NF-e · Em processamento');
       const atalho = [...tela.routeNativeElement!.querySelectorAll('a')]
         .find((elemento) => elemento.textContent.trim() === 'Nota fiscal');
       atalho!.click();
       expect(arquivo).not.toHaveBeenCalled();
+    }
+    if (baixa) {
+      expect(bloco?.textContent).toContain('NF-e 123');
     }
   });
 });

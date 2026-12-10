@@ -136,13 +136,13 @@
                 </div>
                 @for (n of notas(); track n.id) {
                   <p class="formnote">
-                    NF-e {{ n.numero }} ·
                     @if (n.situacao.id === situacaoNota.AUTORIZADA) {
+                      NF-e {{ n.numero }} ·
                       <button type="button" class="tlink" (click)="baixar(n.danfeUrl)">DANFE</button>
                       ·
                       <button type="button" class="tlink" (click)="baixar(n.xmlUrl)">XML</button>
                     } @else if (n.situacao.id === situacaoNota.PROCESSANDO) {
-                      Em processamento
+                      NF-e{{ n.numero ? ' ' + n.numero : '' }} · Em processamento
                     }
                   </p>
                 }

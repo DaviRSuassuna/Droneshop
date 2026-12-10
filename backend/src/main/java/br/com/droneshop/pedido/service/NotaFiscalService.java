@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import br.com.droneshop.exception.ConflitoException;
 import br.com.droneshop.exception.ResourceNotFoundException;
@@ -132,10 +133,23 @@ public class NotaFiscalService {
         return notas.doPedido(pedido(idPedido).getId());
     }
 
-    public byte[] xml(NotaFiscal n) {
+    public record Arquivo(String numero, Supplier<byte[]> conteudo) {
+        public byte[] baixar() {
+            return conteudo.get();
+        }
+    }
+
+    public Arquivo prepararArquivo(NotaFiscal n, boolean pdf) {
         verificarArquivoDisponivel(n);
-        if (n.getIdExterno() != null)
-            return externa.arquivo(n.getIdExterno(), false);
+        String idExterno = n.getIdExterno();
+        if (idExterno != null)
+            return new Arquivo(n.getNumero(), () -> externa.arquivo(idExterno, pdf));
+
+        byte[] bytes = pdf ? danfeSimulado(n) : xmlSimulado(n);
+        return new Arquivo(n.getNumero(), () -> bytes);
+    }
+
+    private byte[] xmlSimulado(NotaFiscal n) {
         Pedido p = n.getPedido();
         StringBuilder x = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         x.append("<!-- NF-e simulada: projeto de estudo, sem validade fiscal -->\n");
@@ -156,10 +170,7 @@ public class NotaFiscalService {
         return x.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    public byte[] danfe(NotaFiscal n) {
-        verificarArquivoDisponivel(n);
-        if (n.getIdExterno() != null)
-            return externa.arquivo(n.getIdExterno(), true);
+    private byte[] danfeSimulado(NotaFiscal n) {
         Pedido p = n.getPedido();
         List<String> linhas = new ArrayList<>();
         linhas.add("DANFE simulado - sem validade fiscal");

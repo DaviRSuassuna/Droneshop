@@ -5,10 +5,10 @@ import br.com.droneshop.identidade.resource.UsuarioAtual;
 import br.com.droneshop.exception.ResourceNotFoundException;
 import br.com.droneshop.pedido.model.NotaFiscal;
 import br.com.droneshop.pedido.service.NotaFiscalService;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -40,20 +40,18 @@ public class ArquivoNotaFiscalResource {
     @GET
     @Path("xml")
     @Produces("application/xml")
-    @Transactional
     public Response xml(@PathParam("id") Long id) {
-        NotaFiscal n = permitida(id);
-        return Response.ok(notas.xml(n), "application/xml")
-                .header("Content-Disposition", "inline; filename=\"nfe-" + n.getNumero() + ".xml\"").build();
+        var arquivo = QuarkusTransaction.requiringNew().call(() -> notas.prepararArquivo(permitida(id), false));
+        return Response.ok(arquivo.baixar(), "application/xml")
+                .header("Content-Disposition", "inline; filename=\"nfe-" + arquivo.numero() + ".xml\"").build();
     }
 
     @GET
     @Path("danfe")
     @Produces("application/pdf")
-    @Transactional
     public Response danfe(@PathParam("id") Long id) {
-        NotaFiscal n = permitida(id);
-        return Response.ok(notas.danfe(n), "application/pdf")
-                .header("Content-Disposition", "inline; filename=\"danfe-" + n.getNumero() + ".pdf\"").build();
+        var arquivo = QuarkusTransaction.requiringNew().call(() -> notas.prepararArquivo(permitida(id), true));
+        return Response.ok(arquivo.baixar(), "application/pdf")
+                .header("Content-Disposition", "inline; filename=\"danfe-" + arquivo.numero() + ".pdf\"").build();
     }
 }
