@@ -32,8 +32,55 @@
           [disabled]="gerandoEtiqueta()"
           (click)="imprimirEtiqueta()"
         >
+          <svg class="ico" aria-hidden="true"><use href="#i-print" /></svg>
           {{ gerandoEtiqueta() ? 'Gerando etiqueta…' : 'Imprimir etiqueta' }}
         </button>
+        @if (p.entrega?.urlEtiquetaFrete; as url) {
+          <a class="btn" [href]="url" target="_blank" rel="noopener">
+            <svg class="ico" aria-hidden="true"><use href="#i-print" /></svg>
+            Etiqueta Melhor Envio
+          </a>
+        }
+        @if (notaVenda(); as nota) {
+          @switch (nota.situacao.id) {
+            @case (situacaoNota.PROCESSANDO) {
+              <span role="status">NF-e em processamento</span>
+              <button
+                class="btn"
+                type="button"
+                [disabled]="consultandoNota()"
+                (click)="atualizarNotas(p.id)"
+              >
+                Atualizar
+              </button>
+            }
+            @case (situacaoNota.AUTORIZADA) {
+              <button class="btn" type="button" (click)="baixarNota(nota.danfeUrl)">
+                <svg class="ico" aria-hidden="true"><use href="#i-down" /></svg>
+                DANFE
+              </button>
+              <button class="btn" type="button" (click)="baixarNota(nota.xmlUrl)">
+                <svg class="ico" aria-hidden="true"><use href="#i-down" /></svg>
+                XML
+              </button>
+            }
+            @case (situacaoNota.REJEITADA) {
+              <span role="status">NF-e rejeitada</span>
+            }
+          }
+        } @else if (notaVenda() === null) {
+          <button
+            class="btn"
+            type="button"
+            [disabled]="consultandoNota()"
+            (click)="emitirNotaFiscal(p.id)"
+          >
+            <svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>
+            Emitir NF-e
+          </button>
+        } @else if (!consultandoNota()) {
+          <button class="btn" type="button" (click)="atualizarNotas(p.id)">Atualizar</button>
+        }
       </div>
     </div>
     @if (erroAcao()) {

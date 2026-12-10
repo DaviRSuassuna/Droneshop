@@ -7,6 +7,7 @@ import {
   FiltroPedidos,
   HistoricoStatusPedido,
   IndicadoresPedidos,
+  NotaFiscal,
   Pedido,
   PedidoListagem,
   ResumoStatusPedido,
@@ -65,6 +66,14 @@ export class PedidoService {
 
   buscarPorId(id: number): Observable<Pedido> {
     return this.http.get<Pedido>(`${this.baseUrl}/${id}`);
+  }
+
+  notasFiscais(id: number): Observable<NotaFiscal[]> {
+    return this.http.get<NotaFiscal[]>(`${this.baseUrl}/${id}/nota-fiscal`);
+  }
+
+  emitirNotaFiscal(id: number): Observable<NotaFiscal> {
+    return this.http.post<NotaFiscal>(`${this.baseUrl}/${id}/nota-fiscal`, null);
   }
 
   /** 204; 409 quando a transição não é permitida a partir do status atual (D30). */

@@ -68,6 +68,22 @@ describe('PedidoService', () => {
     req.flush({ id: 7, numero: 'AER-000007' });
   });
 
+  it('lista as notas fiscais do pedido por GET sem corpo', () => {
+    service.notasFiscais(7).subscribe();
+    const req = http.expectOne(`${url}/7/nota-fiscal`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.body).toBeNull();
+    req.flush([]);
+  });
+
+  it('emite a nota fiscal do pedido por POST sem corpo', () => {
+    service.emitirNotaFiscal(7).subscribe();
+    const req = http.expectOne(`${url}/7/nota-fiscal`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
+    req.flush({ id: 3 });
+  });
+
   it('altera o status com PATCH e observação sem espaços', () => {
     let concluiu = false;
     service.alterarStatus(7, 4, '  Postado nos Correios ').subscribe(() => (concluiu = true));

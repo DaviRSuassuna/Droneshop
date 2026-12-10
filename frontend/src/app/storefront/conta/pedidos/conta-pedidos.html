@@ -137,9 +137,13 @@
                 @for (n of notas(); track n.id) {
                   <p class="formnote">
                     NF-e {{ n.numero }} ·
-                    <button type="button" class="tlink" (click)="baixar(n.danfeUrl)">DANFE</button>
-                    ·
-                    <button type="button" class="tlink" (click)="baixar(n.xmlUrl)">XML</button>
+                    @if (n.situacao.id === situacaoNota.AUTORIZADA) {
+                      <button type="button" class="tlink" (click)="baixar(n.danfeUrl)">DANFE</button>
+                      ·
+                      <button type="button" class="tlink" (click)="baixar(n.xmlUrl)">XML</button>
+                    } @else if (n.situacao.id === situacaoNota.PROCESSANDO) {
+                      Em processamento
+                    }
                   </p>
                 }
                 @if (mensagem(); as m) {
