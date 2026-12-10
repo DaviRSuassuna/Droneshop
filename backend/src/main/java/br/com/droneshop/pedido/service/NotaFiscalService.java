@@ -73,7 +73,7 @@ public class NotaFiscalService {
     }
 
     private NotaFiscal emitirVendaSeAusente(Long idPedido) {
-        Pedido p = pedidos.findById(idPedido, LockModeType.PESSIMISTIC_WRITE);
+        Pedido p = pedidos.find("id", idPedido).withLock(LockModeType.PESSIMISTIC_WRITE).firstResult();
         if (p == null)
             throw new ResourceNotFoundException("Pedido não encontrado.");
         if (notas.existe(p.getId(), TipoOrigemNota.VENDA))

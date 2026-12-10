@@ -60,7 +60,7 @@ public class ConsultaNotaFiscal {
     }
 
     private boolean consultarNota(Long id) {
-        NotaFiscal nota = notas.findById(id, LockModeType.PESSIMISTIC_WRITE);
+        NotaFiscal nota = notas.find("id", id).withLock(LockModeType.PESSIMISTIC_WRITE).firstResult();
         if (nota == null || nota.getSituacao() != SituacaoNotaFiscal.PROCESSANDO)
             return false;
         List<PlugNotasClient.Resumo> resumos = cliente.consultar(nota.getIdExterno());
