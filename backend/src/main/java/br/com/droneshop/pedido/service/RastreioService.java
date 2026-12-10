@@ -30,7 +30,7 @@ public class RastreioService {
     }
 
     private Pedido pedidoComBloqueio(Long id) {
-        return exigirPedido(pedidos.findById(id, LockModeType.PESSIMISTIC_WRITE));
+        return exigirPedido(pedidos.find("id", id).withLock(LockModeType.PESSIMISTIC_WRITE).firstResult());
     }
 
     private static Pedido exigirPedido(Pedido p) {
