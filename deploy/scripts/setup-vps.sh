@@ -30,6 +30,7 @@ senhas=(
     AERIA_S3_ACCESS_KEY
     AERIA_S3_SECRET_KEY
     AERIA_ADMIN_PASSWORD
+    AERIA_RABBITMQ_PASSWORD
 )
 mapfile -t linhas < .env
 declaracao='^[[:blank:]]*(export[[:blank:]]+)?([A-Z_][A-Z0-9_]*)[[:blank:]]*=[[:blank:]]*(.*)$'

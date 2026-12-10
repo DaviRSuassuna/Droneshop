@@ -129,7 +129,7 @@ package "Notificações" {
     -identificadorProvedor: String
   }
   note bottom of Notificacao
-    Envio real via Resend (plano gratuito).
+    Envio real pelo Gmail via SMTP (D57).
     textoRenderizado é histórico do que
     foi efetivamente enviado
   end note

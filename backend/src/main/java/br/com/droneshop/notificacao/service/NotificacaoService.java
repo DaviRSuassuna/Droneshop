@@ -6,7 +6,6 @@ import br.com.droneshop.dto.PageResponse;
 import br.com.droneshop.notificacao.dto.NotificacaoResponseDTO;
 import br.com.droneshop.notificacao.dto.TemplateEmailRequestDTO;
 import br.com.droneshop.notificacao.dto.TemplateEmailResponseDTO;
-import br.com.droneshop.notificacao.dto.WebhookResendDTO;
 
 public interface NotificacaoService {
 
@@ -18,8 +17,6 @@ public interface NotificacaoService {
     TemplateEmailResponseDTO editar(String codigo, TemplateEmailRequestDTO dto);
 
     PageResponse<NotificacaoResponseDTO> listar(String destinatario, Long idStatusEnvio, int page, int pageSize);
-
-    void webhook(WebhookResendDTO evento);
 
     /**
      * Renderiza e envia o e-mail fora da transação de quem disparou: grava a notificação
