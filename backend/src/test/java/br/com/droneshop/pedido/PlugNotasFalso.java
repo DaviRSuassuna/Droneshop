@@ -19,6 +19,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 @PermitAll
 @Path("/plugnotas-falso/nfe")
@@ -33,6 +34,7 @@ public class PlugNotasFalso {
     private static final AtomicInteger EMISSOES = new AtomicInteger();
     private static final AtomicReference<EmissaoRecebida> ULTIMA = new AtomicReference<>();
     private static final Map<String, Status> STATUS = new ConcurrentHashMap<>();
+    private static final Map<String, String> POR_INTEGRACAO = new ConcurrentHashMap<>();
 
     enum Status {
         PROCESSANDO, CONCLUIDO, REJEITADO
@@ -43,12 +45,25 @@ public class PlugNotasFalso {
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
-    public Map<String, Object> emitir(JsonNode corpo) {
+    public Response emitir(JsonNode corpo) {
+        String idIntegracao = corpo.get(0).get("idIntegracao").asText();
+        String existente = POR_INTEGRACAO.get(idIntegracao);
+        if (existente != null)
+            return Response.status(409).type(MediaType.APPLICATION_JSON).entity(Map.of("error", Map.of(
+                    "message", "Já existe uma NFe com os parâmetros informados",
+                    "data", Map.of("current", Map.of("id", existente, "idIntegracao", idIntegracao))))).build();
         String id = Integer.toString(EMISSOES.incrementAndGet());
         STATUS.put(id, Status.PROCESSANDO);
+        POR_INTEGRACAO.put(idIntegracao, id);
         ULTIMA.set(new EmissaoRecebida(id, corpo));
-        return Map.of("documents", List.of(Map.of("id", id, "idIntegracao", corpo.get(0).get("idIntegracao").asText())),
-                "message", "Nota recebida.", "protocol", id);
+        return Response.ok(Map.of("documents", List.of(Map.of("id", id, "idIntegracao", idIntegracao)),
+                "message", "Nota recebida.", "protocol", id)).build();
+    }
+
+    /** Simula nota aceita pelo PlugNotas numa tentativa anterior que a Aeria não chegou a gravar. */
+    static void jaEmitida(String idIntegracao, String id) {
+        STATUS.put(id, Status.PROCESSANDO);
+        POR_INTEGRACAO.put(idIntegracao, id);
     }
 
     @GET

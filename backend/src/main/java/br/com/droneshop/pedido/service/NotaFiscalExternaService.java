@@ -10,7 +10,12 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.com.droneshop.endereco.model.Municipio;
 import br.com.droneshop.endereco.repository.MunicipioRepository;
@@ -32,6 +37,9 @@ import jakarta.ws.rs.core.Response;
 
 @ApplicationScoped
 public class NotaFiscalExternaService {
+
+    private static final Logger LOG = Logger.getLogger(NotaFiscalExternaService.class);
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private static final BigDecimal CENTAVO = new BigDecimal("0.01");
     private static final List<String> TIPOS_LOGRADOURO = List.of("Alameda", "Avenida", "Chácara", "Colônia",
@@ -73,10 +81,38 @@ public class NotaFiscalExternaService {
                 if (documento != null && Textos.nuloSeVazio(documento.id()) != null && documento.id().length() <= 50)
                     return documento.id();
             }
-        } catch (ProcessingException | WebApplicationException erro) {
+        } catch (WebApplicationException erro) {
+            String existente = idDaNotaExistente(erro.getResponse());
+            if (existente != null)
+                return existente;
+            LOG.warnf("PlugNotas recusou a nota do pedido %d (HTTP %d): %s", pedido.getId(),
+                    erro.getResponse().getStatus(), corpoDoErro(erro.getResponse()));
+            throw new ServicoExternoIndisponivelException("Falha ao emitir a nota fiscal no PlugNotas.", erro);
+        } catch (ProcessingException erro) {
             throw new ServicoExternoIndisponivelException("Falha ao emitir a nota fiscal no PlugNotas.", erro);
         }
         throw new ServicoExternoIndisponivelException("O PlugNotas não retornou um ID válido para a nota fiscal.", null);
+    }
+
+    // 409 com o mesmo idIntegracao: a nota já foi aceita antes (nova tentativa depois de falha ao gravar); reaproveita o id
+    private static String idDaNotaExistente(Response resposta) {
+        if (resposta.getStatus() != 409)
+            return null;
+        try {
+            JsonNode id = JSON.readTree(corpoDoErro(resposta)).path("error").path("data").path("current").path("id");
+            return id.isTextual() && !id.asText().isBlank() && id.asText().length() <= 50 ? id.asText() : null;
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private static String corpoDoErro(Response resposta) {
+        try {
+            resposta.bufferEntity();
+            return resposta.readEntity(String.class);
+        } catch (RuntimeException e) {
+            return "";
+        }
     }
 
     private Map<String, Object> corpo(Pedido pedido) {

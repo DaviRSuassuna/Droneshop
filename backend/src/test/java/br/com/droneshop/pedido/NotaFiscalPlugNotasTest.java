@@ -124,6 +124,24 @@ class NotaFiscalPlugNotasTest {
     }
 
     @Test
+    void reaproveitaNotaJaAceitaQuandoOPlugNotasRespondeDuplicidade() throws Exception {
+        var cliente = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(100.0, 5).id();
+        long pedido = Fixtures.pedidoPagoComPix(cliente, produto, "01001000", Dados.idMunicipio("SP", 3550308));
+        String existente = "existente-" + pedido;
+        PlugNotasFalso.jaEmitida("AERIA-PED-" + pedido, existente);
+        int antes = PlugNotasFalso.emissoes();
+
+        consumir("pedido-pago-nfe", new PedidoPagoMensagem(pedido));
+        PlugNotasFalso.definirStatus(existente, PlugNotasFalso.Status.CONCLUIDO);
+        consultarNotas();
+
+        assertEquals(antes, PlugNotasFalso.emissoes());
+        notas(pedido).body("$", hasSize(1)).body("[0].situacao.nome", equalTo("AUTORIZADA"))
+                .body("[0].chaveAcesso", equalTo(PlugNotasFalso.chave(existente)));
+    }
+
+    @Test
     void rotinaRegistraRejeicaoDaNota() throws Exception {
         long pedido = pedidoPago(Fixtures.novoCliente());
         String idExterno = emitirPelaFila(pedido);
