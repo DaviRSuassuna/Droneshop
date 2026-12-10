@@ -70,12 +70,14 @@ public class ConsultaNotaFiscal {
         PlugNotasClient.Resumo resumo = resumos.getFirst();
         switch (resumo.status()) {
             case "CONCLUIDO" -> {
-                if (Textos.nuloSeVazio(resumo.numero()) == null || Textos.nuloSeVazio(resumo.serie()) == null
-                        || Textos.nuloSeVazio(resumo.chave()) == null || Textos.nuloSeVazio(resumo.emissao()) == null)
+                String chave = Textos.nuloSeVazio(resumo.chave());
+                if (Textos.nuloSeVazio(resumo.numero()) == null || chave == null || chave.length() != 44
+                        || Textos.nuloSeVazio(resumo.emissao()) == null)
                     throw new IllegalStateException("O PlugNotas retornou uma nota autorizada com dados incompletos.");
                 nota.setDataEmissao(LocalDate.parse(resumo.emissao(), DATA_EMISSAO).atStartOfDay());
                 nota.setNumero(resumo.numero());
-                nota.setSerie(resumo.serie());
+                // O sandbox não devolve "serie" no resumo; a série são os dígitos 23 a 25 da chave de acesso
+                nota.setSerie(Textos.nuloSeVazio(resumo.serie()) != null ? resumo.serie() : chave.substring(22, 25));
                 nota.setChaveAcesso(resumo.chave());
                 nota.setSituacao(SituacaoNotaFiscal.AUTORIZADA);
                 return true;

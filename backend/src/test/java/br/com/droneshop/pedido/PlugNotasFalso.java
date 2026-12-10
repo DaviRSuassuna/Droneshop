@@ -28,7 +28,7 @@ public class PlugNotasFalso {
     static final byte[] PDF = "%PDF-1.4\nDANFE de teste\n%%EOF".getBytes(StandardCharsets.US_ASCII);
     static final byte[] XML = "<nfeProc>NF-e de teste</nfeProc>".getBytes(StandardCharsets.UTF_8);
     static final String NUMERO = "123";
-    static final String SERIE = "1";
+    static final String SERIE = "805";
 
     private static final AtomicInteger EMISSOES = new AtomicInteger();
     private static final AtomicReference<EmissaoRecebida> ULTIMA = new AtomicReference<>();
@@ -57,7 +57,7 @@ public class PlugNotasFalso {
         Status status = statusDaNota(id);
         return List.of(switch (status) {
             case PROCESSANDO -> new Resumo(status.name(), null, null, null, null, null);
-            case CONCLUIDO -> new Resumo(status.name(), NUMERO, SERIE, chave(id), "10/12/2026", null);
+            case CONCLUIDO -> new Resumo(status.name(), NUMERO, null, chave(id), "10/12/2026", null);
             case REJEITADO -> new Resumo(status.name(), null, null, null, null, "Nota rejeitada no teste.");
         });
     }
@@ -91,7 +91,7 @@ public class PlugNotasFalso {
     }
 
     static String chave(String id) {
-        return "0".repeat(44 - id.length()) + id;
+        return "4120100818716800016055" + SERIE + String.format("%019d", Math.abs((long) id.hashCode()));
     }
 
     private static Status statusDaNota(String id) {
