@@ -2,7 +2,6 @@ package br.com.droneshop.pedido;
 
 import static br.com.droneshop.testes.Api.como;
 import static br.com.droneshop.testes.Api.given;
-import static java.util.stream.Collectors.joining;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -10,13 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.reactive.messaging.Message;
 import org.junit.jupiter.api.Tag;
@@ -171,7 +173,15 @@ class NotaFiscalPlugNotasTest {
         long idProduto = given().contentType(ContentType.JSON).body(produto)
                 .when().post("/acessorios").then().statusCode(200)
                 .extract().jsonPath().getLong("id");
-        long pedido = Fixtures.pedidoPago(cliente, idProduto, 1);
+        long pedido = Fixtures.pedidoPagoComPix(cliente, idProduto, "77001002", Dados.idMunicipio("TO", 1721000));
+        var pedidoApi = como(cliente.token()).when().get("/conta/pedidos/{id}", pedido).then().statusCode(200)
+                .extract().jsonPath();
+        BigDecimal produtos = new BigDecimal(pedidoApi.getString("valorProdutos"));
+        BigDecimal frete = new BigDecimal(pedidoApi.getString("valorFrete"));
+        BigDecimal desconto = new BigDecimal(pedidoApi.getString("valorDesconto"));
+        BigDecimal total = new BigDecimal(pedidoApi.getString("valorTotal"));
+        assertTrue(desconto.signum() > 0);
+        assertEquals(0, total.compareTo(produtos.add(frete).subtract(desconto)));
         String idExterno = emitirPelaFila(pedido);
         var nota = notas(pedido).body("[0].situacao.nome", equalTo("PROCESSANDO")).extract().jsonPath();
         String danfe = nota.getString("[0].danfeUrl");
@@ -190,13 +200,23 @@ class NotaFiscalPlugNotasTest {
         assertEquals(LocalDateTime.of(2026, 12, 10, 0, 0), LocalDateTime.parse(dataEmissao));
         byte[] pdf = como(cliente.token()).when().get(danfe).then().statusCode(200)
                 .contentType("application/pdf").extract().asByteArray();
-        String textoDanfe = new String(pdf, Charset.forName("windows-1252")).lines()
-                .filter(linha -> linha.startsWith("(") && linha.endsWith(") Tj T*"))
-                .map(linha -> linha.substring(1, linha.length() - ") Tj T*".length()))
-                .collect(joining("\n"));
-        assertTrue(textoDanfe.contains(nomeProduto));
-        assertTrue(textoDanfe.contains(PlugNotasFalso.chave(idExterno)));
-        assertTrue(textoDanfe.contains("sem valor fiscal"));
+        try (var documento = Loader.loadPDF(pdf)) {
+            String textoDanfe = new PDFTextStripper().getText(documento).replaceAll("\\s+", " ");
+            var moeda = NumberFormat.getNumberInstance(Locale.forLanguageTag("pt-BR"));
+            moeda.setMinimumFractionDigits(2);
+            moeda.setMaximumFractionDigits(2);
+            String chaveFormatada = PlugNotasFalso.chave(idExterno).replaceAll("([0-9]{4})(?=[0-9])", "$1 ");
+            assertTrue(textoDanfe.contains(nomeProduto));
+            assertTrue(textoDanfe.contains(chaveFormatada));
+            // emitente em SP (aeria.nfe.emitente-uf do teste) e destino em TO: operação interestadual
+            assertTrue(textoDanfe.contains("CFOP 6102"));
+            assertTrue(textoDanfe.contains("VALOR TOTAL DOS PRODUTOS " + moeda.format(produtos)));
+            assertTrue(textoDanfe.contains("VALOR DO FRETE " + moeda.format(frete)));
+            assertTrue(textoDanfe.contains("DESCONTO " + moeda.format(desconto)));
+            assertTrue(textoDanfe.contains("VALOR TOTAL DA NOTA " + moeda.format(total)));
+            assertTrue(textoDanfe.contains("Desconto aplicado: Pix"));
+            assertTrue(textoDanfe.contains("sem valor fiscal"));
+        }
         byte[] xmlBaixado = como(cliente.token()).when().get(xml).then().statusCode(200)
                 .contentType("application/xml").extract().asByteArray();
         String textoXml = new String(xmlBaixado, StandardCharsets.UTF_8);

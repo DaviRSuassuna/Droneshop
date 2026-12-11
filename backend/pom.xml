@@ -39,6 +39,11 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.8</version>
+        </dependency>
         <!-- #95 (D42): mídias no armazenamento S3 (RustFS em dev, AWS só por configuração) -->
         <dependency>
             <groupId>io.quarkiverse.amazonservices</groupId>

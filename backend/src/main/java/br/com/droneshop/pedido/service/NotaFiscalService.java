@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -14,7 +13,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import br.com.droneshop.exception.ConflitoException;
 import br.com.droneshop.exception.ResourceNotFoundException;
-import br.com.droneshop.pedido.mapper.PedidoResponseMapper;
+import br.com.droneshop.pedido.client.RemetenteConfig;
 import br.com.droneshop.pedido.model.ItemPedido;
 import br.com.droneshop.pedido.model.NotaFiscal;
 import br.com.droneshop.pedido.model.Pedido;
@@ -48,11 +47,17 @@ public class NotaFiscalService {
     @Inject
     NotaFiscalExternaService externa;
 
+    @Inject
+    RemetenteConfig remetente;
+
     @ConfigProperty(name = "aeria.nfe.arquivos-locais")
     boolean arquivosLocais;
 
     @ConfigProperty(name = "aeria.nfe.emitente-cnpj")
     Optional<String> emitenteCnpj;
+
+    @ConfigProperty(name = "aeria.nfe.emitente-uf")
+    String ufEmitente;
 
     @ConfigProperty(name = "aeria.nfe.ncm")
     String ncmPadrao;
@@ -193,28 +198,7 @@ public class NotaFiscalService {
     }
 
     private byte[] danfeSimulado(NotaFiscal n) {
-        Pedido p = n.getPedido();
-        List<String> linhas = new ArrayList<>();
-        linhas.add("DANFE simulado - sem valor fiscal");
-        linhas.add("Emitente: Aeria Drones - CNPJ " + cnpjEmitente(n));
-        linhas.add("NF-e " + n.getNumero() + " série " + n.getSerie() + " ("
-                + (n.getTipoOrigem() == TipoOrigemNota.VENDA ? "venda" : "devolução") + ")");
-        linhas.add("Chave: " + n.getChaveAcesso());
-        linhas.add("Pedido " + PedidoResponseMapper.numero(p.getId()));
-        linhas.add("Destinatário: " + nomeDestinatario(p));
-        String documento = p.documentoDestinatario();
-        if (Textos.nuloSeVazio(documento) != null)
-            linhas.add((documento.length() == 14 ? "CNPJ: " : "CPF: ") + documento);
-        linhas.add("");
-        for (ItemPedido item : p.getItens()) {
-            linhas.add(item.getProduto().getNome());
-            linhas.add("NCM " + ncm(item) + " | " + item.getQuantidade() + " x R$ "
-                    + item.getPrecoUnitarioCongelado() + " = R$ " + valorItem(item));
-        }
-        linhas.add("");
-        linhas.add("Frete: R$ " + p.getValorFrete());
-        linhas.add("Total: R$ " + p.getValorTotal());
-        return PdfEtiqueta.gerarDocumento(linhas);
+        return new Danfe(n, remetente, cnpjEmitente(n), ufEmitente, nomeDestinatario(n.getPedido())).gerar(this::ncm);
     }
 
     private String cnpjEmitente(NotaFiscal nota) {

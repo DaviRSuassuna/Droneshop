@@ -10,20 +10,10 @@ import java.util.Locale;
 final class PdfEtiqueta {
     private static final Charset CODIFICACAO = Charset.forName("windows-1252");
     private static final int CARACTERES_POR_LINHA = 52;
-    private static final int LINHAS_POR_PAGINA = 33;
     private PdfEtiqueta() {}
 
     static byte[] gerar(List<String> linhas) {
         return gerarPaginas(List.of(linhas));
-    }
-
-    static byte[] gerarDocumento(List<String> linhas) {
-        List<String> linhasQuebradas = quebrarLinhas(linhas);
-        List<List<String>> paginas = new ArrayList<>();
-        for (int inicio = 0; inicio < linhasQuebradas.size(); inicio += LINHAS_POR_PAGINA) {
-            paginas.add(linhasQuebradas.subList(inicio, Math.min(inicio + LINHAS_POR_PAGINA, linhasQuebradas.size())));
-        }
-        return gerarPdf(paginas);
     }
 
     /** Uma página A5 por lista de linhas, na ordem recebida (etiquetas em lote, #89). */
