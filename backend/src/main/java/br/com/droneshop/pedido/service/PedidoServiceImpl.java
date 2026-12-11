@@ -147,7 +147,9 @@ public class PedidoServiceImpl implements PedidoService {
     @Override
     @Transactional
     public void alterarStatus(long id, StatusPedidoRequestDTO dto, long idAutor) {
-        Pedido pedido = findById(id);
+        Pedido pedido = pedidoRepository.porIdComBloqueio(id);
+        if (pedido == null)
+            throw new ResourceNotFoundException("Pedido não encontrado.");
         StatusPedido novo = dto == null ? null : StatusPedido.valueOf(dto.idStatus());
         if (novo == null)
             throw ValidationException.of("idStatus", "Status de pedido inexistente.");

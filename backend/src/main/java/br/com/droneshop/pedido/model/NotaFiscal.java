@@ -9,7 +9,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** NF-e simulada: identificadores fictícios gerados localmente, sem SEFAZ (#35). */
 @Entity
 @Table(name = "nota_fiscal")
 public class NotaFiscal extends DefaultEntity {
@@ -21,13 +20,19 @@ public class NotaFiscal extends DefaultEntity {
     @Column(name = "tipo_origem", nullable = false)
     private TipoOrigemNota tipoOrigem;
 
-    @Column(nullable = false, length = 9)
+    @Column(name = "id_externo", length = 50)
+    private String idExterno;
+
+    @Column(nullable = false)
+    private SituacaoNotaFiscal situacao = SituacaoNotaFiscal.AUTORIZADA;
+
+    @Column(length = 9)
     private String numero;
 
-    @Column(nullable = false, length = 3)
+    @Column(length = 3)
     private String serie;
 
-    @Column(name = "chave_acesso", nullable = false, unique = true, length = 44)
+    @Column(name = "chave_acesso", length = 44)
     private String chaveAcesso;
 
     @Column(name = "xml_url", length = 200)
@@ -36,7 +41,7 @@ public class NotaFiscal extends DefaultEntity {
     @Column(name = "danfe_url", length = 200)
     private String danfeUrl;
 
-    @Column(name = "data_emissao", nullable = false)
+    @Column(name = "data_emissao")
     private LocalDateTime dataEmissao;
 
     @Column(name = "id_devolucao")
@@ -56,6 +61,22 @@ public class NotaFiscal extends DefaultEntity {
 
     public void setTipoOrigem(TipoOrigemNota tipoOrigem) {
         this.tipoOrigem = tipoOrigem;
+    }
+
+    public String getIdExterno() {
+        return idExterno;
+    }
+
+    public void setIdExterno(String idExterno) {
+        this.idExterno = idExterno;
+    }
+
+    public SituacaoNotaFiscal getSituacao() {
+        return situacao;
+    }
+
+    public void setSituacao(SituacaoNotaFiscal situacao) {
+        this.situacao = situacao;
     }
 
     public String getNumero() {

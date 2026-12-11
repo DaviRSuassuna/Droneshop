@@ -10,6 +10,7 @@ import br.com.droneshop.identidade.resource.UsuarioAtual;
 import br.com.droneshop.administracao.ModuloAdmin;
 import br.com.droneshop.administracao.model.ModuloSistema;
 import br.com.droneshop.dto.PageResponse;
+import br.com.droneshop.estoque.repository.UnidadeIndividualRepository;
 import br.com.droneshop.pedido.dto.HistoricoStatusPedidoResponseDTO;
 import br.com.droneshop.pedido.dto.PedidoFiltro;
 import br.com.droneshop.pedido.dto.PedidoListagemResponseDTO;
@@ -21,6 +22,7 @@ import br.com.droneshop.pedido.model.Pedido;
 import br.com.droneshop.pedido.service.PedidoService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DefaultValue;
@@ -53,6 +55,9 @@ public class PedidoResource {
 
     @Inject
     EtiquetaPedidoService etiquetaService;
+
+    @Inject
+    UnidadeIndividualRepository unidades;
 
     @GET
     @Path("/{id}/etiqueta")
@@ -112,8 +117,10 @@ public class PedidoResource {
 
     @GET
     @Path("/{id}")
+    @Transactional
     public PedidoResponseDTO buscarPorId(@PathParam("id") Long id) {
-        return PedidoResponseMapper.toResponse(service.findById(id));
+        Pedido pedido = service.findById(id);
+        return PedidoResponseMapper.toResponseAdmin(pedido, unidades.doPedido(id));
     }
 
     @PATCH

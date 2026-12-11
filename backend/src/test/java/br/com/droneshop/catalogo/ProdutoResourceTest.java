@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -71,6 +72,39 @@ class ProdutoResourceTest {
                 .body("subcategoria.categoria.id", equalTo((int) a.idCategoria()))
                 .body("fornecedor.id", equalTo((int) a.idFornecedor()))
                 .body("status.nome", equalTo("Ativo"));
+    }
+
+    @Test
+    void ncmAceitaOitoDigitosEPermiteLimpar() {
+        String s = Dados.sufixo();
+        Map<String, Object> dto = produto("Produto " + s, "NCM-" + s, arvore(s));
+        dto.put("ncm", "01234567");
+        long id = criar(dto);
+
+        given().when().get("/produtos/{id}", id)
+                .then().statusCode(200)
+                .body("ncm", equalTo("01234567"));
+
+        dto.put("ncm", " ");
+        given().contentType(ContentType.JSON).body(dto)
+                .when().put("/drones/{id}", id)
+                .then().statusCode(204);
+        given().when().get("/produtos/{id}", id)
+                .then().statusCode(200)
+                .body("ncm", nullValue());
+    }
+
+    @Test
+    void ncmInvalidoResponde400() {
+        String s = Dados.sufixo();
+        Map<String, Object> dto = produto("Produto " + s, "NCM-" + s, arvore(s));
+        for (String ncm : new String[] { "1234567", "123456789", "1234567A" }) {
+            dto.put("ncm", ncm);
+            given().contentType(ContentType.JSON).body(dto)
+                    .when().post("/drones")
+                    .then().statusCode(400)
+                    .body("errors.field", hasItem("ncm"));
+        }
     }
 
     @Test

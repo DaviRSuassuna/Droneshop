@@ -9,6 +9,7 @@ import org.hibernate.validator.constraints.Length;
 import br.com.droneshop.util.Textos;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 
 // Kit (D7, D40): sem estoque proprio. estoqueFisico so existe aqui para responder 400 se
 // vier preenchido; peso e dimensoes vazios sao derivados dos componentes (D16).
@@ -18,6 +19,9 @@ public record KitRequestDTO(
 
     @Length(max = 40, message = "O campo deve ter no máximo 40 caracteres (back).")
     String sku,
+
+    @Pattern(regexp = "[0-9]{8}", message = "O NCM deve ter 8 dígitos (back).")
+    String ncm,
 
     @Length(max = 300, message = "O campo deve ter no máximo 300 caracteres (back).")
     String descricaoCurta,
@@ -89,6 +93,7 @@ public record KitRequestDTO(
     public KitRequestDTO {
         nome = Textos.nuloSeVazio(nome);
         sku = Textos.nuloSeVazio(sku);
+        ncm = Textos.nuloSeVazio(ncm);
         rotuloNoGrupo = Textos.nuloSeVazio(rotuloNoGrupo);
         descricaoCurta = Textos.nuloSeVazio(descricaoCurta);
         descricao = Textos.nuloSeVazio(descricao);

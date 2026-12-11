@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import br.com.droneshop.pedido.dto.PedidoFiltro;
+import br.com.droneshop.pedido.model.ModalidadeEntrega;
 import br.com.droneshop.pedido.model.Pedido;
 import br.com.droneshop.pedido.model.StatusPedido;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
@@ -136,6 +137,10 @@ public class PedidoRepository implements PanacheRepository<Pedido> {
         return find("id = ?1 and cliente.usuario.id = ?2", id, idUsuario).firstResult();
     }
 
+    public Pedido porIdComBloqueio(Long id) {
+        return find("id", id).withLock(LockModeType.PESSIMISTIC_WRITE).firstResult();
+    }
+
     public Pedido doUsuarioComBloqueio(Long id, Long idUsuario) {
         return find("id = ?1 and cliente.usuario.id = ?2", id, idUsuario)
                 .withLock(LockModeType.PESSIMISTIC_WRITE).firstResult();
@@ -143,6 +148,13 @@ public class PedidoRepository implements PanacheRepository<Pedido> {
 
     public List<Pedido> pendentesCriadosAntesComBloqueio(LocalDateTime limite) {
         return find("status = ?1 and dataCadastro < ?2 order by id", StatusPedido.PENDENTE, limite)
+                .withLock(LockModeType.PESSIMISTIC_WRITE).list();
+    }
+
+    public List<Pedido> enviadosParaRastreioComBloqueio() {
+        return find("FROM Pedido p WHERE p.status = ?1 AND EXISTS "
+                + "(SELECT 1 FROM Entrega e WHERE e.pedido = p AND e.modalidade <> ?2) ORDER BY p.id",
+                StatusPedido.ENVIADO, ModalidadeEntrega.RETIRADA_SHOWROOM)
                 .withLock(LockModeType.PESSIMISTIC_WRITE).list();
     }
 }

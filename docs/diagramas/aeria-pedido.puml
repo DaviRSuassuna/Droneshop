@@ -72,6 +72,9 @@ class Entrega {
   -origemCalculo: OrigemCalculoFrete
   -transportadora: String
   -codigoServicoTransportadora: String
+  -idServicoFrete: Integer
+  -idEtiquetaFrete: String
+  -urlEtiquetaFrete: String
   -custoCongelado: BigDecimal
   -prazoCongeladoDias: int
   -codigoRastreio: String
@@ -85,6 +88,7 @@ class EventoRastreio {
 
 class EnderecoPedido <<Embeddable>> {
   -destinatario: String
+  -telefone: String
   -logradouro: String
   -numero: String
   -complemento: String
@@ -130,8 +134,16 @@ enum TipoOrigemNota {
   DEVOLUCAO
 }
 
+enum SituacaoNotaFiscal {
+  PROCESSANDO
+  AUTORIZADA
+  REJEITADA
+}
+
 class NotaFiscal {
   -tipoOrigem: TipoOrigemNota
+  -idExterno: String [0..1]
+  -situacao: SituacaoNotaFiscal
   -numero: String
   -serie: String
   -chaveAcesso: String
@@ -140,9 +152,9 @@ class NotaFiscal {
   -dataEmissao: LocalDateTime
 }
 note bottom of NotaFiscal
-  Simulada: emitir() gera identificadores
-  fictícios localmente. Sem certificado A1,
-  sem SEFAZ, sem emissor terceirizado
+  Vendas com token usam o PlugNotas sandbox.
+  Número, série, chave e data são preenchidos na autorização.
+  Vendas sem token e devoluções usam a emissão simulada.
 end note
 
 class Cupom <<externo>> {

@@ -146,5 +146,15 @@
   ],
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
-  "accessTokenLifespan": 300
+  "accessTokenLifespan": 300,
+  "localizationTexts": {
+    "pt-BR": {
+      "executeActionsSubject": "Sua conta Aeria: ação necessária",
+      "executeActionsBody": "Olá! Para concluir o que foi pedido na sua conta Aeria, faça esta etapa: {3}.\n\nAbra o link abaixo para continuar:\n\n{0}\n\nO link vale por {4}. Se você não fez esse pedido, ignore este e-mail: nada muda na sua conta.",
+      "executeActionsBodyHtml": "<p>Olá! Para concluir o que foi pedido na sua conta Aeria, faça esta etapa: <strong>{3}</strong>.</p><p><a href=\"{0}\">Clique aqui para continuar</a>. O link vale por {4}.</p><p>Se você não fez esse pedido, ignore este e-mail: nada muda na sua conta.</p>",
+      "accountUpdatedMessage": "Sua conta foi atualizada. Você já pode entrar na loja.",
+      "accountUpdatedTitle": "Conta atualizada",
+      "requiredActionsIntro": "Para continuar, conclua a etapa abaixo:"
+    }
+  }
 }

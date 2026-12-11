@@ -1,9 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Meta, Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, catchError, of, switchMap } from 'rxjs';
+import { Observable, catchError, finalize, of, switchMap } from 'rxjs';
 import {
   MidiaLoja,
   ProdutoLojaDetalhe,
@@ -12,7 +12,9 @@ import {
 } from '../../../core/models/loja.model';
 import { LojaService } from '../../../core/services/loja.service';
 import { Comparar } from '../comparar/comparar';
+import { AuthService } from '../../../core/services/auth.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
+import { ListaDesejosService } from '../../../core/services/lista-desejos.service';
 import { ProblemDetail } from '../../../core/models/problem.model';
 import { Pcard } from '../pcard/pcard';
 import { Perguntas } from '../perguntas/perguntas';
@@ -52,8 +54,18 @@ export class Produto {
   readonly quantidade = signal(1);
   private readonly carrinho = inject(CarrinhoService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly desejos = inject(ListaDesejosService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly idsFavoritos = signal<ReadonlySet<number> | null>(null);
   readonly adicionando = signal(false);
   readonly erroCarrinho = signal<string | null>(null);
+  readonly atualizandoFavoritos = signal(false);
+  readonly erroFavoritos = signal<string | null>(null);
+  readonly favorito = computed(() => {
+    const id = this.produto()?.id;
+    return id !== undefined && (this.idsFavoritos()?.has(id) ?? false);
+  });
 
   readonly fotos = computed<MidiaLoja[]>(() => {
     const p = this.produto();
@@ -152,6 +164,8 @@ export class Produto {
   });
 
   constructor() {
+    if (this.auth.temPapel('CLIENTE')) this.carregarFavoritos();
+
     const rota = inject(ActivatedRoute);
     rota.paramMap
       .pipe(
@@ -179,6 +193,67 @@ export class Produto {
         this.titulo.setTitle(`${p.metaTitle || p.nome} · Aeria`);
         if (p.metaDescription)
           this.meta.updateTag({ name: 'description', content: p.metaDescription });
+      });
+  }
+
+  alternarFavorito(idProduto: number): void {
+    if (!this.auth.autenticado()) {
+      void this.router.navigate(['/entrar'], { queryParams: { volta: this.router.url } });
+      return;
+    }
+    if (!this.auth.temPapel('CLIENTE')) {
+      void this.router.navigate(['/acesso-negado']);
+      return;
+    }
+    if (this.atualizandoFavoritos()) return;
+
+    const favoritos = this.idsFavoritos();
+    if (!favoritos) {
+      this.carregarFavoritos();
+      return;
+    }
+
+    const remover = favoritos.has(idProduto);
+    this.erroFavoritos.set(null);
+    this.atualizandoFavoritos.set(true);
+    const requisicao = remover ? this.desejos.remover(idProduto) : this.desejos.adicionar(idProduto);
+    requisicao
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.atualizandoFavoritos.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          const atualizados = new Set(favoritos);
+          if (remover) atualizados.delete(idProduto);
+          else atualizados.add(idProduto);
+          this.idsFavoritos.set(atualizados);
+        },
+        error: (e: HttpErrorResponse) => {
+          const problema = e.error as ProblemDetail | null;
+          this.erroFavoritos.set(
+            problema?.errors?.[0]?.message ??
+              problema?.detail ??
+              (remover
+                ? 'Não foi possível remover dos favoritos.'
+                : 'Não foi possível salvar nos favoritos.'),
+          );
+        },
+      });
+  }
+
+  private carregarFavoritos(): void {
+    this.erroFavoritos.set(null);
+    this.atualizandoFavoritos.set(true);
+    this.desejos
+      .listar()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.atualizandoFavoritos.set(false)),
+      )
+      .subscribe({
+        next: (itens) => this.idsFavoritos.set(new Set(itens.map((item) => item.produto.id))),
+        error: () => this.erroFavoritos.set('Não foi possível carregar os favoritos.'),
       });
   }
 

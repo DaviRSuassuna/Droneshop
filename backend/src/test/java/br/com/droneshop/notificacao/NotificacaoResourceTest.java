@@ -83,7 +83,7 @@ class NotificacaoResourceTest {
     void pedidoDisparaEmailDeConfirmacao() {
         Fixtures.Cliente c = Fixtures.novoCliente();
         long idPedido = Fixtures.pedidoPago(c, Fixtures.criarAcessorio(100.0, 5).id(), 1);
-        String assunto = "Pedido " + idPedido + " confirmado";
+        String assunto = "Pedido AER-%06d confirmado".formatted(idPedido);
         assertTrue(caixaPostal.getMessagesSentTo(c.email()).stream()
                 .anyMatch(email -> assunto.equals(email.getSubject())));
         notificacoes(c.email())

@@ -71,7 +71,7 @@ As telas citadas são as do [protótipo](design/README.md).
 | GET POST | `/estoque/movimentos?idProduto=&idTipo=` | aba Movimentos; Novo movimento (origem e autor, D11) | #13 | a fazer |
 | GET | `/estoque/reservas?idProduto=` | aba Reservas ativas | #23 | a fazer |
 | POST | `/admin/rotinas/expirar-reservas` · `/admin/rotinas/carrinhos-abandonados` | rotinas sob demanda (D33) | #23, #24 | a fazer |
-| GET POST | `/unidades?serie=` · `/pedidos/{id}/itens/{idItem}/unidades` | aba Números de série; vincular série na expedição (D10) | #34 | a fazer |
+| GET POST | `/unidades?serie=&idProduto=&idStatus=` · `/pedidos/{id}/itens/{idItem}/unidades` | Aba Números de série e vínculo na expedição (D10). POST do vínculo recebe `{idsUnidades}`, aceita unidades disponíveis ou já vinculadas ao mesmo item e retorna 204 | #34 | a fazer |
 
 ## Pedidos (admin)
 
@@ -79,12 +79,15 @@ As telas citadas são as do [protótipo](design/README.md).
 |---|---|---|---|---|
 | GET | `/origens-desconto` (+ `/{id}`) | origens CUPOM e PROMOCAO de descontos em pedidos | #29 | pronto |
 | GET | `/pedidos?idStatus=&dataInicio=&dataFim=&busca=` · `/pedidos/resumo-status` | Pedidos (abas com contagem por status, filtro de período) | #16 | a fazer |
-| GET | `/pedidos/{id}` | Detalhe do pedido (itens, endereço congelado D12, pagamento) | #16 | a fazer |
+| GET | `/pedidos/{id}` | Detalhe do pedido (itens, endereço congelado D12, pagamento e `entrega.urlEtiquetaFrete`). Cada item inclui `exigeNumeroSerie` (verdadeiro para drone) e `unidades` (lista de `{id, numeroSerie}` vinculados) | #16 | a fazer |
 | PATCH | `/pedidos/{id}/status` | Marcar como enviado, Cancelar pedido (transição inválida 409, D30) | #17 | pronto |
 | GET | `/pedidos/{id}/historico` | linha do tempo do pedido | #17 | pronto |
 | GET POST · PUT | `/pedidos/{id}/rastreio` · `/pedidos/{id}/entrega/codigo-rastreio` | Rastreio (eventos) | #31 | a fazer |
+| POST | `/admin/rotinas/simular-rastreio` | Avança uma etapa dos pedidos elegíveis, retornando `{processados}`. Com `?idPedido=`, avança somente o pedido informado, sem aguardar o intervalo. Retorna 404 se ele não existir e 409 se não estiver elegível | #31 | pronto |
 | GET | `/pedidos/{id}/pagamentos` | pagamentos do pedido | #27 | a fazer |
-| GET POST | `/pedidos/{id}/nota-fiscal` | NF-e simulada (venda e devolução) | #35 | a fazer |
+| GET POST | `/pedidos/{id}/nota-fiscal` | NF-e de venda pelo PlugNotas sandbox (`aeria.nfe.provedor=plugnotas` com token), com emissão simulada como reserva (`aeria.nfe.provedor=simulado` ou sem token). A devolução é simulada. A nota inclui `situacao` (`{id, nome}`) | #35 | pronto |
+| GET | `/situacoes-nota-fiscal` | Situações da NF-e (`{id, nome}`) | #35 | pronto |
+| POST | `/admin/rotinas/consultar-nfe` | Consulta as NF-e em processamento no PlugNotas sob demanda, retornando `{processados}` | #35 | pronto |
 
 ## Administração
 

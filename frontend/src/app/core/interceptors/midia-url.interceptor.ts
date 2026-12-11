@@ -22,7 +22,7 @@ export function absolutizarMidias(valor: unknown, api: string): unknown {
  */
 export const midiaUrlInterceptor: HttpInterceptorFn = (requisicao, proximo) => {
   const api = environment.apiUrl.replace(/\/$/, '');
-  if (!requisicao.url.startsWith(api)) return proximo(requisicao);
+  if (!requisicao.url.startsWith(api) || requisicao.responseType !== 'json') return proximo(requisicao);
   return proximo(requisicao).pipe(
     map((evento) =>
       evento instanceof HttpResponse && evento.body && typeof evento.body === 'object'

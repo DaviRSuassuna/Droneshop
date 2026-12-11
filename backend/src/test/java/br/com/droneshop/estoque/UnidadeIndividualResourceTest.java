@@ -2,6 +2,7 @@ package br.com.droneshop.estoque;
 
 import static br.com.droneshop.testes.Api.given;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
@@ -90,6 +91,27 @@ class UnidadeIndividualResourceTest {
         long outra = novaUnidade(Fixtures.criarDrone(3000.0, 1).id());
         vincular(p[0], p[1], List.of(novaUnidade(p[2]), outra)).statusCode(400)
                 .body("errors.field", hasItem("idsUnidades"));
+    }
+
+    @Test
+    void detalheMostraAsSeriesEMantemAUnidadeReaproveitadaNaTroca() {
+        long[] p = pedidoDeDroneEmSeparacao();
+        String serie = "SN-%_" + Dados.sufixo();
+        long preservada = unidade(p[2], serie).statusCode(200).extract().jsonPath().getLong("id");
+        long removida = novaUnidade(p[2]);
+        long nova = novaUnidade(p[2]);
+
+        given().queryParam("idProduto", p[2]).queryParam("serie", serie).when().get("/unidades")
+                .then().statusCode(200).body("items.id", contains((int) preservada));
+        vincular(p[0], p[1], List.of(preservada, removida)).statusCode(204);
+        vincular(p[0], p[1], List.of(preservada, nova)).statusCode(204);
+
+        given().when().get("/pedidos/{id}", p[0]).then().statusCode(200)
+                .body("itens[0].exigeNumeroSerie", equalTo(true))
+                .body("itens[0].unidades.id", containsInAnyOrder((int) preservada, (int) nova))
+                .body("itens[0].unidades.numeroSerie", hasItem(serie));
+        given().queryParam("idProduto", p[2]).queryParam("idStatus", 1).when().get("/unidades")
+                .then().statusCode(200).body("items.id", contains((int) removida));
     }
 
     @Test

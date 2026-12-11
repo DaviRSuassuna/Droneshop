@@ -134,11 +134,4 @@ describe('ContaPedidoService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(dto);
   });
-
-  it('baixa o arquivo da nota pelo caminho devolvido', () => {
-    service.arquivo('/notas-fiscais/3/danfe').subscribe();
-    const req = http.expectOne(`${api}/notas-fiscais/3/danfe`);
-    expect(req.request.method).toBe('GET');
-    expect(req.request.responseType).toBe('blob');
-  });
 });

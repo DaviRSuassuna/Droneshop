@@ -85,19 +85,26 @@ Falta na fase 1: telas do admin no protótipo 02 (D41), imagem principal nas lis
 
 - JDK 25
 - Node.js e npm
-- Docker (para o PostgreSQL)
+- Docker com Compose (para os serviços de desenvolvimento)
 
 ### Backend
 
 ```bash
 cd backend
-docker compose up -d postgres keycloak mailpit rustfs   # banco, Keycloak, caixa de e-mail e S3
+docker compose -f compose.yaml up -d postgres keycloak mailpit rustfs rabbitmq
 ./mvnw quarkus:dev              # API em http://localhost:8080
 ```
 
+O arquivo `backend/compose.yaml` sobe PostgreSQL (5432), Keycloak (8180), Mailpit (8025), RustFS (API S3 em 9000 e console em 9001) e RabbitMQ (AMQP em 5672 e painel em 15672). O RabbitMQ processa as filas de pedidos (D59).
+
 Com Podman, troque `docker compose` por `podman compose`. O Keycloak sobe em http://localhost:8180 já com o realm `aeria` importado de `keycloak/aeria-realm.json` (client confidencial `aeria-api`, papéis `CLIENTE`, `ADMINISTRATIVO` e `ADMIN`). O segredo do client vem de `AERIA_KEYCLOAK_CLIENT_SECRET` (padrão `aeria-dev`, só para desenvolvimento). Os e-mails do Keycloak (confirmação de cadastro e recuperação de senha) chegam no Mailpit: http://localhost:8025.
 
-Para recriar o realm depois de mudar o `aeria-realm.json`: `docker compose rm -sf keycloak && docker compose up -d keycloak`.
+Para recriar o realm depois de mudar o `aeria-realm.json`, rode estes comandos em `backend`.
+
+```bash
+docker compose -f compose.yaml rm -sf keycloak
+docker compose -f compose.yaml up -d keycloak
+```
 
 Em modo dev o schema é recriado a cada subida e carregado com dados de exemplo: `localidades.sql` (estados e municípios do IBGE), `import.sql` (base) e `import-b.sql` e `import-a.sql` (dados novos de cada trilha).
 

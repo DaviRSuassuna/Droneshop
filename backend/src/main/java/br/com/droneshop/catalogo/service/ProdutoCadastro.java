@@ -146,6 +146,7 @@ public class ProdutoCadastro {
         destino.setDestaque(Boolean.TRUE.equals(dto.destaque()));
         destino.setPreco(dto.preco());
         destino.setCustoAquisicao(dto.custoAquisicao());
+        destino.setNcm(dto.ncm());
         destino.setPesoEmbalagemKg(dto.pesoEmbalagemKg());
         destino.setAlturaEmbalagemCm(dto.alturaEmbalagemCm());
         destino.setLarguraEmbalagemCm(dto.larguraEmbalagemCm());

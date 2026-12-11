@@ -66,7 +66,7 @@ class PedidoPagoEmailTest {
         long idPedido = Fixtures.pedidoPago(cliente, Fixtures.criarAcessorio(100.0, 5).id(), 1);
         enviarMensagem(idPedido).get(20, TimeUnit.SECONDS);
 
-        String assunto = "Pagamento do pedido " + idPedido + " aprovado";
+        String assunto = "Pagamento do pedido AER-%06d aprovado".formatted(idPedido);
         notificacoes(cliente.email())
                 .body(NOTIFICACOES_PAGAMENTO + ".size()", equalTo(1))
                 .body(NOTIFICACOES_PAGAMENTO + "[0].destinatario.email", equalTo(cliente.email()))

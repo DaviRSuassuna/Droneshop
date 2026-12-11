@@ -12,6 +12,7 @@ public record DroneResponseDTO(
     TipoProduto tipo,
     String nome,
     String sku,
+    String ncm,
     String descricaoCurta,
     String descricao,
     String slug,

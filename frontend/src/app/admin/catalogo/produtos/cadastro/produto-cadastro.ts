@@ -187,6 +187,7 @@ export class ProdutoCadastro implements OnInit {
   readonly dadosComerciais = this.fb.group({
     preco: this.fb.control<number | null>(null),
     custoAquisicao: this.fb.control<number | null>(null),
+    ncm: this.fb.nonNullable.control(''),
     estoqueFisico: this.fb.control<number | null>(null),
     estoqueMinimo: this.fb.control<number | null>(null),
     pesoEmbalagemKg: this.fb.control<number | null>(null),
@@ -488,6 +489,7 @@ export class ProdutoCadastro implements OnInit {
         this.dadosComerciais.patchValue({
           preco: produto.preco,
           custoAquisicao: produto.custoAquisicao,
+          ncm: produto.ncm ?? '',
           estoqueFisico: produto.estoqueFisico,
           estoqueMinimo: produto.estoqueMinimo ?? null,
           pesoEmbalagemKg: sobrescrito ? produto.pesoEmbalagemKg : null,
@@ -676,6 +678,7 @@ export class ProdutoCadastro implements OnInit {
       destaque: v.destaque,
       preco: numero(vend.preco),
       custoAquisicao: numero(vend.custoAquisicao),
+      ncm: vend.ncm.trim() || null,
       pesoEmbalagemKg: usaEmbalagemPropria ? numero(vend.pesoEmbalagemKg) : null,
       alturaEmbalagemCm: medidas[0],
       larguraEmbalagemCm: medidas[1],

@@ -107,7 +107,8 @@ public class CheckoutServiceImpl implements CheckoutService {
         if (metodo == MetodoPagamento.FATURAMENTO_PJ && cliente.getTipoPessoa() != TipoPessoa.PJ)
             throw ValidationException.of("idMetodoPagamento", "Faturamento só para pessoa jurídica (back)");
 
-        CotacaoFreteResponseDTO cotacao = cotacaoEscolhida(carrinho, endereco, dto);
+        FreteService.Cotacao escolhida = cotacaoEscolhida(carrinho, endereco, dto);
+        CotacaoFreteResponseDTO cotacao = escolhida.resposta();
 
         Pedido pedido = new Pedido();
         pedido.setStatus(StatusPedido.PENDENTE);
@@ -130,6 +131,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         entrega.setOrigemCalculo(cotacao.origemCalculo());
         entrega.setTransportadora(cotacao.transportadora());
         entrega.setCodigoServicoTransportadora(cotacao.codigoServicoTransportadora());
+        entrega.setIdServicoFrete(escolhida.idServicoFrete());
         entrega.setCustoCongelado(cotacao.custo());
         entrega.setPrazoCongeladoDias(cotacao.prazoDias());
         pedido.setEntrega(entrega);
@@ -201,18 +203,19 @@ public class CheckoutServiceImpl implements CheckoutService {
     }
 
     // Cota de novo no servidor: o preço vem da cotação, nunca do corpo (RN07)
-    private CotacaoFreteResponseDTO cotacaoEscolhida(Carrinho c, EnderecoCliente endereco, CheckoutRequestDTO dto) {
+    private FreteService.Cotacao cotacaoEscolhida(Carrinho c, EnderecoCliente endereco, CheckoutRequestDTO dto) {
         ModalidadeEntrega modalidade = ModalidadeEntrega.valueOf(dto.idModalidadeEntrega());
         if (modalidade == null)
             throw ValidationException.of("idModalidadeEntrega", "Modalidade de entrega inválida (back)");
         Map<Produto, Integer> itens = new LinkedHashMap<>();
         for (ItemCarrinho i : c.getItens())
             itens.merge(i.getProduto(), i.getQuantidade(), Integer::sum);
-        List<CotacaoFreteResponseDTO> cotacoes = frete.cotar(endereco.getEndereco().getCep(), itens);
+        List<FreteService.Cotacao> cotacoes = frete.cotarComServico(endereco.getEndereco().getCep(), itens);
         String servico = dto.codigoServicoTransportadora();
-        return cotacoes.stream().filter(x -> x.modalidade() == modalidade)
-                .filter(x -> servico == null || servico.isBlank() || Objects.equals(servico, x.codigoServicoTransportadora())
-                        || x.origemCalculo() != br.com.droneshop.pedido.model.OrigemCalculoFrete.INTEGRACAO_AGREGADOR)
+        return cotacoes.stream().filter(x -> x.resposta().modalidade() == modalidade)
+                .filter(x -> servico == null || servico.isBlank()
+                        || Objects.equals(servico, x.resposta().codigoServicoTransportadora())
+                        || x.resposta().origemCalculo() != br.com.droneshop.pedido.model.OrigemCalculoFrete.INTEGRACAO_AGREGADOR)
                 .findFirst()
                 .orElseThrow(() -> ValidationException.of("idModalidadeEntrega", "Modalidade sem cotação válida (back)"));
     }
@@ -222,6 +225,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         EnderecoPedido p = new EnderecoPedido();
         // quem recebe do endereço, se informado; senão o titular da conta
         p.setDestinatario(ec.getDestinatario() != null ? ec.getDestinatario() : cliente.getNome());
+        p.setTelefone(ec.getTelefone());
         p.setLogradouro(e.getLogradouro());
         p.setNumero(e.getNumero());
         p.setComplemento(e.getComplemento());
