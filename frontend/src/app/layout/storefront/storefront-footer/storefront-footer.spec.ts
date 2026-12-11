@@ -23,7 +23,6 @@ describe('StorefrontFooter', () => {
       '/empresas',
       '/suporte',
       '/creditos-imagens',
-      '/admin',
     ]);
     expect(el.querySelector('a[href="/creditos-imagens"]')?.textContent).toBe('Créditos das imagens');
     expect(el.querySelector('.legal')?.textContent).toContain('projeto acadêmico, dados fictícios');
