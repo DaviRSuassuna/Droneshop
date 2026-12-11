@@ -45,6 +45,8 @@
   }
   .stage img {
     width: 88%;
+    max-height: 88%;
+    object-fit: contain;
     filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.5));
   }
   .pic-art {
