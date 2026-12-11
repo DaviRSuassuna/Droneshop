@@ -19,9 +19,7 @@ import { ContaPedidoService } from '../../../core/services/conta-pedido.service'
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { NotaFiscalArquivoService } from '../../../core/services/nota-fiscal-arquivo.service';
 import { reais } from '../../../core/utils/moeda';
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { abrirArquivo, detalheErroArquivo } from '../../../shared/arquivo';
-import { ContaSessao } from '../conta-sessao';
 
 /** Classe do selo de status, como no protótipo (st ok / info / warn). */
 function tom(id: number): string {
@@ -50,14 +48,12 @@ const ETAPAS: { status: number; rotulo: string }[] = [
  */
 @Component({
   selector: 'app-conta-pedidos',
-  imports: [AccountMenu, RouterLink, DatePipe],
-  providers: [ContaSessao],
+  imports: [RouterLink, DatePipe],
   templateUrl: './conta-pedidos.html',
   styleUrl: './conta-pedidos.scss',
 })
 export class ContaPedidos implements OnInit {
   private readonly avisos = inject(AvisoService);
-  protected readonly sessao = inject(ContaSessao);
   private readonly pedidos = inject(ContaPedidoService);
   private readonly carrinhos = inject(CarrinhoService);
   private readonly router = inject(Router);
@@ -156,7 +152,6 @@ export class ContaPedidos implements OnInit {
   readonly entregue = computed(() => this.atual()?.status.id === STATUS_PEDIDO.ENTREGUE);
 
   ngOnInit(): void {
-    this.sessao.carregar();
     this.pedidos.listar(0, 50).subscribe((pg) => {
       this.lista.set(pg.items);
       this.total.set(pg.totalItems);

@@ -2,13 +2,8 @@
 // O menu lateral (.side) é do account-menu (layout/storefront, trilha B) e não é estilizado aqui.
 // Sem animação de abrir diálogo: efeito de movimento só pela camada de efeitos (DESIGN.md, Movimento).
 
-.account {
-  display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: 30px;
-  align-items: start;
-  padding-top: 30px;
-  padding-bottom: 80px;
+:host {
+  display: contents;
 }
 .crumb {
   display: flex;
@@ -161,11 +156,6 @@
   color: var(--ok);
 }
 
-@media (max-width: 1100px) {
-  .account {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @media (max-width: 640px) {
   .crumb {
     gap: 0 8px;

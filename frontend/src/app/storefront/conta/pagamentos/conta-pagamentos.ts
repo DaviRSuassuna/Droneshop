@@ -10,20 +10,16 @@ import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaService } from '../../../core/services/conta.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
 import { aplicarMascara, somenteDigitos } from '../../../core/utils/documentos';
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { MascaraDirective } from '../../../shared/directives/mascara.directive';
-import { ContaSessao } from '../conta-sessao';
 
 @Component({
   selector: 'app-conta-pagamentos',
-  imports: [AccountMenu, RouterLink, ReactiveFormsModule, MascaraDirective],
-  providers: [ContaSessao],
+  imports: [RouterLink, ReactiveFormsModule, MascaraDirective],
   templateUrl: './conta-pagamentos.html',
   styleUrl: './conta-pagamentos.scss',
 })
 export class ContaPagamentos implements OnInit {
   private readonly avisos = inject(AvisoService);
-  protected readonly sessao = inject(ContaSessao);
   private readonly conta = inject(ContaService);
   private readonly clientes = inject(ClienteService);
   private readonly enderecosCliente = inject(EnderecoClienteService);
@@ -49,7 +45,6 @@ export class ContaPagamentos implements OnInit {
   });
 
   ngOnInit(): void {
-    this.sessao.carregar();
     this.carregar();
   }
 

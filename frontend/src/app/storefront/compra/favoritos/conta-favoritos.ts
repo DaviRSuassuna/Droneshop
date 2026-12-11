@@ -5,19 +5,15 @@ import { ItemListaDesejos } from '../../../core/models/compra.model';
 import { ContaService } from '../../../core/services/conta.service';
 import { ListaDesejosService } from '../../../core/services/lista-desejos.service';
 import { reais } from '../../../core/utils/moeda';
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
-import { ContaSessao } from '../../conta/conta-sessao';
 
 /** "Minha conta > Favoritos" (protótipo 02, conta-favoritos.html; #22). */
 @Component({
   selector: 'app-conta-favoritos',
-  imports: [AccountMenu, RouterLink, DatePipe],
-  providers: [ContaSessao],
+  imports: [RouterLink, DatePipe],
   templateUrl: './conta-favoritos.html',
   styleUrl: './conta-favoritos.scss',
 })
 export class ContaFavoritos implements OnInit {
-  protected readonly sessao = inject(ContaSessao);
   private readonly desejos = inject(ListaDesejosService);
   private readonly conta = inject(ContaService);
 
@@ -27,7 +23,6 @@ export class ContaFavoritos implements OnInit {
   protected readonly reais = reais;
 
   ngOnInit(): void {
-    this.sessao.carregar();
     this.carregar();
   }
 

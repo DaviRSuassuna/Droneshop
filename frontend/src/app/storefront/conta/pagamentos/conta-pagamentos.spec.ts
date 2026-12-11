@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { AuthService } from '../../../core/services/auth.service';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaService } from '../../../core/services/conta.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
@@ -23,7 +22,6 @@ describe('ContaPagamentos', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { eu: () => of({ nome: 'Cliente Teste' }) } },
         { provide: ContaService, useValue: { cartoes, salvarCartao } },
         { provide: ClienteService, useValue: {
           perfil: () => of({ tipoPessoa: { id: 1 }, documento: '12345678909', telefone: '11900000000' }),

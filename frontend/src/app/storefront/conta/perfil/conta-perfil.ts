@@ -1,6 +1,5 @@
 import { AvisoService } from '../../../core/services/aviso.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { ContaSessao } from '../conta-sessao';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
@@ -20,14 +19,13 @@ import { SenhaVisivel } from '../../../shared/components/senha-visivel/senha-vis
 /** "Minha conta > Perfil e dados" (protótipo 02, conta-perfil.html). */
 @Component({
   selector: 'app-conta-perfil',
-  imports: [AccountMenu, ReactiveFormsModule, RouterLink, MascaraDirective, SenhaVisivel],
-  providers: [ContaSessao],
+  imports: [ReactiveFormsModule, RouterLink, MascaraDirective, SenhaVisivel],
   templateUrl: './conta-perfil.html',
   styleUrl: './conta-perfil.scss',
 })
 export class ContaPerfil implements OnInit {
   private readonly avisos = inject(AvisoService);
-  protected readonly sessao = inject(ContaSessao);
+  private readonly sessao = inject(ContaSessao);
   private readonly clientes = inject(ClienteService);
   private readonly fb = inject(FormBuilder);
   private readonly dialogoSenha = viewChild.required<ElementRef<HTMLDialogElement>>('dlgSenha');
@@ -85,7 +83,6 @@ export class ContaPerfil implements OnInit {
   ngOnInit(): void {
     this.clientes.perfil().subscribe((p) => {
       this.perfil.set(p);
-      this.sessao.resumo.set({ nome: p.nome, detalhe: p.email });
       this.form.patchValue({
         nome: p.nome ?? '',
         telefone: formatarTelefone(p.telefone),

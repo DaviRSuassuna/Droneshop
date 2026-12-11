@@ -1,4 +1,3 @@
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { ContaSessao } from '../conta-sessao';
 import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -20,14 +19,13 @@ import { ClienteService } from '../../../core/services/cliente.service';
 /** "Minha conta > Endereços" (protótipo 02, conta-enderecos.html). */
 @Component({
   selector: 'app-conta-enderecos',
-  imports: [AccountMenu, ReactiveFormsModule, RouterLink, MascaraDirective, CepPipe, TelefonePipe],
-  providers: [ContaSessao],
+  imports: [ReactiveFormsModule, RouterLink, MascaraDirective, CepPipe, TelefonePipe],
   templateUrl: './conta-enderecos.html',
   styleUrl: './conta-enderecos.scss',
 })
 export class ContaEnderecos implements OnInit {
   private readonly avisos = inject(AvisoService);
-  protected readonly sessao = inject(ContaSessao);
+  private readonly sessao = inject(ContaSessao);
   private readonly clientes = inject(ClienteService);
   /** Telefone do perfil: sugestão para "Telefone para entrega" no endereço novo. */
   private telefonePerfil = '';
@@ -66,7 +64,6 @@ export class ContaEnderecos implements OnInit {
   });
 
   ngOnInit(): void {
-    this.sessao.carregar();
     this.clientes.perfil().subscribe({ next: (p) => (this.telefonePerfil = p.telefone ?? '') });
     this.carregar();
     this.estadoService.listar().subscribe((p) => this.estados.set(p.items));

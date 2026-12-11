@@ -5,20 +5,16 @@ import { RouterLink } from '@angular/router';
 import { DroneDaConta } from '../../../core/models/compra.model';
 import { AvisoService } from '../../../core/services/aviso.service';
 import { ContaService } from '../../../core/services/conta.service';
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
-import { ContaSessao } from '../conta-sessao';
 
 /** "Minha conta > Meus drones" (#88): série, garantia e registro ANAC dos drones comprados. */
 @Component({
   selector: 'app-conta-drones',
-  imports: [AccountMenu, RouterLink, DatePipe, FormsModule],
-  providers: [ContaSessao],
+  imports: [RouterLink, DatePipe, FormsModule],
   templateUrl: './conta-drones.html',
   styleUrl: './conta-drones.scss',
 })
 export class ContaDrones implements OnInit {
   private readonly avisos = inject(AvisoService);
-  protected readonly sessao = inject(ContaSessao);
   private readonly conta = inject(ContaService);
 
   readonly drones = signal<DroneDaConta[]>([]);
@@ -27,7 +23,6 @@ export class ContaDrones implements OnInit {
   registros: Record<number, string> = {};
 
   ngOnInit(): void {
-    this.sessao.carregar();
     this.conta.drones().subscribe((d) => {
       this.drones.set(d);
       this.registros = Object.fromEntries(d.map((x) => [x.idUnidade, x.registroAnac ?? '']));

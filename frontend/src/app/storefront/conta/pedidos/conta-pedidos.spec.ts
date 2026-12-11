@@ -11,7 +11,6 @@ import {
   STATUS_PEDIDO,
   TIPO_ORIGEM_NOTA,
 } from '../../../core/models/pedido.model';
-import { AuthService } from '../../../core/services/auth.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { NotaFiscalArquivoService } from '../../../core/services/nota-fiscal-arquivo.service';
@@ -50,7 +49,6 @@ describe('ContaPedidos', () => {
           { path: 'conta/pedidos', component: ContaPedidos },
           { path: 'pedido/:id/pagamento', component: DestinoPagamento },
         ]),
-        { provide: AuthService, useValue: { eu: () => of({ nome: 'Cliente Teste' }) } },
         { provide: CarrinhoService, useValue: {} },
         { provide: NotaFiscalArquivoService, useValue: { arquivo } },
         {
