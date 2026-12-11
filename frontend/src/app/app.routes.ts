@@ -3,13 +3,14 @@ import { authGuard } from './core/guards/auth.guard';
 import { papelGuard } from './core/guards/papel.guard';
 import { AdminLayout } from './layout/admin/admin-layout';
 import { StorefrontLayout } from './layout/storefront/storefront-layout';
+import { PAPEIS_PAINEL } from './core/models/auth.model';
 import { TIPO_PRODUTO } from './core/models/produto.model';
 
 export const routes: Routes = [
   {
     path: 'admin',
     component: AdminLayout,
-    canActivateChild: [authGuard, papelGuard(['ADMINISTRATIVO'])],
+    canActivateChild: [authGuard, papelGuard(PAPEIS_PAINEL)],
     children: [
       {
         path: '',

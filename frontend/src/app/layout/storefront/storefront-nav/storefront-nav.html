@@ -83,9 +83,11 @@
       >
         <svg class="ico"><use href="#i-search" /></svg>
       </button>
-      <a class="iconbtn" routerLink="/conta/favoritos" aria-label="Favoritos"
-        ><svg class="ico"><use href="#i-heart" /></svg
-      ></a>
+      @if (!contaSemPapelCliente()) {
+        <a class="iconbtn" routerLink="/conta/favoritos" aria-label="Favoritos"
+          ><svg class="ico"><use href="#i-heart" /></svg
+        ></a>
+      }
       <a
         class="iconbtn"
         routerLink="/carrinho"
@@ -95,10 +97,11 @@
       >
       <a
         class="iconbtn acct"
-        routerLink="/conta/perfil"
-        aria-label="Minha conta"
+        [routerLink]="contaSemPapelCliente() ? '/admin' : '/conta/perfil'"
+        [attr.aria-label]="contaSemPapelCliente() ? 'Painel administrativo' : 'Minha conta'"
         (click)="abrirConta($event)"
-        ><svg class="ico"><use href="#i-user" /></svg><span class="acct-t">Conta</span></a
+        ><svg class="ico"><use href="#i-user" /></svg
+        ><span class="acct-t">{{ contaSemPapelCliente() ? 'Painel' : 'Conta' }}</span></a
       >
     </div>
     <form
@@ -157,4 +160,4 @@
     </div>
   </div>
 </div>
-<app-conta-folha (sair)="sairDaConta()" />
+<app-conta-folha [exibirPainel]="contaSemPapelCliente()" (sair)="sairDaConta()" />

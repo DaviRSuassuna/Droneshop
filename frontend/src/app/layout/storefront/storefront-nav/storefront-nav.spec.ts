@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/services/auth.service';
 import { ContaFolha } from '../account-menu/conta-folha';
 import { ALTURA_SOME, ATRASO_FECHA_MEGA, StorefrontNav } from './storefront-nav';
 
@@ -237,5 +238,24 @@ describe('StorefrontNav', () => {
     conta.dispatchEvent(new MouseEvent('click', { cancelable: true, bubbles: true }));
     expect(abrir).toHaveBeenCalledTimes(1);
     expect(conta.getAttribute('href')).toBe('/conta/perfil');
+  });
+
+  it.each([
+    { papel: 'ADMINISTRATIVO', rotulo: 'Painel administrativo', rota: '/admin', cliente: false },
+    { papel: 'CLIENTE', rotulo: 'Minha conta', rota: '/conta/perfil', cliente: true },
+  ] as const)('mostra os atalhos da conta com papel $papel', ({ papel, rotulo, rota, cliente }) => {
+    const { el, fixture } = montar();
+    TestBed.inject(AuthService).login('conta@exemplo.com', 'senha-ficticia').subscribe();
+    TestBed.inject(HttpTestingController)
+      .expectOne(`${environment.apiUrl}/auth/login`)
+      .flush({ accessToken: 'acesso', expiraEm: 300, papeis: [papel] });
+    fixture.detectChanges();
+
+    expect(el.querySelector(`a.acct[aria-label="${rotulo}"]`)?.getAttribute('href')).toBe(rota);
+    expect(!!el.querySelector('.right a[aria-label="Favoritos"]')).toBe(cliente);
+    const folha = el.querySelector('dialog');
+    expect(folha?.querySelector(`a[href="${rota}"]`)).toBeTruthy();
+    expect(!!folha?.querySelector('a[href="/conta/favoritos"]')).toBe(cliente);
+    expect(folha?.querySelector('button.sair')?.textContent).toContain('Sair da conta');
   });
 });
