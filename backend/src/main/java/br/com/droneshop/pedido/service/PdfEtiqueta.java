@@ -9,14 +9,29 @@ import java.util.Locale;
 /** PDF de texto em A5, com fonte padrão WinAnsi; não depende de serviço externo. */
 final class PdfEtiqueta {
     private static final Charset CODIFICACAO = Charset.forName("windows-1252");
+    private static final int CARACTERES_POR_LINHA = 52;
+    private static final int LINHAS_POR_PAGINA = 33;
     private PdfEtiqueta() {}
 
     static byte[] gerar(List<String> linhas) {
         return gerarPaginas(List.of(linhas));
     }
 
+    static byte[] gerarDocumento(List<String> linhas) {
+        List<String> linhasQuebradas = quebrarLinhas(linhas);
+        List<List<String>> paginas = new ArrayList<>();
+        for (int inicio = 0; inicio < linhasQuebradas.size(); inicio += LINHAS_POR_PAGINA) {
+            paginas.add(linhasQuebradas.subList(inicio, Math.min(inicio + LINHAS_POR_PAGINA, linhasQuebradas.size())));
+        }
+        return gerarPdf(paginas);
+    }
+
     /** Uma página A5 por lista de linhas, na ordem recebida (etiquetas em lote, #89). */
     static byte[] gerarPaginas(List<List<String>> paginas) {
+        return gerarPdf(paginas.stream().map(PdfEtiqueta::quebrarLinhas).toList());
+    }
+
+    private static byte[] gerarPdf(List<List<String>> paginas) {
         // objetos: 1 catálogo, 2 páginas, 3 fonte; depois, para cada página, a página e o conteúdo
         var objetos = new ArrayList<byte[]>();
         StringBuilder kids = new StringBuilder();
@@ -51,17 +66,25 @@ final class PdfEtiqueta {
         return pdf.toByteArray();
     }
 
-    private static byte[] conteudo(List<String> linhas) {
-        StringBuilder conteudo = new StringBuilder("BT /F1 11 Tf 16 TL 32 555 Td\n");
+    private static List<String> quebrarLinhas(List<String> linhas) {
+        List<String> resultado = new ArrayList<>();
         for (String linha : linhas) {
             String texto = linha == null ? "" : linha.replaceAll("[\\p{Cntrl}]", " ");
             // Limita a largura sem cortar os campos longos aceitos pelo cadastro.
             do {
-                int fim = Math.min(texto.length(), 52);
-                String parte = texto.substring(0, fim).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)");
-                conteudo.append('(').append(parte).append(") Tj T*\n");
+                int fim = Math.min(texto.length(), CARACTERES_POR_LINHA);
+                resultado.add(texto.substring(0, fim));
                 texto = texto.substring(fim);
             } while (!texto.isEmpty());
+        }
+        return resultado;
+    }
+
+    private static byte[] conteudo(List<String> linhas) {
+        StringBuilder conteudo = new StringBuilder("BT /F1 11 Tf 16 TL 32 555 Td\n");
+        for (String linha : linhas) {
+            String texto = linha.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)");
+            conteudo.append('(').append(texto).append(") Tj T*\n");
         }
         conteudo.append("ET\n");
         return conteudo.toString().getBytes(CODIFICACAO);

@@ -2,14 +2,16 @@ package br.com.droneshop.pedido;
 
 import static br.com.droneshop.testes.Api.como;
 import static br.com.droneshop.testes.Api.given;
+import static java.util.stream.Collectors.joining;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -55,6 +57,7 @@ class NotaFiscalPlugNotasTest {
                     "http://localhost:${quarkus.http.test-port:8081}/plugnotas-falso",
                     "aeria.nfe.emitente-cnpj", "12345678000195",
                     "aeria.nfe.emitente-uf", "SP",
+                    "aeria.nfe.arquivos-locais", "true",
                     "aeria.nfe.ncm", NCM);
         }
     }
@@ -159,9 +162,16 @@ class NotaFiscalPlugNotasTest {
     }
 
     @Test
-    void rotinaAutorizaNotaEDisponibilizaOsArquivosDoPlugNotas() throws Exception {
+    void rotinaAutorizaNotaDoPlugNotasEDisponibilizaArquivosComDadosDoPedido() throws Exception {
         var cliente = Fixtures.novoCliente();
-        long pedido = pedidoPago(cliente);
+        String sufixo = Dados.sufixo();
+        String nomeProduto = "Bateria portátil " + sufixo;
+        var produto = Fixtures.acessorio(nomeProduto, Fixtures.arvore(),
+                Fixtures.dadosComerciais("AC-" + sufixo, 100.0, 5));
+        long idProduto = given().contentType(ContentType.JSON).body(produto)
+                .when().post("/acessorios").then().statusCode(200)
+                .extract().jsonPath().getLong("id");
+        long pedido = Fixtures.pedidoPago(cliente, idProduto, 1);
         String idExterno = emitirPelaFila(pedido);
         var nota = notas(pedido).body("[0].situacao.nome", equalTo("PROCESSANDO")).extract().jsonPath();
         String danfe = nota.getString("[0].danfeUrl");
@@ -178,10 +188,20 @@ class NotaFiscalPlugNotasTest {
                 .body("[0].chaveAcesso", equalTo(PlugNotasFalso.chave(idExterno)))
                 .extract().path("[0].dataEmissao");
         assertEquals(LocalDateTime.of(2026, 12, 10, 0, 0), LocalDateTime.parse(dataEmissao));
-        assertArrayEquals(PlugNotasFalso.PDF, como(cliente.token()).when().get(danfe).then().statusCode(200)
-                .contentType("application/pdf").extract().asByteArray());
-        assertArrayEquals(PlugNotasFalso.XML, como(cliente.token()).when().get(xml).then().statusCode(200)
-                .contentType("application/xml").extract().asByteArray());
+        byte[] pdf = como(cliente.token()).when().get(danfe).then().statusCode(200)
+                .contentType("application/pdf").extract().asByteArray();
+        String textoDanfe = new String(pdf, Charset.forName("windows-1252")).lines()
+                .filter(linha -> linha.startsWith("(") && linha.endsWith(") Tj T*"))
+                .map(linha -> linha.substring(1, linha.length() - ") Tj T*".length()))
+                .collect(joining("\n"));
+        assertTrue(textoDanfe.contains(nomeProduto));
+        assertTrue(textoDanfe.contains(PlugNotasFalso.chave(idExterno)));
+        assertTrue(textoDanfe.contains("sem valor fiscal"));
+        byte[] xmlBaixado = como(cliente.token()).when().get(xml).then().statusCode(200)
+                .contentType("application/xml").extract().asByteArray();
+        String textoXml = new String(xmlBaixado, StandardCharsets.UTF_8);
+        assertTrue(textoXml.contains("<xProd>" + nomeProduto + "</xProd>"));
+        assertTrue(textoXml.contains("Id=\"NFe" + PlugNotasFalso.chave(idExterno) + "\""));
     }
 
     @Test

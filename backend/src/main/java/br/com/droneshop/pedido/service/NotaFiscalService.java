@@ -1,12 +1,16 @@
 package br.com.droneshop.pedido.service;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import br.com.droneshop.exception.ConflitoException;
 import br.com.droneshop.exception.ResourceNotFoundException;
@@ -19,6 +23,7 @@ import br.com.droneshop.pedido.model.StatusPedido;
 import br.com.droneshop.pedido.model.TipoOrigemNota;
 import br.com.droneshop.pedido.repository.NotaFiscalRepository;
 import br.com.droneshop.pedido.repository.PedidoRepository;
+import br.com.droneshop.util.Textos;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
@@ -42,6 +47,15 @@ public class NotaFiscalService {
 
     @Inject
     NotaFiscalExternaService externa;
+
+    @ConfigProperty(name = "aeria.nfe.arquivos-locais")
+    boolean arquivosLocais;
+
+    @ConfigProperty(name = "aeria.nfe.emitente-cnpj")
+    Optional<String> emitenteCnpj;
+
+    @ConfigProperty(name = "aeria.nfe.ncm")
+    String ncmPadrao;
 
     public static int dv(String chave43) {
         int soma = 0, peso = 2;
@@ -142,7 +156,7 @@ public class NotaFiscalService {
     public Arquivo prepararArquivo(NotaFiscal n, boolean pdf) {
         verificarArquivoDisponivel(n);
         String idExterno = n.getIdExterno();
-        if (idExterno != null)
+        if (!arquivosLocais && idExterno != null)
             return new Arquivo(n.getNumero(), () -> externa.arquivo(idExterno, pdf));
 
         byte[] bytes = pdf ? danfeSimulado(n) : xmlSimulado(n);
@@ -157,35 +171,69 @@ public class NotaFiscalService {
         x.append("<ide><serie>").append(n.getSerie()).append("</serie><nNF>").append(n.getNumero())
                 .append("</nNF><tpNF>").append(n.getTipoOrigem() == TipoOrigemNota.VENDA ? 1 : 0)
                 .append("</tpNF><dhEmi>").append(n.getDataEmissao()).append("</dhEmi></ide>");
-        x.append("<emit><CNPJ>").append(CNPJ_EMITENTE).append("</CNPJ><xNome>Aeria Drones</xNome></emit>");
-        x.append("<dest><xNome>").append(escapar(p.getCliente().getNome())).append("</xNome></dest>");
+        x.append("<emit><CNPJ>").append(escapar(cnpjEmitente(n))).append("</CNPJ><xNome>Aeria Drones</xNome></emit>");
+        x.append("<dest>");
+        String documento = p.documentoDestinatario();
+        if (Textos.nuloSeVazio(documento) != null) {
+            String campo = documento.length() == 14 ? "CNPJ" : "CPF";
+            x.append('<').append(campo).append('>').append(escapar(documento)).append("</").append(campo).append('>');
+        }
+        x.append("<xNome>").append(escapar(nomeDestinatario(p))).append("</xNome></dest>");
         int i = 1;
         for (ItemPedido item : p.getItens()) {
             x.append("<det nItem=\"").append(i++).append("\"><prod><cProd>").append(escapar(item.getProduto().getSku()))
-                    .append("</cProd><xProd>").append(escapar(item.getProduto().getNome())).append("</xProd><qCom>")
+                    .append("</cProd><xProd>").append(escapar(item.getProduto().getNome()))
+                    .append("</xProd><NCM>").append(escapar(ncm(item))).append("</NCM><qCom>")
                     .append(item.getQuantidade()).append("</qCom><vUnCom>").append(item.getPrecoUnitarioCongelado())
-                    .append("</vUnCom></prod></det>");
+                    .append("</vUnCom><vProd>").append(valorItem(item)).append("</vProd></prod></det>");
         }
-        x.append("<total><vNF>").append(p.getValorTotal()).append("</vNF></total></infNFe></NFe></nfeProc>\n");
+        x.append("<total><vFrete>").append(p.getValorFrete()).append("</vFrete><vNF>").append(p.getValorTotal())
+                .append("</vNF></total></infNFe></NFe></nfeProc>\n");
         return x.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     private byte[] danfeSimulado(NotaFiscal n) {
         Pedido p = n.getPedido();
         List<String> linhas = new ArrayList<>();
-        linhas.add("DANFE simulado - sem validade fiscal");
-        linhas.add("Aeria Drones - CNPJ " + CNPJ_EMITENTE);
-        linhas.add("NF-e " + n.getNumero() + " serie " + n.getSerie() + " ("
-                + (n.getTipoOrigem() == TipoOrigemNota.VENDA ? "venda" : "devolucao") + ")");
+        linhas.add("DANFE simulado - sem valor fiscal");
+        linhas.add("Emitente: Aeria Drones - CNPJ " + cnpjEmitente(n));
+        linhas.add("NF-e " + n.getNumero() + " série " + n.getSerie() + " ("
+                + (n.getTipoOrigem() == TipoOrigemNota.VENDA ? "venda" : "devolução") + ")");
         linhas.add("Chave: " + n.getChaveAcesso());
-        linhas.add("Pedido " + PedidoResponseMapper.numero(p.getId()) + " - " + p.getCliente().getNome());
+        linhas.add("Pedido " + PedidoResponseMapper.numero(p.getId()));
+        linhas.add("Destinatário: " + nomeDestinatario(p));
+        String documento = p.documentoDestinatario();
+        if (Textos.nuloSeVazio(documento) != null)
+            linhas.add((documento.length() == 14 ? "CNPJ: " : "CPF: ") + documento);
         linhas.add("");
-        for (ItemPedido item : p.getItens())
-            linhas.add(item.getQuantidade() + " x " + item.getProduto().getNome() + "  R$ "
-                    + item.getPrecoUnitarioCongelado());
+        for (ItemPedido item : p.getItens()) {
+            linhas.add(item.getProduto().getNome());
+            linhas.add("NCM " + ncm(item) + " | " + item.getQuantidade() + " x R$ "
+                    + item.getPrecoUnitarioCongelado() + " = R$ " + valorItem(item));
+        }
         linhas.add("");
+        linhas.add("Frete: R$ " + p.getValorFrete());
         linhas.add("Total: R$ " + p.getValorTotal());
-        return PdfEtiqueta.gerar(linhas);
+        return PdfEtiqueta.gerarDocumento(linhas);
+    }
+
+    private String cnpjEmitente(NotaFiscal nota) {
+        return nota.getIdExterno() == null ? CNPJ_EMITENTE : emitenteCnpj.orElse(CNPJ_EMITENTE);
+    }
+
+    private String ncm(ItemPedido item) {
+        String codigo = Textos.nuloSeVazio(item.getProduto().getNcm());
+        return codigo == null ? ncmPadrao : codigo;
+    }
+
+    private static String nomeDestinatario(Pedido pedido) {
+        var endereco = pedido.getEnderecoEntrega();
+        String nome = endereco == null ? null : Textos.nuloSeVazio(endereco.getDestinatario());
+        return nome == null ? pedido.getCliente().getNome() : nome;
+    }
+
+    private static BigDecimal valorItem(ItemPedido item) {
+        return item.getPrecoUnitarioCongelado().multiply(BigDecimal.valueOf(item.getQuantidade()));
     }
 
     private static void verificarArquivoDisponivel(NotaFiscal nota) {
