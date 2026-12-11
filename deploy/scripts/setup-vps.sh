@@ -30,6 +30,7 @@ senhas=(
     AERIA_S3_ACCESS_KEY
     AERIA_S3_SECRET_KEY
     AERIA_ADMIN_PASSWORD
+    AERIA_CLIENTE_DEMO_PASSWORD
     AERIA_RABBITMQ_PASSWORD
 )
 mapfile -t linhas < .env
@@ -71,3 +72,4 @@ fi
 
 "${compose[@]}" config -q
 printf 'Admin inicial da loja: admin@aeria.com.br\nSenha inicial em AERIA_ADMIN_PASSWORD no .env.\n'
+printf 'Cliente de teste: cliente@aeria.com.br\nSenha em AERIA_CLIENTE_DEMO_PASSWORD no .env.\n'

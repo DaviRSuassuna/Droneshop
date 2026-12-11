@@ -133,6 +133,25 @@
       ]
     },
     {
+      "id": "aeria-cliente",
+      "username": "cliente@aeria.com.br",
+      "firstName": "Cliente",
+      "lastName": "Semente",
+      "email": "cliente@aeria.com.br",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": [
+        "CLIENTE"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${AERIA_CLIENTE_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "username": "service-account-aeria-api",
       "enabled": true,
       "serviceAccountClientId": "aeria-api",
