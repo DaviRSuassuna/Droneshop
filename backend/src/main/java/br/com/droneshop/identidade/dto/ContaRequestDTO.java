@@ -6,7 +6,6 @@ import org.hibernate.validator.constraints.Length;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 
 // Criação de conta do cliente (público). Documento e telefone chegam com ou sem máscara.
 public record ContaRequestDTO(
@@ -23,10 +22,8 @@ public record ContaRequestDTO(
     @Length(min = 8, max = 72, message = "A senha deve ter de 8 a 72 caracteres (back).")
     String senha,
 
-    @NotNull(message = "Selecione o tipo de pessoa (back).")
     Long idTipoPessoa,
 
-    @NotBlank(message = "O campo deve ser informado (back).")
     String documento,
 
     @Length(max = 20, message = "O campo deve ter no máximo 20 caracteres (back).")

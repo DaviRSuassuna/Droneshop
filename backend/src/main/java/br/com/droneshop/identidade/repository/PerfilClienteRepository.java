@@ -14,4 +14,10 @@ public class PerfilClienteRepository implements PanacheRepository<PerfilCliente>
     public boolean documentoEmUso(String documento) {
         return count("documento", documento) > 0;
     }
+
+    public void bloquearDocumento(String documento) {
+        getEntityManager().createNativeQuery("SELECT 1 FROM pg_advisory_xact_lock(:documento)")
+                .setParameter("documento", Long.parseLong(documento))
+                .getSingleResult();
+    }
 }

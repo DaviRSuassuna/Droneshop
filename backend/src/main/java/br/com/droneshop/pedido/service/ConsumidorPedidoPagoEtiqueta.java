@@ -230,9 +230,12 @@ public class ConsumidorPedidoPagoEtiqueta {
             throw new IllegalStateException("O pedido não tem endereço de entrega.");
 
         String telefone = Textos.nuloSeVazio(endereco.getTelefone());
+        String documento = pedido.documentoDestinatario();
+        boolean pessoaJuridica = pedido.getDocumentoPagador() == null ? cliente.getTipoPessoa() == TipoPessoa.PJ
+                : documento.length() == 14;
         return endereco("destinatário", cliente.getNome(), telefone != null ? telefone : cliente.getTelefone(),
                 cliente.getUsuario().getEmail(),
-                cliente.getDocumento(), cliente.getTipoPessoa() == TipoPessoa.PJ, null,
+                documento, pessoaJuridica, null,
                 endereco.getLogradouro(), endereco.getComplemento(), endereco.getNumero(),
                 endereco.getBairro(), endereco.getCidade(), endereco.getUf(), endereco.getCep());
     }

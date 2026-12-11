@@ -13,7 +13,8 @@ public record PagamentoCheckoutRequestDTO(
         @Positive(message = "Cartão salvo inválido (back)") Long idCartaoSalvo,
         @Valid Cartao cartao,
         Boolean salvarCartao,
-        @Valid Titular titular) {
+        @Valid Titular titular,
+        String documentoPagador) {
 
     public record Cartao(
             @NotBlank(message = "Informe o nome no cartão (back)")

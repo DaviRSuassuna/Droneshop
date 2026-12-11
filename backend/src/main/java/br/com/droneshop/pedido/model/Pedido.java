@@ -33,6 +33,9 @@ public class Pedido extends DefaultEntity {
     @JoinColumn(name = "id_perfil_cliente", nullable = false)
     private PerfilCliente cliente;
 
+    @Column(name = "documento_pagador", length = 14)
+    private String documentoPagador;
+
     @Column(name = "valor_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal valorTotal;
 
@@ -132,6 +135,18 @@ public class Pedido extends DefaultEntity {
 
     public void setCliente(PerfilCliente cliente) {
         this.cliente = cliente;
+    }
+
+    public String getDocumentoPagador() {
+        return documentoPagador;
+    }
+
+    public void setDocumentoPagador(String documentoPagador) {
+        this.documentoPagador = documentoPagador;
+    }
+
+    public String documentoDestinatario() {
+        return documentoPagador == null ? cliente.getDocumento() : documentoPagador;
     }
 
     public BigDecimal getValorTotal() {

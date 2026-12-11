@@ -10,6 +10,7 @@ import static java.util.Map.entry;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -72,6 +73,9 @@ class PedidoPagoEtiquetaTest {
                 .body("entrega.urlEtiquetaFrete", equalTo(FreteFalso.urlImpressao(etiqueta)))
                 .extract().jsonPath();
         var perfil = como(cliente.token()).when().get("/conta/perfil").then().statusCode(200).extract().jsonPath();
+        String documentoPagador = detalhe.getString("documentoPagador");
+        assertNotNull(documentoPagador);
+        assertNotEquals(perfil.getString("documento"), documentoPagador);
         var carrinho = FreteFalso.ultimoCorpo(CARRINHO);
         assertEquals(1, carrinho.get("service"));
         var opcoes = (Map<?, ?>) carrinho.get("options");
@@ -98,7 +102,7 @@ class PedidoPagoEtiquetaTest {
                 entry("postal_code", remetente.cep().orElseThrow())), carrinho.get("from"));
         assertEquals(Map.ofEntries(
                 entry("name", detalhe.getString("cliente.nome")),
-                entry("document", perfil.getString("documento")),
+                entry("document", documentoPagador),
                 entry("phone", perfil.getString("telefone")),
                 entry("email", cliente.email()),
                 entry("address", detalhe.getString("enderecoEntrega.logradouro")),

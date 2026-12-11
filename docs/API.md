@@ -107,7 +107,7 @@ As telas citadas são as do [protótipo](design/README.md).
 | Método | Rota | Uso | Issue | Situação |
 |---|---|---|---|---|
 | POST | `/auth/login` | Recebe `email`, `senha` e `codigoOtp` opcional. Responde 200 com `accessToken`, `expiraEm` em segundos e `papeis`. Se o OTP é exigido e está ausente, responde 401 Problem com `codigo` igual a `otp-necessario` | D56 | pronto |
-| POST | `/auth/cadastro` | Preserva corpo, resposta 200 e validações do cadastro #19, incluindo documento e consentimentos. Cria papel CLIENTE e solicita VERIFY_EMAIL no Keycloak | D56 | pronto |
+| POST | `/auth/cadastro` | Cria a conta e retorna 200. Sem `documento`, o perfil nasce como PF e `idTipoPessoa` pode ser omitido. Com documento, informe o tipo correspondente. Mantém os consentimentos, cria o papel CLIENTE e solicita VERIFY_EMAIL no Keycloak | D56 | pronto |
 | GET | `/auth/eu` | Responde 200 com `id` local, `nome`, `email` e `papeis`. Exige Bearer | D56 | pronto |
 | POST | `/auth/renovar` | Responde 200 com o mesmo corpo do login e troca o cookie. Sem cookie (visitante) responde 204 sem corpo; cookie inválido, vencido ou revogado responde 401 Problem | D56 | pronto |
 | POST | `/auth/recuperar-senha` | Recebe `email`. Solicita UPDATE_PASSWORD para a conta ativa e responde 204 também para e-mail desconhecido | D56 | pronto |
@@ -167,9 +167,19 @@ O checkout recebe `metodo` (`PIX` ou `CARTAO_CREDITO`), que deve corresponder ao
 A cobrança usa o total do pedido. Para crédito, envie `parcelas` entre 1 e o limite do pedido e
 informe um destes conjuntos de campos.
 
-- Cartão salvo com `idCartaoSalvo`.
+- Cartão salvo com `idCartaoSalvo`. Usa o documento e o cliente Asaas vinculados à tokenização.
 - Cartão novo com `cartao { titular, numero, mesValidade, anoValidade, cvv }` e
-  `titular { cpf, cep, numeroEndereco, telefone }`. Envie `salvarCartao: true` para salvar o token após a aprovação.
+  `titular { cpf, cep, numeroEndereco, telefone }`. Usa `titular.cpf` como documento do pagador.
+  Envie `salvarCartao: true` para salvar o token após a aprovação.
+
+No Pix, envie `documentoPagador` com CPF ou CNPJ ao criar a cobrança. Quando o campo estiver ausente,
+a API usa o documento do perfil, se houver. Sem documento, retorna 400 com `errors[].field` igual a
+`documentoPagador`. O campo é ignorado no pagamento com cartão.
+
+O cadastro de cartão em `POST /conta/cartoes` também usa `titular.cpf` na tokenização. O primeiro
+documento informado no pagamento ou na tokenização é gravado no perfil se o campo estiver vazio e
+o documento estiver disponível. As respostas de pedido para cliente e admin incluem `documentoPagador`,
+com os dígitos congelados no pedido ou `null` quando ainda não há documento gravado nele.
 
 A resposta 200 inclui `status { id, nome }` e, quando disponíveis, `idPagamentoGateway`,
 `detalheStatus` e `ticketUrl`. O Pix pendente inclui `qrCode` (copia e cola) e `qrCodeBase64`.

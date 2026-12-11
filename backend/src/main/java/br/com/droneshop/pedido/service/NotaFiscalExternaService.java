@@ -138,13 +138,15 @@ public class NotaFiscalExternaService {
                 && pedido.getEntrega().getModalidade() == ModalidadeEntrega.RETIRADA_SHOWROOM;
         return Map.of("idIntegracao", idIntegracao, "natureza", "VENDA DE MERCADORIA",
                 "presencial", "2", "consumidorFinal", true, "emitente", Map.of("cpfCnpj", cnpj),
-                "destinatario", destinatario(pedido.getCliente(), endereco, municipio.getCodigoIbge()),
+                "destinatario", destinatario(pedido, endereco, municipio.getCodigoIbge()),
                 "itens", itens(pedido, cfop), "pagamentos", List.of(pagamento(pedido)),
                 "transporte", Map.of("modalidadeFrete", retirada ? "9" : "0"), "enviaremail", false);
     }
 
-    private static Map<String, Object> destinatario(PerfilCliente cliente, EnderecoPedido endereco, Integer codigoIbge) {
-        if (Textos.nuloSeVazio(cliente.getDocumento()) == null)
+    private static Map<String, Object> destinatario(Pedido pedido, EnderecoPedido endereco, Integer codigoIbge) {
+        PerfilCliente cliente = pedido.getCliente();
+        String documento = pedido.documentoDestinatario();
+        if (Textos.nuloSeVazio(documento) == null)
             throw new ConflitoException("O destinatário da nota fiscal precisa ter CPF ou CNPJ.");
         if (Textos.nuloSeVazio(endereco.getLogradouro()) == null)
             throw new ConflitoException("O endereço do destinatário da nota fiscal precisa ter logradouro.");
@@ -169,7 +171,7 @@ public class NotaFiscalExternaService {
         dadosEndereco.put("descricaoCidade", endereco.getCidade());
         dadosEndereco.put("estado", endereco.getUf());
         dadosEndereco.put("cep", endereco.getCep());
-        return Map.of("cpfCnpj", cliente.getDocumento(), "razaoSocial", cliente.getNome(),
+        return Map.of("cpfCnpj", documento, "razaoSocial", cliente.getNome(),
                 "email", cliente.getUsuario().getEmail(), "endereco", dadosEndereco);
     }
 

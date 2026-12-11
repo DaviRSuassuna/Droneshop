@@ -17,6 +17,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 
 @RegisterRestClient(configKey = "asaas")
@@ -31,6 +32,10 @@ public interface AsaasClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ClienteGateway(String id) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ClientesGateway(List<ClienteGateway> data) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -85,6 +90,10 @@ public interface AsaasClient {
     @POST
     @Path("/customers")
     ClienteGateway criarCliente(NovoCliente cliente);
+
+    @GET
+    @Path("/customers")
+    ClientesGateway listarClientes(@QueryParam("cpfCnpj") String documento, @QueryParam("limit") int limite);
 
     @POST
     @Path("/payments")

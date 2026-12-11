@@ -63,6 +63,24 @@ class CartaoSalvoResourceTest {
     }
 
     @Test
+    void tokenizaComCpfDoTitularEPreenchePerfilSemDocumento() {
+        var cliente = Fixtures.novoClienteSemDocumento();
+        var dados = cartao();
+        Object documento = ((Map<?, ?>) dados.get("titular")).get("cpf");
+        long idCartao = salvar(cliente.token(), dados).statusCode(200).extract().jsonPath().getLong("id");
+        como(cliente.token()).when().get("/conta/perfil").then().statusCode(200)
+                .body("documento", equalTo(documento));
+        long pedido = Fixtures.pedidoPendente(cliente, Fixtures.criarAcessorio(100.0, 5).id(), 1, Fixtures.CARTAO);
+
+        como(cliente.token()).contentType(ContentType.JSON)
+                .body(Map.of("metodo", "CARTAO_CREDITO", "parcelas", 1, "idCartaoSalvo", idCartao))
+                .when().post("/pedidos/{id}/pagamentos/checkout", pedido)
+                .then().statusCode(200).body("status.nome", equalTo("APROVADO"));
+        como(cliente.token()).when().get("/conta/pedidos/{id}", pedido).then().statusCode(200)
+                .body("documentoPagador", equalTo(documento));
+    }
+
+    @Test
     void recusaNaTokenizacaoRetornaProblemESemCartaoSalvo() {
         Fixtures.Cliente cli = Fixtures.novoCliente();
         salvar(cli.token(), cartao("RECUSADO", NUMERO_CARTAO, "2035"))

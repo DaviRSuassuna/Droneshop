@@ -101,6 +101,22 @@ class NotaFiscalPlugNotasTest {
     }
 
     @Test
+    void enviaDocumentoCongeladoDoPedidoAoPlugNotas() throws Exception {
+        var cliente = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(100.0, 5).id();
+        long pedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.CARTAO);
+        var pagamento = Fixtures.pagamentoComCartao("Cliente Teste");
+        Object documento = ((Map<?, ?>) pagamento.get("titular")).get("cpf");
+        como(cliente.token()).contentType(ContentType.JSON).body(pagamento)
+                .when().post("/pedidos/{id}/pagamentos/checkout", pedido)
+                .then().statusCode(200).body("status.nome", equalTo("APROVADO"));
+
+        emitirPelaFila(pedido);
+
+        assertEquals(documento, PlugNotasFalso.ultimaEmissao().corpo().at("/0/destinatario/cpfCnpj").asText());
+    }
+
+    @Test
     void enviaONcmDoProdutoAoPlugNotas() throws Exception {
         String ncmProduto = "85076000";
         String sufixo = Dados.sufixo();

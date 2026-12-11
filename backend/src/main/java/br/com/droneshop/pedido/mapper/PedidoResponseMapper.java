@@ -47,7 +47,8 @@ public final class PedidoResponseMapper {
                         .findFirst().orElse(null),
                 p.getItens().stream().map(i -> new PedidoListagemResponseDTO.ItemResumo(i.getProduto().getId(),
                         i.getProduto().getNome(),
-                        i.getProduto().getImagemPrincipal(), i.getQuantidade())).toList());
+                        i.getProduto().getImagemPrincipal(), i.getQuantidade())).toList(),
+                p.getDocumentoPagador());
     }
 
     public static PedidoResponseDTO toResponse(Pedido p) {
@@ -76,7 +77,8 @@ public final class PedidoResponseMapper {
                 p.getParcelas(),
                 p.getPagamentos().stream().map(PagamentoResumoDTO::de).toList(),
                 EntregaResponseDTO.de(p.getEntrega()),
-                p.getDataCadastro());
+                p.getDataCadastro(),
+                p.getDocumentoPagador());
     }
 
     public static HistoricoStatusPedidoResponseDTO toHistorico(HistoricoStatusPedido h) {

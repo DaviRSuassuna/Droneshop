@@ -318,8 +318,21 @@ public final class Fixtures {
 
     /** Cria a conta pela rota pública e faz login. */
     public static Cliente novoCliente() {
+        return novoCliente(true);
+    }
+
+    public static Cliente novoClienteSemDocumento() {
+        return novoCliente(false);
+    }
+
+    private static Cliente novoCliente(boolean comDocumento) {
         String email = Dados.sufixo() + "@cliente.com.br";
-        long id = RestAssured.given().contentType(ContentType.JSON).body(novaConta(email))
+        Map<String, Object> conta = novaConta(email);
+        if (!comDocumento) {
+            conta.remove("documento");
+            conta.remove("idTipoPessoa");
+        }
+        long id = RestAssured.given().contentType(ContentType.JSON).body(conta)
                 .when().post("/auth/cadastro").then().statusCode(200).extract().jsonPath().getLong("id");
         return new Cliente(id, email, "segredo123", Api.login(email, "segredo123"));
     }
@@ -481,7 +494,7 @@ public final class Fixtures {
         return new HashMap<>(Map.of("metodo", "CARTAO_CREDITO", "parcelas", 1, "salvarCartao", false,
                 "cartao", Map.of("titular", nomeNoCartao, "numero", "4242424242424242", "mesValidade", "12",
                         "anoValidade", "2035", "cvv", "123"),
-                "titular", Map.of("cpf", "00000000000", "cep", CEP_DESTINO, "numeroEndereco", "10",
+                "titular", Map.of("cpf", cpfValido(), "cep", CEP_DESTINO, "numeroEndereco", "10",
                         "telefone", "63999990000")));
     }
 

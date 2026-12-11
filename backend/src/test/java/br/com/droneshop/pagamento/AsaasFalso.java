@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import br.com.droneshop.pagamento.client.AsaasClient.Cartao;
 import br.com.droneshop.pagamento.client.AsaasClient.CartaoGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.ClienteGateway;
+import br.com.droneshop.pagamento.client.AsaasClient.ClientesGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.ErroGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.ErrosGateway;
 import br.com.droneshop.pagamento.client.AsaasClient.NovoCliente;
@@ -29,6 +30,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
@@ -42,7 +44,7 @@ public class AsaasFalso {
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=";
     private static final AtomicLong SEQ = new AtomicLong();
     private static final Map<String, NovoCliente> CLIENTES = new ConcurrentHashMap<>();
-    private static final Map<String, CartaoGateway> CARTOES = new ConcurrentHashMap<>();
+    private static final Map<String, CartaoTokenizado> CARTOES = new ConcurrentHashMap<>();
     private static final Map<String, Pagamento> PAGAMENTOS = new ConcurrentHashMap<>();
     private static final Set<String> FALHAR_PROXIMA_COBRANCA = ConcurrentHashMap.newKeySet();
     private static final Map<String, Integer> REQUISICOES_COBRANCA = new ConcurrentHashMap<>();
@@ -58,6 +60,17 @@ public class AsaasFalso {
     }
 
     private record Pagamento(PagamentoGateway dados, PixGateway pix, Cobranca cobranca) {
+    }
+
+    private record CartaoTokenizado(String customer, CartaoGateway cartao) {
+    }
+
+    @GET
+    @Path("/customers")
+    public ClientesGateway listarClientes(@QueryParam("cpfCnpj") String documento, @QueryParam("limit") int limite) {
+        return new ClientesGateway(CLIENTES.entrySet().stream()
+                .filter(cliente -> cliente.getValue().cpfCnpj().equals(documento))
+                .limit(limite).map(cliente -> new ClienteGateway(cliente.getKey())).toList());
     }
 
     @POST
@@ -93,8 +106,15 @@ public class AsaasFalso {
         if (recusado(pedido.creditCard())) {
             return erro("Cartão recusado.");
         }
-        CartaoGateway cartao = pedido.creditCardToken() == null
-                ? gerarToken(pedido.creditCard()) : CARTOES.get(pedido.creditCardToken());
+        CartaoGateway cartao;
+        if (pedido.creditCardToken() == null) {
+            cartao = gerarToken(pedido.customer(), pedido.creditCard());
+        } else {
+            CartaoTokenizado tokenizado = CARTOES.get(pedido.creditCardToken());
+            if (tokenizado == null || !tokenizado.customer().equals(pedido.customer()))
+                return erro("Cartão inválido para este cliente.");
+            cartao = tokenizado.cartao();
+        }
         if (cartao == null) {
             return erro("Cartão inválido.");
         }
@@ -113,7 +133,7 @@ public class AsaasFalso {
         if (recusado(pedido.creditCard())) {
             return erro("Cartão recusado.");
         }
-        CartaoGateway cartao = gerarToken(pedido.creditCard());
+        CartaoGateway cartao = gerarToken(pedido.customer(), pedido.creditCard());
         return cartao == null ? erro("Cartão inválido.") : Response.ok(cartao).build();
     }
 
@@ -195,14 +215,14 @@ public class AsaasFalso {
         return cartao != null && "RECUSADO".equals(cartao.holderName());
     }
 
-    private static CartaoGateway gerarToken(Cartao cartao) {
+    private static CartaoGateway gerarToken(String customer, Cartao cartao) {
         if (cartao == null || cartao.number() == null || cartao.number().length() < 4) {
             return null;
         }
         String numero = cartao.number();
         String token = "tok_" + SEQ.incrementAndGet();
         CartaoGateway dados = new CartaoGateway(numero.substring(numero.length() - 4), "MASTERCARD", token);
-        CARTOES.put(token, dados);
+        CARTOES.put(token, new CartaoTokenizado(customer, dados));
         return dados;
     }
 

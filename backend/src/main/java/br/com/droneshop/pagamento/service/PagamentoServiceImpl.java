@@ -31,9 +31,10 @@ import br.com.droneshop.pedido.model.Pedido;
 import br.com.droneshop.pedido.model.StatusPedido;
 import br.com.droneshop.pedido.repository.PedidoRepository;
 import br.com.droneshop.pedido.service.PedidoService;
+import br.com.droneshop.util.Documentos;
+import br.com.droneshop.util.Textos;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
@@ -96,7 +97,14 @@ public class PagamentoServiceImpl implements PagamentoService {
             }
         }
 
-        String idCliente = cartoesSalvos.clienteNoGateway(pedido.getCliente());
+        var cliente = pedido.getCliente();
+        cartoesSalvos.bloquearPerfil(cliente);
+        String documento = pix ? documentoPix(dto.documentoPagador(), cliente.getDocumento())
+                : cartaoSalvo == null ? CartaoSalvoServiceImpl.validarCpfTitular(dto.titular())
+                        : cartaoSalvo.getDocumentoPagador();
+        cartoesSalvos.registrarDocumentoNoPerfil(cliente, documento);
+        String idCliente = cartaoSalvo == null ? cartoesSalvos.clienteNoGateway(cliente, documento)
+                : cartaoSalvo.getIdClienteGateway();
         boolean parcelado = !pix && dto.parcelas() > 1;
         var dadosCartao = pix || cartaoSalvo != null ? null : dto.cartao();
         Cartao cartao = dadosCartao == null ? null : CartaoSalvoServiceImpl.cartaoGateway(dadosCartao);
@@ -114,7 +122,7 @@ public class PagamentoServiceImpl implements PagamentoService {
         } catch (WebApplicationException e) {
             if (e.getResponse().getStatus() != 400)
                 throw erroDeIntegracao(idPedido, e);
-            Pagamento recusado = registrarTentativa(pedido, metodo, null, cartaoSalvo);
+            Pagamento recusado = registrarTentativa(pedido, metodo, null, cartaoSalvo, documento);
             recusado.setStatus(StatusPagamento.RECUSADO);
             return new PagamentoCheckoutResponseDTO(recusado.getStatus(), null, detalheRecusa(e), null, null, null);
         } catch (ProcessingException e) {
@@ -123,14 +131,24 @@ public class PagamentoServiceImpl implements PagamentoService {
         if (resposta == null || resposta.id() == null || resposta.id().isBlank())
             throw erroDeIntegracao(idPedido, null);
 
-        Pagamento pagamento = registrarTentativa(pedido, metodo, resposta.id(), cartaoSalvo);
+        Pagamento pagamento = registrarTentativa(pedido, metodo, resposta.id(), cartaoSalvo, documento);
         aplicarStatusAsaas(pagamento, resposta);
         if (dadosCartao != null && Boolean.TRUE.equals(dto.salvarCartao())
                 && pagamento.getStatus() == StatusPagamento.APROVADO) {
-            pagamento.setCartao(cartoesSalvos.salvarToken(pedido.getCliente(), idUsuario, dadosCartao,
-                    resposta.creditCard()));
+            pagamento.setCartao(cartoesSalvos.salvarToken(cliente, idUsuario, dadosCartao,
+                    resposta.creditCard(), documento, idCliente));
         }
         return respostaCheckout(pagamento, resposta);
+    }
+
+    private static String documentoPix(String documentoInformado, String documentoPerfil) {
+        String informado = Textos.nuloSeVazio(documentoInformado);
+        String documento = informado == null ? documentoPerfil : Documentos.somenteDigitos(informado);
+        if (documento == null)
+            throw ValidationException.of("documentoPagador", "Informe o CPF ou CNPJ do pagador (back)");
+        if (!Documentos.cpfValido(documento) && !Documentos.cnpjValido(documento))
+            throw ValidationException.of("documentoPagador", "CPF ou CNPJ do pagador inválido (back)");
+        return documento;
     }
 
     private static void validarAguardandoPagamento(Pedido pedido) {
@@ -148,6 +166,8 @@ public class PagamentoServiceImpl implements PagamentoService {
             CartaoSalvo cartao = cartoes.doUsuario(dto.idCartaoSalvo(), idUsuario);
             if (cartao == null)
                 throw ValidationException.of("idCartaoSalvo", "Cartão não encontrado (back)");
+            if (cartao.getDocumentoPagador() == null || cartao.getIdClienteGateway() == null)
+                throw ValidationException.of("idCartaoSalvo", "Cadastre o cartão novamente para usá-lo (back)");
             return cartao;
         }
         if (dto.cartao() == null)
@@ -186,7 +206,9 @@ public class PagamentoServiceImpl implements PagamentoService {
                 status);
     }
 
-    private Pagamento registrarTentativa(Pedido pedido, MetodoPagamento metodo, String idGateway, CartaoSalvo cartao) {
+    private Pagamento registrarTentativa(Pedido pedido, MetodoPagamento metodo, String idGateway, CartaoSalvo cartao,
+            String documento) {
+        pedido.setDocumentoPagador(documento);
         pedido.getPagamentos().forEach(p -> p.setVigente(false));
         Pagamento pagamento = new Pagamento();
         pagamento.setPedido(pedido);
@@ -194,6 +216,7 @@ public class PagamentoServiceImpl implements PagamentoService {
         pagamento.setValor(pedido.getValorTotal());
         pagamento.setVigente(true);
         pagamento.setGatewayTransacaoId(idGateway);
+        pagamento.setDocumentoPagador(documento);
         pagamento.setCartao(cartao);
         pagamento.setStatus(StatusPagamento.PENDENTE);
         pagamentos.persist(pagamento);
@@ -302,7 +325,8 @@ public class PagamentoServiceImpl implements PagamentoService {
             LOG.warnf("Webhook do Asaas para pagamento desconhecido: %s", gatewayTransacaoId);
             return;
         }
-        pedidos.findById(pagamento.getPedido().getId(), LockModeType.PESSIMISTIC_WRITE);
+        Pedido pedido = pedidos.porIdComBloqueio(pagamento.getPedido().getId());
+        pedidos.getEntityManager().refresh(pedido);
         pagamentos.getEntityManager().refresh(pagamento);
 
         PagamentoGateway atual;
@@ -325,6 +349,7 @@ public class PagamentoServiceImpl implements PagamentoService {
         Pedido pedido = pagamento.getPedido();
         if (novo != StatusPagamento.APROVADO || pedido.getStatus() != StatusPedido.PENDENTE)
             return;
+        pedido.setDocumentoPagador(pagamento.getDocumentoPagador());
         pedidoService.mudarSemAutor(pedido, StatusPedido.PAGO, OrigemRegistro.INTEGRACAO, motivo);
         if (pedido.getCarrinho() != null)
             reservas.confirmar(pedido.getCarrinho().getItens());

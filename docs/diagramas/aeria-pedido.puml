@@ -38,6 +38,7 @@ enum StatusPedido {
 
 class Pedido {
   -status: StatusPedido
+  -documentoPagador: String
   -valorTotal: BigDecimal
   -valorFrete: BigDecimal
   -valorDesconto: BigDecimal

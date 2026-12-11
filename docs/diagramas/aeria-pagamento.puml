@@ -46,6 +46,7 @@ class Pagamento {
   -valor: BigDecimal
   -vigente: boolean
   -gatewayTransacaoId: String
+  -documentoPagador: String
 }
 note bottom of Pagamento
   Asaas sandbox (D2, D61)
@@ -54,6 +55,8 @@ end note
 
 class CartaoSalvo {
   -tokenGateway: String
+  -documentoPagador: String
+  -idClienteGateway: String
   -ultimosDigitos: String
   -bandeira: String
   -validade: String
