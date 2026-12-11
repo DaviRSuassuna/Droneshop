@@ -43,24 +43,10 @@ export const CREDITOS_IMAGENS: readonly CreditoImagem[] = [
   },
   {
     produto: 'DJI Mavic Air 2',
-    miniatura: '/midias/arquivos/3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d28.webp',
-    autor: 'Bwag',
-    licenca: 'CC BY-SA 4.0',
-    origem: 'https://commons.wikimedia.org/wiki/File:DJI_-_Drohne_Mavic_Air_2.JPG',
-  },
-  {
-    produto: 'DJI Mavic Air 2',
     miniatura: '/midias/arquivos/3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d29.webp',
     autor: 'Bwag',
     licenca: 'CC BY-SA 4.0',
     origem: 'https://commons.wikimedia.org/wiki/File:DJI_-_Drohne_Mavic_Air_2_(b).JPG',
-  },
-  {
-    produto: 'DJI Mavic 2 Pro',
-    miniatura: '/midias/arquivos/3f6c2a10-8b4e-4c1d-9a7e-0f1a2b3c4d30.webp',
-    autor: 'SimonWaldherr',
-    licenca: 'CC BY-SA 4.0',
-    origem: 'https://commons.wikimedia.org/wiki/File:DJI_Mavic_2_Pro_and_DJI_Mavic_Pro.jpg',
   },
   {
     produto: 'DJI Mavic 2 Pro',

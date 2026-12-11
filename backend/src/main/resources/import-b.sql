@@ -170,7 +170,7 @@ from produto p join (values
     ('DRN-AT10-0019', 7, 1), ('DRN-VFR-0027', 8, 1), ('DRN-SKD-0009', 9, 1),
     ('ACC-BFX2-0101', 10, 1), ('ACC-BNMP-0102', 11, 1), ('ACC-BAA-0103', 12, 1),
     ('ACC-HFX2-0201', 13, 1), ('ACC-HNM-0202', 14, 1),
-    ('DRN-DJI-M4P', 24, 4), ('DRN-DJI-MA2', 28, 2), ('DRN-DJI-M2P', 30, 2),
+    ('DRN-DJI-M4P', 24, 4), ('DRN-DJI-MA2', 29, 1), ('DRN-DJI-M2P', 31, 1),
     ('DRN-DJI-P3A', 32, 1), ('DRN-DJI-P3S', 33, 1), ('DRN-DJI-P2V', 34, 1),
     ('ACC-AER-BAT', 35, 3), ('ACC-AER-CTL', 38, 3), ('ACC-AER-HEL', 41, 3),
     ('ACC-AER-HUB', 44, 3), ('ACC-AER-MAL', 47, 3), ('ACC-AER-MOC', 50, 3),
