@@ -1,8 +1,9 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { concatMap, finalize, from, Observable, of, tap, toArray } from 'rxjs';
+import { catchError, concatMap, EMPTY, finalize, from, Observable, of, tap, toArray } from 'rxjs';
 import { EstoqueService } from '../../../core/services/estoque.service';
 import { NotaFiscalArquivoService } from '../../../core/services/nota-fiscal-arquivo.service';
 import { PedidoService } from '../../../core/services/pedido.service';
@@ -21,7 +22,8 @@ import {
 } from '../../../core/models/pedido.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
 import { formatarCpfOuCnpj } from '../../../core/utils/documentos';
-import { abrirArquivo, baixarArquivo, detalheErroArquivo } from '../../../shared/arquivo';
+import { abrirArquivo, detalheErroArquivo } from '../../../shared/arquivo';
+import { ImpressaoService } from '../../../core/services/impressao.service';
 import { CepPipe } from '../../../shared/pipes/cep.pipe';
 
 /** Caminho normal do pedido, para mostrar as próximas etapas na linha do tempo. */
@@ -45,6 +47,9 @@ export class PedidoDetalhe implements OnInit {
   private readonly pedidoService = inject(PedidoService);
   private readonly estoqueService = inject(EstoqueService);
   private readonly arquivoNota = inject(NotaFiscalArquivoService);
+  private readonly impressao = inject(ImpressaoService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly rascunhosSeries = signal(new Map<number, string[]>());
 
   protected readonly situacaoNota = SITUACAO_NOTA_FISCAL;
   protected readonly formatarCpfOuCnpj = formatarCpfOuCnpj;
@@ -106,7 +111,7 @@ export class PedidoDetalhe implements OnInit {
     this.pedidoService.etiqueta(pedido.id).subscribe({
       next: (blob) => {
         this.gerandoEtiqueta.set(false);
-        baixarArquivo('etiqueta-' + pedido.id + '.pdf', blob);
+        this.impressao.imprimirPdf('etiqueta-' + pedido.id + '.pdf', blob);
       },
       error: () => {
         this.gerandoEtiqueta.set(false);
@@ -204,10 +209,16 @@ export class PedidoDetalhe implements OnInit {
   }
 
   protected seriesDoItem(item: ItemPedido): string[] {
-    return Array.from(
-      { length: item.quantidade },
-      (_, indice) => item.unidades?.[indice]?.numeroSerie ?? '',
+    return (
+      this.rascunhosSeries().get(item.id) ??
+      Array.from({ length: item.quantidade }, (_, indice) => item.unidades?.[indice]?.numeroSerie ?? '')
     );
+  }
+
+  protected editarSerie(item: ItemPedido, indice: number, serie: string): void {
+    const series = [...this.seriesDoItem(item)];
+    series[indice] = serie;
+    this.rascunhosSeries.update((rascunhos) => new Map(rascunhos).set(item.id, series));
   }
 
   protected salvarSeries(evento: Event, item: ItemPedido, formulario: HTMLFormElement): void {
@@ -277,6 +288,11 @@ export class PedidoDetalhe implements OnInit {
   }
 
   private atualizarSeries(idItem: number, unidades: UnidadeDoItemPedido[]): void {
+    this.rascunhosSeries.update((rascunhos) => {
+      const atualizados = new Map(rascunhos);
+      atualizados.delete(idItem);
+      return atualizados;
+    });
     this.pedido.update((pedido) =>
       pedido && {
         ...pedido,
@@ -338,8 +354,10 @@ export class PedidoDetalhe implements OnInit {
   private carregar(id: number): void {
     this.pedidoService.buscarPorId(id).subscribe({
       next: (p) => {
+        this.rascunhosSeries.set(new Map());
         this.pedido.set(p);
         this.carregando.set(false);
+        if (this.podeEditarSeries()) this.sugerirSeries(p);
       },
       error: (e: HttpErrorResponse) => {
         this.erro.set(e.status === 404 ? 'Pedido não encontrado.' : 'Erro ao carregar o pedido.');
@@ -347,6 +365,59 @@ export class PedidoDetalhe implements OnInit {
       },
     });
     this.carregarHistorico(id);
+  }
+
+  private sugerirSeries(pedido: Pedido): void {
+    const itensPorProduto = new Map<number, ItemPedido[]>();
+    for (const item of pedido.itens) {
+      if (!item.exigeNumeroSerie || (item.unidades?.length ?? 0) >= item.quantidade) continue;
+      const idProduto = item.produto.id;
+      const itens = itensPorProduto.get(idProduto) ?? [];
+      itens.push(item);
+      itensPorProduto.set(idProduto, itens);
+    }
+
+    for (const [idProduto, itens] of itensPorProduto) {
+      const quantidade = itens.reduce(
+        (total, item) => total + item.quantidade - (item.unidades?.length ?? 0),
+        0,
+      );
+      this.estoqueService
+        .listarUnidadesDisponiveisMaisAntigas(idProduto, quantidade)
+        .pipe(catchError(() => EMPTY), takeUntilDestroyed(this.destroyRef))
+        .subscribe(({ items }) => this.preencherSugestoes(idProduto, itens, items));
+    }
+  }
+
+  private preencherSugestoes(
+    idProduto: number,
+    itens: ItemPedido[],
+    unidades: UnidadeDoItemPedido[],
+  ): void {
+    const pedido = this.pedido();
+    if (!pedido || !this.podeEditarSeries()) return;
+
+    const usadas = new Set(
+      pedido.itens
+        .filter((item) => item.produto.id === idProduto)
+        .flatMap((item) => this.seriesDoItem(item).map((serie) => serie.trim().toLowerCase())),
+    );
+    const sugestoes = unidades
+      .map(({ numeroSerie }) => numeroSerie)
+      .filter((serie) => !usadas.has(serie.toLowerCase()))
+      .values();
+    const rascunhos = new Map(this.rascunhosSeries());
+    for (const item of itens) {
+      if (!pedido.itens.includes(item)) continue;
+      const vinculadas = item.unidades?.length ?? 0;
+      rascunhos.set(
+        item.id,
+        this.seriesDoItem(item).map((serie, indice) =>
+          indice < vinculadas || serie ? serie : (sugestoes.next().value ?? ''),
+        ),
+      );
+    }
+    this.rascunhosSeries.set(rascunhos);
   }
 
   private carregarHistorico(id: number): void {

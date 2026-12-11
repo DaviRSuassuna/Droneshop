@@ -1,5 +1,7 @@
 package br.com.droneshop.pedido;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,16 +12,26 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+
 import jakarta.annotation.security.PermitAll;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 
 /**
  * Agregador de frete falso, que só existe nos testes (D34).
@@ -37,6 +49,7 @@ import jakarta.ws.rs.core.Response;
 public class FreteFalso {
 
     public static final String CEP_AGREGADOR_FORA = "99010000";
+    static final String TEXTO_PDF = "Etiqueta do Melhor Envio falso";
 
     private static final AtomicReference<Map<String, Object>> ULTIMA = new AtomicReference<>(Map.of());
 
@@ -53,6 +66,8 @@ public class FreteFalso {
     private static final AtomicBoolean OMITIR_PROXIMO_ID = new AtomicBoolean();
     private static final AtomicBoolean OMITIR_TAGS = new AtomicBoolean();
     private static final AtomicBoolean FALHAR_GERACAO = new AtomicBoolean();
+    private static final AtomicBoolean FALHAR_PDF = new AtomicBoolean();
+    private static final AtomicBoolean PDF_INVALIDO = new AtomicBoolean();
 
     @POST
     @Path("/api/v2/me/shipment/calculate")
@@ -167,6 +182,52 @@ public class FreteFalso {
         return "https://frete.aeria.invalid/etiquetas/" + id;
     }
 
+    @GET
+    @Path("/api/v2/me/imprimir/pdf/{id}")
+    public Response imprimirPdf(@PathParam("id") String id, @Context UriInfo uri) {
+        if (FALHAR_PDF.getAndSet(false))
+            return Response.status(503).build();
+        if (!GERADAS.contains(id))
+            return Response.status(404).build();
+        String url = uri.getBaseUriBuilder().path(FreteFalso.class).path("pdf").path(id).build().toString();
+        return Response.ok(List.of(url)).build();
+    }
+
+    @GET
+    @Path("/pdf/{id}")
+    @Produces("application/pdf")
+    public Response baixarPdf(@PathParam("id") String id, @HeaderParam("Authorization") String autorizacao)
+            throws IOException {
+        if (autorizacao != null)
+            return Response.status(400).build();
+        if (!GERADAS.contains(id))
+            return Response.status(404).build();
+        if (PDF_INVALIDO.getAndSet(false))
+            return Response.ok("resposta inválida", MediaType.TEXT_PLAIN).build();
+        var saida = new ByteArrayOutputStream();
+        try (var pdf = new PDDocument()) {
+            var pagina = new PDPage();
+            pdf.addPage(pagina);
+            try (var fluxo = new PDPageContentStream(pdf, pagina)) {
+                fluxo.beginText();
+                fluxo.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                fluxo.newLineAtOffset(20, 700);
+                fluxo.showText(TEXTO_PDF);
+                fluxo.endText();
+            }
+            pdf.save(saida);
+        }
+        return Response.ok(saida.toByteArray()).build();
+    }
+
+    static void falharProximoPdf() {
+        FALHAR_PDF.set(true);
+    }
+
+    static void invalidarProximoPdf() {
+        PDF_INVALIDO.set(true);
+    }
+
     static void falharProximaGeracao() {
         FALHAR_GERACAO.set(true);
     }
@@ -193,6 +254,8 @@ public class FreteFalso {
         OMITIR_PROXIMO_ID.set(false);
         OMITIR_TAGS.set(false);
         FALHAR_GERACAO.set(false);
+        FALHAR_PDF.set(false);
+        PDF_INVALIDO.set(false);
     }
 
     static Map<String, Object> ultimoCorpo(EtapaEtiqueta etapa) {

@@ -16,12 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.eclipse.microprofile.reactive.messaging.Message;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -138,6 +141,55 @@ class PedidoPagoEtiquetaTest {
     }
 
     @Test
+    void baixaPdfDoMelhorEnvioDepoisDaGeracao() throws Exception {
+        long pedido = Fixtures.pedidoPago(Fixtures.novoCliente(), Fixtures.criarAcessorio(100.0, 5).id(), 1);
+        enviarMensagem(pedido).get(20, TimeUnit.SECONDS);
+
+        try (var pdf = Loader.loadPDF(etiqueta(pedido))) {
+            assertEquals(1, pdf.getNumberOfPages());
+            assertEquals(FreteFalso.TEXTO_PDF, new PDFTextStripper().getText(pdf).strip());
+        }
+    }
+
+    @Test
+    void imprimeEtiquetaLocalEnquantoMelhorEnvioNaoGerou() throws IOException {
+        long pedido = pedidoSemEtiqueta(Fixtures.criarAcessorio(100.0, 5).id());
+        confereEtiquetaLocal(pedido);
+    }
+
+    @Test
+    void imprimeEtiquetaLocalQuandoMelhorEnvioFalha() throws Exception {
+        long pedido = Fixtures.pedidoPago(Fixtures.novoCliente(), Fixtures.criarAcessorio(100.0, 5).id(), 1);
+        enviarMensagem(pedido).get(20, TimeUnit.SECONDS);
+
+        FreteFalso.falharProximoPdf();
+        confereEtiquetaLocal(pedido);
+        FreteFalso.invalidarProximoPdf();
+        confereEtiquetaLocal(pedido);
+    }
+
+    @Test
+    void juntaEtiquetasLocaisEDoMelhorEnvioNaOrdemSolicitada() throws Exception {
+        long produto = Fixtures.criarAcessorio(100.0, 5).id();
+        long contratado = Fixtures.pedidoPago(Fixtures.novoCliente(), produto, 1);
+        long local = pedidoSemEtiqueta(produto);
+        enviarMensagem(contratado).get(20, TimeUnit.SECONDS);
+
+        byte[] bytes = given().contentType(ContentType.JSON).body(Map.of("ids", List.of(local, contratado)))
+                .when().post("/pedidos/etiquetas").then().statusCode(200).contentType("application/pdf")
+                .extract().asByteArray();
+        try (var pdf = Loader.loadPDF(bytes)) {
+            assertEquals(2, pdf.getNumberOfPages());
+            var texto = new PDFTextStripper();
+            texto.setEndPage(1);
+            assertTrue(texto.getText(pdf).contains("Etiqueta interna Aeria"));
+            texto.setStartPage(2);
+            texto.setEndPage(2);
+            assertEquals(FreteFalso.TEXTO_PDF, texto.getText(pdf).strip());
+        }
+    }
+
+    @Test
     void retiradaNoShowroomNaoSolicitaEtiqueta() throws Exception {
         long pedido = Fixtures.pedidoPago(Fixtures.novoCliente(), Fixtures.criarAcessorio(100.0, 5).id(), 1,
                 Fixtures.ENTREGA_RETIRADA);
@@ -235,6 +287,28 @@ class PedidoPagoEtiquetaTest {
         assertNotNull(etiqueta);
         assertNull(idEtiqueta(pedido));
         return etiqueta;
+    }
+
+    private static long pedidoSemEtiqueta(long produto) {
+        return Fixtures.pedidoPendenteComTelefoneNoEndereco(Fixtures.novoCliente(), produto, "63999990000");
+    }
+
+    private static byte[] etiqueta(long pedido) {
+        return given().when().get("/pedidos/{id}/etiqueta", pedido)
+                .then().statusCode(200).contentType("application/pdf").extract().asByteArray();
+    }
+
+    private void confereEtiquetaLocal(long pedido) throws IOException {
+        var endereco = detalhe(pedido).extract().jsonPath();
+        try (var pdf = Loader.loadPDF(etiqueta(pedido))) {
+            assertEquals(1, pdf.getNumberOfPages());
+            assertEquals(283f, pdf.getPage(0).getMediaBox().getWidth());
+            assertEquals(425f, pdf.getPage(0).getMediaBox().getHeight());
+            String texto = new PDFTextStripper().getText(pdf);
+            assertTrue(texto.contains(endereco.getString("enderecoEntrega.destinatario")));
+            assertTrue(texto.contains(endereco.getString("enderecoEntrega.cep").replaceFirst("^([0-9]{5})([0-9]{3})$", "$1-$2")));
+            assertTrue(texto.contains("Etiqueta interna Aeria - sem postagem contratada"));
+        }
     }
 
     private CompletableFuture<Void> enviarMensagem(long pedido) {

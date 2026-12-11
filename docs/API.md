@@ -71,7 +71,7 @@ As telas citadas são as do [protótipo](design/README.md).
 | GET POST | `/estoque/movimentos?idProduto=&idTipo=` | aba Movimentos; Novo movimento (origem e autor, D11) | #13 | a fazer |
 | GET | `/estoque/reservas?idProduto=` | aba Reservas ativas | #23 | a fazer |
 | POST | `/admin/rotinas/expirar-reservas` · `/admin/rotinas/carrinhos-abandonados` | rotinas sob demanda (D33) | #23, #24 | a fazer |
-| GET POST | `/unidades?serie=&idProduto=&idStatus=` · `/pedidos/{id}/itens/{idItem}/unidades` | Aba Números de série e vínculo na expedição (D10). POST do vínculo recebe `{idsUnidades}`, aceita unidades disponíveis ou já vinculadas ao mesmo item e retorna 204 | #34 | a fazer |
+| GET POST | `/unidades?serie=&idProduto=&idStatus=&ordem=` · `/pedidos/{id}/itens/{idItem}/unidades` | Aba Números de série e vínculo na expedição (D10). `ordem=antigas` lista por ID crescente. O ID é decrescente com `ordem` ausente ou qualquer outro valor. POST do vínculo recebe `{idsUnidades}`, aceita unidades disponíveis ou já vinculadas ao mesmo item e retorna 204 | #34 | a fazer |
 
 ## Pedidos (admin)
 

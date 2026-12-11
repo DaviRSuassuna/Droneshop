@@ -67,6 +67,14 @@ export class EstoqueService {
     return this.http.get<PageResponse<UnidadeIndividual>>(this.unidadesUrl, { params });
   }
 
+  listarUnidadesDisponiveisMaisAntigas(
+    idProduto: number,
+    pageSize: number,
+  ): Observable<PageResponse<UnidadeIndividual>> {
+    const params = { idProduto, idStatus: STATUS_UNIDADE.DISPONIVEL, ordem: 'antigas', pageSize };
+    return this.http.get<PageResponse<UnidadeIndividual>>(this.unidadesUrl, { params });
+  }
+
   criarUnidade(dto: UnidadeIndividualRequest): Observable<UnidadeIndividual> {
     return this.http.post<UnidadeIndividual>(this.unidadesUrl, dto);
   }

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { UnidadeIndividual } from '../../../core/models/estoque.model';
+import { PageResponse } from '../../../core/models/page.model';
 import {
   ItemPedido,
   NotaFiscal,
@@ -14,7 +15,10 @@ import {
 import { EstoqueService } from '../../../core/services/estoque.service';
 import { NotaFiscalArquivoService } from '../../../core/services/nota-fiscal-arquivo.service';
 import { PedidoService } from '../../../core/services/pedido.service';
+import { ImpressaoService } from '../../../core/services/impressao.service';
 import { PedidoDetalhe } from './pedido-detalhe';
+
+
 
 const PEDIDO: Pedido = {
   id: 7,
@@ -89,10 +93,13 @@ describe('PedidoDetalhe', () => {
   const emitirNotaFiscal = vi.fn(() => of(nota('PROCESSANDO')));
   const simularRastreio = vi.fn(() => of({ processados: 1 }));
   const consultarNfe = vi.fn(() => of({ processados: 1 }));
+  const etiqueta = vi.fn<PedidoService['etiqueta']>();
+  const imprimirPdf = vi.fn<ImpressaoService['imprimirPdf']>();
   const arquivo = vi.fn();
   const alterarStatus = vi.fn(() => of(undefined));
   const vincularUnidades = vi.fn(() => of(undefined));
   const listarUnidadesDisponiveis = vi.fn<EstoqueService['listarUnidadesDisponiveis']>();
+  const listarUnidadesDisponiveisMaisAntigas = vi.fn<EstoqueService['listarUnidadesDisponiveisMaisAntigas']>();
   const criarUnidade = vi.fn(() => of(UNIDADE_NOVA));
 
   beforeEach(() => {
@@ -101,10 +108,13 @@ describe('PedidoDetalhe', () => {
     emitirNotaFiscal.mockReset().mockReturnValue(of(nota('PROCESSANDO')));
     simularRastreio.mockReset().mockReturnValue(of({ processados: 1 }));
     consultarNfe.mockReset().mockReturnValue(of({ processados: 1 }));
+    etiqueta.mockReset();
+    imprimirPdf.mockReset();
     arquivo.mockReset();
     alterarStatus.mockReset().mockReturnValue(of(undefined));
     vincularUnidades.mockReset().mockReturnValue(of(undefined));
     listarUnidadesDisponiveis.mockReset().mockReturnValue(of(PAGINA_DE_UNIDADES_VAZIA));
+    listarUnidadesDisponiveisMaisAntigas.mockReset().mockReturnValue(of(PAGINA_DE_UNIDADES_VAZIA));
     criarUnidade.mockReset().mockReturnValue(of(UNIDADE_NOVA));
     TestBed.configureTestingModule({
       providers: [
@@ -113,6 +123,7 @@ describe('PedidoDetalhe', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ id: '7' }) } },
         },
+        { provide: ImpressaoService, useValue: { imprimirPdf } },
         {
           provide: PedidoService,
           useValue: {
@@ -121,16 +132,22 @@ describe('PedidoDetalhe', () => {
             emitirNotaFiscal,
             simularRastreio,
             consultarNfe,
+            etiqueta,
             alterarStatus,
             vincularUnidades,
             historico: () => of([]),
           },
         },
-        { provide: EstoqueService, useValue: { listarUnidadesDisponiveis, criarUnidade } },
+        {
+          provide: EstoqueService,
+          useValue: { listarUnidadesDisponiveis, listarUnidadesDisponiveisMaisAntigas, criarUnidade },
+        },
         { provide: NotaFiscalArquivoService, useValue: { arquivo } },
       ],
     });
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   function montar() {
     const fixture = TestBed.createComponent(PedidoDetalhe);
@@ -182,6 +199,62 @@ describe('PedidoDetalhe', () => {
     expect([...campos].map((campo) => campo.value)).toEqual(['SN-41', '']);
   });
 
+  it('distribui as sugestões em ordem entre itens do mesmo produto e deixa as faltantes vazias', () => {
+    buscarPorId.mockReturnValue(of({
+      ...PEDIDO,
+      itens: [DRONE, { ...DRONE, id: 20, unidades: [] }],
+    }));
+    listarUnidadesDisponiveisMaisAntigas.mockReturnValue(of({
+      items: [UNIDADE_NOVA, { ...UNIDADE_NOVA, id: 10, numeroSerie: 'SN-40' }],
+      page: 0,
+      pageSize: 3,
+      totalItems: 2,
+      totalPages: 1,
+    }));
+    const { fixture } = montar();
+    const tela: HTMLElement = fixture.nativeElement;
+    const campos = tela.querySelectorAll<HTMLInputElement>('input[name="numeroSerie"]');
+
+    expect(listarUnidadesDisponiveisMaisAntigas).toHaveBeenCalledExactlyOnceWith(31, 3);
+    expect([...campos].map((campo) => campo.value)).toEqual(['SN-41', 'SN-42', 'SN-40', '']);
+    expect(criarUnidade).not.toHaveBeenCalled();
+    expect(vincularUnidades).not.toHaveBeenCalled();
+  });
+
+  it('preserva a série digitada durante a consulta em um pedido em separação', () => {
+    buscarPorId.mockReturnValue(of({
+      ...PEDIDO,
+      status: { id: STATUS_PEDIDO.SEPARACAO, nome: 'SEPARACAO' },
+      itens: [{ ...DRONE, quantidade: 3 }],
+    }));
+    const resposta = new Subject<PageResponse<UnidadeIndividual>>();
+    listarUnidadesDisponiveisMaisAntigas.mockReturnValue(resposta);
+    const { fixture } = montar();
+    const tela: HTMLElement = fixture.nativeElement;
+    const campos = tela.querySelectorAll<HTMLInputElement>('input[name="numeroSerie"]');
+    campos[1].value = 'SN-DIGITADA';
+    campos[1].dispatchEvent(new Event('input'));
+
+    resposta.next({ items: [UNIDADE_NOVA], page: 0, pageSize: 2, totalItems: 1, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect([...campos].map((campo) => campo.value)).toEqual(['SN-41', 'SN-DIGITADA', 'SN-42']);
+  });
+
+  it('mantém os campos editáveis e sem aviso quando a consulta falha', () => {
+    buscarPorId.mockReturnValue(of({ ...PEDIDO, itens: [DRONE] }));
+    listarUnidadesDisponiveisMaisAntigas.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    const { fixture } = montar();
+    const tela: HTMLElement = fixture.nativeElement;
+    const campos = tela.querySelectorAll<HTMLInputElement>('input[name="numeroSerie"]');
+
+    expect([...campos].map((campo) => campo.value)).toEqual(['SN-41', '']);
+    expect(campos[1].readOnly).toBe(false);
+    expect(tela.querySelector('.alerta[role="alert"]')).toBeNull();
+  });
+
   it('exibe a mensagem do campo retornada pela API ao salvar uma série', () => {
     buscarPorId.mockReturnValue(of({ ...PEDIDO, itens: [DRONE] }));
     const mensagem = 'Número de série já cadastrado (back)';
@@ -205,12 +278,13 @@ describe('PedidoDetalhe', () => {
       buscarPorId.mockReturnValue(of({
         ...PEDIDO,
         status: { id, nome: id === STATUS_PEDIDO.ENVIADO ? 'ENVIADO' : 'ENTREGUE' },
-        itens: [{ ...DRONE, unidades: [...DRONE.unidades!, UNIDADE_NOVA] }],
+        itens: [{ ...DRONE, quantidade: 3, unidades: [...DRONE.unidades!, UNIDADE_NOVA] }],
       }));
       const { fixture } = montar();
       const tela: HTMLElement = fixture.nativeElement;
 
       expect(tela.querySelector('input[name="numeroSerie"]')).toBeNull();
+      expect(listarUnidadesDisponiveisMaisAntigas).not.toHaveBeenCalled();
       expect(tela.querySelector('.series button')).toBeNull();
       expect([...tela.querySelectorAll('.series li')].map((item) => item.textContent)).toEqual([
         'SN-41',
@@ -356,22 +430,34 @@ describe('PedidoDetalhe', () => {
     expect(notasFiscais).toHaveBeenCalledExactlyOnceWith(7);
   });
 
-  it.each([null, 'https://example.com/etiqueta'])('exibe o link do Melhor Envio conforme a URL %s', (url) => {
+  it.each([null, 'https://example.com/etiqueta'])('usa o mesmo botão de impressão com a URL %s', (url) => {
     buscarPorId.mockReturnValue(
       of({ ...PEDIDO, entrega: { ...PEDIDO.entrega!, urlEtiquetaFrete: url } }),
     );
     const { acoes, botao } = montar();
-    const link = acoes.querySelector<HTMLAnchorElement>('a');
-
     expect(botao('Imprimir etiqueta')).toBeDefined();
-    if (url) {
-      expect(link?.textContent.trim()).toBe('Etiqueta Melhor Envio');
-      expect(link?.getAttribute('href')).toBe(url);
-      expect(link?.target).toBe('_blank');
-      expect(link?.rel).toBe('noopener');
-    } else {
-      expect(link).toBeNull();
-    }
+    expect(acoes.querySelector('a')).toBeNull();
+  });
+
+  it('manda o PDF da etiqueta para a impressão', () => {
+    const blob = new Blob(['%PDF'], { type: 'application/pdf' });
+    etiqueta.mockReturnValue(of(blob));
+    const { botao } = montar();
+
+    botao('Imprimir etiqueta')!.click();
+    expect(etiqueta).toHaveBeenCalledExactlyOnceWith(7);
+    expect(imprimirPdf).toHaveBeenCalledExactlyOnceWith('etiqueta-7.pdf', blob);
+  });
+
+  it('mantém a mensagem quando a API falha ao gerar a etiqueta', () => {
+    etiqueta.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    const { botao, fixture } = montar();
+    botao('Imprimir etiqueta')!.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'Não foi possível gerar a etiqueta. Confira se o pedido tem endereço de entrega.',
+    );
   });
 
   it('leva o pedido pago para separação e depois libera o envio', () => {

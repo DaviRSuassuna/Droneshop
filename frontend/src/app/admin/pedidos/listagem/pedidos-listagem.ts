@@ -3,6 +3,7 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+import { ImpressaoService } from '../../../core/services/impressao.service';
 import { PedidoService } from '../../../core/services/pedido.service';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import {
@@ -47,6 +48,7 @@ const ABAS: { rotulo: string; idStatus: number | null }[] = [
 })
 export class PedidosListagem implements OnInit, OnDestroy {
   private readonly pedidoService = inject(PedidoService);
+  private readonly impressao = inject(ImpressaoService);
 
   readonly abas = ABAS;
   readonly STATUS = STATUS_PEDIDO;
@@ -239,7 +241,7 @@ export class PedidosListagem implements OnInit, OnDestroy {
     this.pedidoService.etiquetas(ids).subscribe({
       next: (blob) => {
         this.imprimindo.set(false);
-        baixarArquivo('etiquetas.pdf', blob);
+        this.impressao.imprimirPdf('etiquetas.pdf', blob);
       },
       error: (e: HttpErrorResponse) => {
         this.imprimindo.set(false);

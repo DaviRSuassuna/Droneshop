@@ -30,7 +30,8 @@ public class UnidadeIndividualRepository implements PanacheRepository<UnidadeInd
         return find("id in ?1 order by id", ids).withLock(LockModeType.PESSIMISTIC_WRITE).list();
     }
 
-    public PanacheQuery<UnidadeIndividual> filtrar(String serie, Long idProduto, StatusUnidade status) {
+    public PanacheQuery<UnidadeIndividual> filtrar(String serie, Long idProduto, StatusUnidade status,
+            boolean antigasPrimeiro) {
         StringBuilder q = new StringBuilder("1 = 1");
         Map<String, Object> p = new HashMap<>();
         if (serie != null && !serie.isBlank()) {
@@ -46,7 +47,7 @@ public class UnidadeIndividualRepository implements PanacheRepository<UnidadeInd
             q.append(" and status = :status");
             p.put("status", status);
         }
-        return find(q + " order by id desc", p);
+        return find(q + (antigasPrimeiro ? " order by id asc" : " order by id desc"), p);
     }
 
     /** Unidades VENDIDA de pedidos do cliente; mais recente primeiro (#88). */

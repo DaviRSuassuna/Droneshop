@@ -35,12 +35,6 @@
           <svg class="ico" aria-hidden="true"><use href="#i-print" /></svg>
           {{ gerandoEtiqueta() ? 'Gerando etiqueta…' : 'Imprimir etiqueta' }}
         </button>
-        @if (p.entrega?.urlEtiquetaFrete; as url) {
-          <a class="btn" [href]="url" target="_blank" rel="noopener">
-            <svg class="ico" aria-hidden="true"><use href="#i-print" /></svg>
-            Etiqueta Melhor Envio
-          </a>
-        }
         @if (podeAvancarRastreio()) {
           <button
             class="btn"
@@ -143,9 +137,11 @@
                                     Número de série{{ i.quantidade > 1 ? ' (' + ($index + 1) + ')' : '' }}
                                   </label>
                                   <input
+                                    #campoSerie
                                     [id]="'serie-' + i.id + '-' + $index"
                                     name="numeroSerie"
                                     [value]="serie"
+                                    (input)="editarSerie(i, $index, campoSerie.value)"
                                     [readOnly]="salvandoSeries() || salvando()"
                                     maxlength="60"
                                     required

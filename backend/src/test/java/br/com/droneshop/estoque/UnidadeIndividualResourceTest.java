@@ -1,6 +1,7 @@
 package br.com.droneshop.estoque;
 
 import static br.com.droneshop.testes.Api.given;
+import static br.com.droneshop.testes.Fixtures.cadastrarUnidade;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
@@ -28,14 +29,8 @@ import io.restassured.response.ValidatableResponse;
 @Tag("issue-34")
 class UnidadeIndividualResourceTest {
 
-    static ValidatableResponse unidade(long idProduto, String serie) {
-        return given().contentType(ContentType.JSON)
-                .body(Map.of("idProduto", idProduto, "numeroSerie", serie, "registroAnac", ""))
-                .when().post("/unidades").then();
-    }
-
     static long novaUnidade(long idProduto) {
-        return unidade(idProduto, "SN-" + Dados.sufixo().toUpperCase()).statusCode(200)
+        return cadastrarUnidade(idProduto, "SN-" + Dados.sufixo().toUpperCase()).statusCode(200)
                 .extract().jsonPath().getLong("id");
     }
 
@@ -65,10 +60,26 @@ class UnidadeIndividualResourceTest {
     void numeroDeSerieUnicoESoParaDrone() {
         long v = Fixtures.criarDrone(3000.0, 1).id();
         String serie = "SN-" + Dados.sufixo().toUpperCase();
-        unidade(v, serie).statusCode(200).body("status.nome", equalTo("DISPONIVEL"));
-        unidade(v, serie).statusCode(400).body("errors.field", hasItem("numeroSerie"));
+        cadastrarUnidade(v, serie).statusCode(200).body("status.nome", equalTo("DISPONIVEL"));
+        cadastrarUnidade(v, serie).statusCode(400).body("errors.field", hasItem("numeroSerie"));
         long acessorio = Fixtures.criarAcessorio(100.0, 1).id();
-        unidade(acessorio, "SN-" + Dados.sufixo()).statusCode(400).body("errors.field", hasItem("idProduto"));
+        cadastrarUnidade(acessorio, "SN-" + Dados.sufixo()).statusCode(400)
+                .body("errors.field", hasItem("idProduto"));
+    }
+
+    @Test
+    void listaUnidadesPorOrdemDeEntradaNoEstoque() {
+        long produto = Fixtures.criarDrone(3000.0, 3).id();
+        int primeira = (int) novaUnidade(produto);
+        int segunda = (int) novaUnidade(produto);
+        int terceira = (int) novaUnidade(produto);
+
+        given().queryParam("idProduto", produto).when().get("/unidades")
+                .then().statusCode(200).body("items.id", contains(terceira, segunda, primeira));
+        given().queryParam("idProduto", produto).queryParam("ordem", "antigas").queryParam("pageSize", 2)
+                .when().get("/unidades").then().statusCode(200).body("items.id", contains(primeira, segunda));
+        given().queryParam("idProduto", produto).queryParam("ordem", "outra").when().get("/unidades")
+                .then().statusCode(200).body("items.id", contains(terceira, segunda, primeira));
     }
 
     @Test
@@ -97,7 +108,7 @@ class UnidadeIndividualResourceTest {
     void detalheMostraAsSeriesEMantemAUnidadeReaproveitadaNaTroca() {
         long[] p = pedidoDeDroneEmSeparacao();
         String serie = "SN-%_" + Dados.sufixo();
-        long preservada = unidade(p[2], serie).statusCode(200).extract().jsonPath().getLong("id");
+        long preservada = cadastrarUnidade(p[2], serie).statusCode(200).extract().jsonPath().getLong("id");
         long removida = novaUnidade(p[2]);
         long nova = novaUnidade(p[2]);
 

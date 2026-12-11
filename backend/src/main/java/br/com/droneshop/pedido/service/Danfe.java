@@ -57,23 +57,6 @@ final class Danfe {
     private static final float ENTRELINHA_ITEM = 8;
     private static final int[] COLUNAS = { 22, 7, 9, 8, 9, 13, 13, 19 };
 
-    // Larguras alternadas de barras e espaços por símbolo Code 128 (ISO/IEC 15417).
-    private static final String[] PADROES_CODE_128 = {
-        "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213",
-        "221312", "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132",
-        "221231", "213212", "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211",
-        "212123", "212321", "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
-        "231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121", "313121", "211331",
-        "231131", "213113", "213311", "213131", "311123", "311321", "331121", "312113", "312311", "332111",
-        "314111", "221411", "431111", "111224", "111422", "121124", "121421", "141122", "141221", "112214",
-        "112412", "122114", "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
-        "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112", "421211", "212141",
-        "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141",
-        "114131", "311141", "411131", "211412", "211214", "211232", "2331112"
-    };
-    private static final int INICIO_C = 105;
-    private static final int FIM_CODE_128 = 106;
-
     private final PDFont normal = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
     private final PDFont negrito = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
     private final NumberFormat moeda = NumberFormat.getNumberInstance(PT_BR);
@@ -195,8 +178,8 @@ final class Danfe {
                 juntar(" - ", remetente.complemento().orElse(""), remetente.bairro().orElse("")), normal, 8);
         p.centralizar(MARGEM, y + 48, larguraEmitente,
                 juntar(" - ", juntar("/", remetente.cidade().orElse(""), remetente.uf().orElse("")),
-                        cep(remetente.cep().orElse(""))), normal, 8);
-        p.centralizar(MARGEM, y + 58, larguraEmitente, fone(remetente.telefone().orElse("")), normal, 8);
+                        FormatoContato.cep(remetente.cep().orElse(""))), normal, 8);
+        p.centralizar(MARGEM, y + 58, larguraEmitente, FormatoContato.fone(remetente.telefone().orElse("")), normal, 8);
 
         p.caixa(xDanfe, y, larguraDanfe, 70);
         p.centralizar(xDanfe, y + 11, larguraDanfe, "DANFE", negrito, 11);
@@ -240,10 +223,10 @@ final class Danfe {
                 campo("CNPJ / CPF", documento(pedido.documentoDestinatario())), campo("DATA DE EMISSÃO", data));
         y = p.linha(y, new int[] { 46, 24, 12, 18 },
                 campo("ENDEREÇO", juntar(", ", endereco.getLogradouro(), endereco.getNumero(), endereco.getComplemento())),
-                campo("BAIRRO / DISTRITO", endereco.getBairro()), campo("CEP", cep(endereco.getCep())),
+                campo("BAIRRO / DISTRITO", endereco.getBairro()), campo("CEP", FormatoContato.cep(endereco.getCep())),
                 campo("DATA DE ENTRADA / SAÍDA", data));
         y = p.linha(y, new int[] { 30, 18, 8, 26, 18 },
-                campo("MUNICÍPIO", endereco.getCidade()), campo("FONE / FAX", fone(endereco.getTelefone())),
+                campo("MUNICÍPIO", endereco.getCidade()), campo("FONE / FAX", FormatoContato.fone(endereco.getTelefone())),
                 campo("UF", endereco.getUf()), campo("INSCRIÇÃO ESTADUAL", "ISENTO"),
                 campo("HORA DE SAÍDA", HORA_SAIDA.format(emissao)));
 
@@ -371,14 +354,6 @@ final class Danfe {
             case 14 -> digitos.replaceFirst("([0-9]{2})([0-9]{3})([0-9]{3})([0-9]{4})([0-9]{2})", "$1.$2.$3/$4-$5");
             default -> texto(valor);
         };
-    }
-
-    private static String cep(String valor) {
-        return texto(valor).replaceFirst("^([0-9]{5})([0-9]{3})$", "$1-$2");
-    }
-
-    private static String fone(String valor) {
-        return texto(valor).replaceFirst("^([0-9]{2})([0-9]{4,5})([0-9]{4})$", "($1) $2-$3");
     }
 
     private static float medir(String valor, PDFont fonte, float tamanho) throws IOException {
@@ -517,35 +492,10 @@ final class Danfe {
         }
 
         void codigoBarras(float x, float y, float largura, String chave) throws IOException {
-            if (!chave.matches("[0-9]{44}")) {
-                return;
+            if (chave.matches("[0-9]{44}")) {
+                CodigoBarras128.desenharC(fluxo, x + 16, ALTURA - y - 21, largura - 32, 21, chave);
             }
-            int pares = chave.length() / 2;
-            int modulos = (pares + 2) * 11 + 13; // início, pares, verificador e fim
-            float modulo = (largura - 32) / (modulos + 20); // margem livre de dez módulos de cada lado
-            float inicio = x + (largura - modulos * modulo) / 2;
-            float posicao = simbolo(inicio, y, modulo, INICIO_C);
-            int soma = INICIO_C;
-            for (int i = 0; i < pares; i++) {
-                int par = Integer.parseInt(chave, 2 * i, 2 * i + 2, 10);
-                soma += (i + 1) * par;
-                posicao = simbolo(posicao, y, modulo, par);
-            }
-            posicao = simbolo(posicao, y, modulo, soma % 103);
-            simbolo(posicao, y, modulo, FIM_CODE_128);
-            fluxo.fill();
         }
 
-        private float simbolo(float x, float y, float modulo, int codigo) throws IOException {
-            String padrao = PADROES_CODE_128[codigo];
-            for (int i = 0; i < padrao.length(); i++) {
-                float largura = (padrao.charAt(i) - '0') * modulo;
-                if (i % 2 == 0) {
-                    retangulo(x, y, largura, 21);
-                }
-                x += largura;
-            }
-            return x;
-        }
     }
 }

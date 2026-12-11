@@ -12,6 +12,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
+import io.restassured.response.ValidatableResponse;
 
 /**
  * Massa de dados dos testes das issues, montada só pela API (nunca pelo banco).
@@ -517,6 +518,12 @@ public final class Fixtures {
                 .when().get("/pedidos").then().statusCode(200)
                 .extract().jsonPath().getList("items.id", Long.class);
         return ids.get(ids.size() - 1);
+    }
+
+    public static ValidatableResponse cadastrarUnidade(long idProduto, String serie) {
+        return given().contentType(ContentType.JSON)
+                .body(Map.of("idProduto", idProduto, "numeroSerie", serie, "registroAnac", ""))
+                .when().post("/unidades").then();
     }
 
     // ---------------------------------------------------------------- apoio

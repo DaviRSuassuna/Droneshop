@@ -87,6 +87,19 @@ describe('EstoqueService', () => {
     req.flush(vazia);
   });
 
+  it('busca as unidades disponíveis mais antigas do produto na quantidade pedida', () => {
+    service.listarUnidadesDisponiveisMaisAntigas(31, 3).subscribe();
+    const req = http.expectOne((r) => r.url === `${environment.apiUrl}/unidades`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys().sort()).toEqual(['idProduto', 'idStatus', 'ordem', 'pageSize']);
+    expect(req.request.params.get('idProduto')).toBe('31');
+    expect(req.request.params.get('idStatus')).toBe('1');
+    expect(req.request.params.get('ordem')).toBe('antigas');
+    expect(req.request.params.get('pageSize')).toBe('3');
+    expect(req.request.body).toBeNull();
+    req.flush(vazia);
+  });
+
   it('cadastra uma unidade com o produto e a série', () => {
     const corpo = { idProduto: 31, numeroSerie: 'SN-42' };
     service.criarUnidade(corpo).subscribe((unidade) => expect(unidade.id).toBe(8));
