@@ -14,7 +14,7 @@ import {
   SITUACAO_NOTA_FISCAL,
   STATUS_PEDIDO,
 } from '../../../core/models/pedido.model';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { NotaFiscalArquivoService } from '../../../core/services/nota-fiscal-arquivo.service';
@@ -56,6 +56,7 @@ const ETAPAS: { status: number; rotulo: string }[] = [
   styleUrl: './conta-pedidos.scss',
 })
 export class ContaPedidos implements OnInit {
+  private readonly avisos = inject(AvisoService);
   protected readonly sessao = inject(ContaSessao);
   private readonly pedidos = inject(ContaPedidoService);
   private readonly carrinhos = inject(CarrinhoService);
@@ -197,7 +198,7 @@ export class ContaPedidos implements OnInit {
       .subscribe({
         next: () =>
           this.mensagem.set({ texto: 'Devolução solicitada. Acompanhe pelo e-mail.', ok: true }),
-        error: (e: HttpErrorResponse) => this.mensagem.set({ texto: this.texto(e), ok: false }),
+        error: (e: HttpErrorResponse) => this.mostrarErro(e),
       });
   }
 
@@ -207,7 +208,7 @@ export class ContaPedidos implements OnInit {
       next: abrirArquivo,
       error: async (erro: HttpErrorResponse) => {
         const texto = await detalheErroArquivo(erro, 'Não foi possível baixar o arquivo da NF-e.');
-        this.mensagem.set({ texto, ok: false });
+        this.avisos.mostrarErro(erro, texto);
       },
     });
   }
@@ -257,7 +258,7 @@ export class ContaPedidos implements OnInit {
       )
       .subscribe({
         next: () => void this.router.navigateByUrl('/carrinho'),
-        error: (err: HttpErrorResponse) => this.mensagem.set({ texto: this.texto(err), ok: false }),
+        error: (e: HttpErrorResponse) => this.mostrarErro(e),
       });
   }
 
@@ -280,8 +281,8 @@ export class ContaPedidos implements OnInit {
     void navigator.clipboard?.writeText(codigo);
   }
 
-  private texto(e: HttpErrorResponse): string {
-    const p = e.error as ProblemDetail | null;
-    return p?.errors?.[0]?.message ?? p?.detail ?? 'Não foi possível concluir. Tente novamente.';
+  private mostrarErro(e: HttpErrorResponse): void {
+    this.avisos.mostrarErro(e, 'Não foi possível concluir. Tente novamente.',
+      (texto) => this.mensagem.set({ texto, ok: false }));
   }
 }

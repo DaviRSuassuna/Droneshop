@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ProblemDetail } from '../../core/models/problem.model';
+import { AvisoService } from '../../core/services/aviso.service';
 import { LeadEmpresaService } from '../../core/services/lead-empresa.service';
 import { LojaService } from '../../core/services/loja.service';
 import { Desenho } from '../../shared/components/desenho/desenho';
@@ -29,6 +30,7 @@ import { SorteioDirective } from '../../shared/directives/sorteio.directive';
   styleUrl: './empresas.scss',
 })
 export class Empresas {
+  private readonly avisos = inject(AvisoService);
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(LeadEmpresaService);
   private readonly loja = inject(LojaService);
@@ -62,7 +64,6 @@ export class Empresas {
   readonly enviando = signal(false);
   readonly sucesso = signal(false);
   readonly erros = signal<Record<string, string>>({});
-  readonly erroGeral = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     nomeContato: ['', [Validators.required, Validators.maxLength(120)]],
@@ -81,7 +82,6 @@ export class Empresas {
 
   enviar(): void {
     this.sucesso.set(false);
-    this.erroGeral.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       const e: Record<string, string> = {};
@@ -116,9 +116,11 @@ export class Empresas {
           this.enviando.set(false);
           const p = e.error as ProblemDetail | null;
           const porCampo: Record<string, string> = {};
-          for (const f of p?.errors ?? []) porCampo[f.field] = f.message;
+          for (const f of p?.errors ?? []) if (f.field) porCampo[f.field] = f.message;
           this.erros.set(porCampo);
-          if (!p?.errors?.length) this.erroGeral.set('Não foi possível enviar. Tente de novo.');
+          if (e.status === 0 || !Object.keys(porCampo).length) {
+            this.avisos.mostrarErro(e, 'Não foi possível enviar. Tente de novo.');
+          }
         },
       });
   }

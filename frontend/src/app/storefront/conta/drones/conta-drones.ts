@@ -1,10 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DroneDaConta } from '../../../core/models/compra.model';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ContaService } from '../../../core/services/conta.service';
 import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { ContaSessao } from '../conta-sessao';
@@ -18,6 +17,7 @@ import { ContaSessao } from '../conta-sessao';
   styleUrl: './conta-drones.scss',
 })
 export class ContaDrones implements OnInit {
+  private readonly avisos = inject(AvisoService);
   protected readonly sessao = inject(ContaSessao);
   private readonly conta = inject(ContaService);
 
@@ -38,14 +38,8 @@ export class ContaDrones implements OnInit {
   salvar(d: DroneDaConta): void {
     this.conta.registrarAnac(d.idUnidade, (this.registros[d.idUnidade] ?? '').trim()).subscribe({
       next: () => this.mensagem.set({ id: d.idUnidade, texto: 'Registro salvo.', ok: true }),
-      error: (e: HttpErrorResponse) => {
-        const p = e.error as ProblemDetail | null;
-        this.mensagem.set({
-          id: d.idUnidade,
-          texto: p?.errors?.[0]?.message ?? 'Não foi possível salvar.',
-          ok: false,
-        });
-      },
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível salvar.',
+        (texto) => this.mensagem.set({ id: d.idUnidade, texto, ok: false })),
     });
   }
 }

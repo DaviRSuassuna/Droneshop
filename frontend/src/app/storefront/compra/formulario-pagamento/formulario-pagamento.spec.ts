@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { ContaService } from '../../../core/services/conta.service';
@@ -122,7 +124,8 @@ describe('FormularioPagamento', () => {
       titular: { cpf: '00000000000', cep: '89223005', numeroEndereco: '277', telefone: '11900000000' },
     };
     expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(PEDIDO, dados);
-    expect(pagina.querySelector('[role="alert"]')?.textContent).toContain('Cartão sem saldo.');
+    expect(TestBed.inject(AvisoService).mensagem()).toBe('Cartão sem saldo.');
+    expect(TestBed.inject(AvisoService).tipo()).toBe('erro');
     expect(campo('#nome-cartao').value).toBe('Cliente Teste');
     expect(campo('#cpf-cartao').value).toBe('000.000.000-00');
     expect(aprovado).not.toHaveBeenCalled();
@@ -194,6 +197,7 @@ describe('FormularioPagamento', () => {
 
   it('exibe a imagem e o código Pix, mantém a consulta após falha temporária e emite a aprovação', async () => {
     montar(METODO_PAGAMENTO.PIX);
+    expect(campo('#documento-pagador').value).toBe('123.456.789-09');
     vi.useFakeTimers();
     pagarCheckout.mockReturnValue(of(PENDENTE));
     sincronizarPagamento
@@ -205,9 +209,11 @@ describe('FormularioPagamento', () => {
 
     await fixture.componentInstance.pagar(obterPedido);
     fixture.detectChanges();
-    expect(perfil).not.toHaveBeenCalled();
+    expect(perfil).toHaveBeenCalledTimes(1);
     expect(cartoes).not.toHaveBeenCalled();
-    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(PEDIDO, { metodo: 'PIX' });
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(PEDIDO, {
+      metodo: 'PIX', documentoPagador: PERFIL.documento,
+    });
     expect(fixture.componentInstance.aguardando()).toBe(true);
     expect(pagina.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,cGl4');
     expect(pagina.querySelector('textarea')?.value).toBe('pix-copia-e-cola');
@@ -224,6 +230,47 @@ describe('FormularioPagamento', () => {
     await vi.advanceTimersByTimeAsync(10000);
     expect(sincronizarPagamento).toHaveBeenCalledTimes(3);
     expect(aprovado).toHaveBeenCalledExactlyOnceWith(PEDIDO);
+  });
+
+  it('associa o erro 400 do documento Pix ao campo e envia a correção sem máscara', async () => {
+    montar(METODO_PAGAMENTO.PIX);
+    const mensagem = 'CPF ou CNPJ do pagador inválido (back)';
+    pagarCheckout
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+        status: 400,
+        error: { errors: [{ field: 'documentoPagador', message: mensagem }] },
+      })))
+      .mockReturnValueOnce(of(APROVADO));
+
+    await fixture.componentInstance.pagar(obterPedido);
+    fixture.detectChanges();
+    const documento = campo('#documento-pagador');
+    expect(documento.getAttribute('aria-invalid')).toBe('true');
+    expect(documento.nextElementSibling?.textContent).toBe(mensagem);
+    expect(documento.getAttribute('aria-describedby')).toBe(documento.nextElementSibling?.id);
+    expect(TestBed.inject(AvisoService).visivel()).toBe(false);
+
+    expect(preencher('#documento-pagador', '11222333000181').value).toBe('11.222.333/0001-81');
+    fixture.detectChanges();
+    expect(documento.getAttribute('aria-invalid')).toBeNull();
+    await fixture.componentInstance.pagar(obterPedido);
+    expect(pagarCheckout).toHaveBeenNthCalledWith(2, PEDIDO, {
+      metodo: 'PIX', documentoPagador: '11222333000181',
+    });
+  });
+
+  it('pede o documento Pix antes de abrir o pedido quando o perfil não tem documento', async () => {
+    perfil.mockReturnValue(of({ ...PERFIL, documento: null }));
+    montar(METODO_PAGAMENTO.PIX);
+    const obter = vi.fn(obterPedido);
+    expect(campo('#documento-pagador').value).toBe('');
+
+    await fixture.componentInstance.pagar(obter);
+    fixture.detectChanges();
+
+    expect(campo('#documento-pagador').nextElementSibling?.textContent)
+      .toBe('Informe o CPF ou CNPJ do pagador.');
+    expect(obter).not.toHaveBeenCalled();
   });
 
   it('simula o Pix em dev e encerra o acompanhamento ao receber a aprovação', async () => {
@@ -259,8 +306,8 @@ describe('FormularioPagamento', () => {
 
     await fixture.componentInstance.pagar(obterPedido);
     expect(pagarCheckout.mock.calls).toEqual([
-      [PEDIDO, { metodo: 'PIX' }],
-      [PEDIDO, { metodo: 'PIX' }],
+      [PEDIDO, { metodo: 'PIX', documentoPagador: PERFIL.documento }],
+      [PEDIDO, { metodo: 'PIX', documentoPagador: PERFIL.documento }],
     ]);
   });
 

@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { ItemListaDesejos } from '../../../core/models/compra.model';
 import { ProdutoLojaDetalhe } from '../../../core/models/loja.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { AnexoService } from '../../../core/services/anexo.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AvaliacaoService } from '../../../core/services/avaliacao.service';
@@ -140,7 +141,7 @@ describe('Produto: favoritos', () => {
     expect(remover).not.toHaveBeenCalled();
   });
 
-  it('mantém o coração desmarcado e exibe o erro da API no alerta existente', async () => {
+  it('mantém o coração desmarcado e envia o erro geral da API ao aviso', async () => {
     adicionar.mockReturnValue(
       throwError(() => new HttpErrorResponse({
         status: 400,
@@ -153,8 +154,9 @@ describe('Produto: favoritos', () => {
     botao.click();
     tela.detectChanges();
     expect(botao.getAttribute('aria-pressed')).toBe('false');
-    expect(tela.routeNativeElement!.querySelector('.formnote[role="alert"]')?.textContent).toBe(
-      'Produto indisponível.',
-    );
+    const aviso = TestBed.inject(AvisoService);
+    expect(aviso.mensagem()).toBe('Produto indisponível.');
+    expect(aviso.tipo()).toBe('erro');
+    expect(tela.routeNativeElement!.querySelector('.formnote[role="alert"]')).toBeNull();
   });
 });

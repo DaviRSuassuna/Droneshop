@@ -9,6 +9,7 @@ import {
   MODALIDADE_ENTREGA,
 } from '../../../core/models/compra.model';
 import { Pedido } from '../../../core/models/pedido.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
@@ -28,7 +29,7 @@ const FRETE: CotacaoFrete = {
 
 const ENDERECO = { id: 1, cep: '89223-005', numero: '277' };
 const PEDIDO = { id: 27, numero: '2026-0027', valorTotal: 483.55, parcelas: 1, enderecoEntrega: ENDERECO };
-const PIX = { metodo: 'PIX' };
+const PIX = { metodo: 'PIX', documentoPagador: '12345678909' };
 
 describe('Checkout', () => {
   let fixture: ComponentFixture<Checkout>;
@@ -44,7 +45,7 @@ describe('Checkout', () => {
         provideRouter([]),
         {
           provide: ClienteService,
-          useValue: { perfil: () => of({ tipoPessoa: { id: 1 }, documento: '00000000000', telefone: '11900000000' }) },
+          useValue: { perfil: () => of({ tipoPessoa: { id: 1 }, documento: PIX.documentoPagador, telefone: '11900000000' }) },
         },
         { provide: CarrinhoService, useValue: { reservar: () => of(null), esquecer } },
         { provide: CheckoutService, useValue: { confirmar: confirmarPedido } },
@@ -136,7 +137,9 @@ describe('Checkout', () => {
     botaoPagar().click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(pagina.querySelector('[role="alert"]')?.textContent).toContain('Tente novamente');
+      expect(TestBed.inject(AvisoService).mensagem()).toBe(
+        'Não foi possível concluir o pagamento. Tente novamente.',
+      );
     });
     expect(radios.every((radio) => radio.disabled)).toBe(true);
     expect(pagina.textContent).toContain('Forma de pagamento do pedido #2026-0027');
@@ -199,7 +202,7 @@ describe('Checkout', () => {
       expect.objectContaining({
         metodo: 'CARTAO_CREDITO',
         parcelas: 6,
-        titular: { cpf: '00000000000', cep: '89223005', numeroEndereco: '277', telefone: '11900000000' },
+        titular: { cpf: '12345678909', cep: '89223005', numeroEndereco: '277', telefone: '11900000000' },
       }),
     );
   });
@@ -210,9 +213,8 @@ describe('Checkout', () => {
     botao.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(pagina.querySelector('[role="alert"]')?.textContent).toContain(
-        'Não foi possível confirmar o pedido.',
-      );
+      expect(TestBed.inject(AvisoService).mensagem()).toBe('Não foi possível confirmar o pedido.');
+      expect(TestBed.inject(AvisoService).tipo()).toBe('erro');
       expect(botao.disabled).toBe(false);
     });
 

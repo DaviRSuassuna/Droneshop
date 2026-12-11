@@ -57,6 +57,7 @@ export interface PedidoListagem {
   dataCadastro: string;
   /** Método do pagamento vigente (#89); null sem pagamento. */
   metodoPagamento: StatusRef | null;
+  documentoPagador?: string | null;
   /** Nome e foto de cada item, para as miniaturas de "Meus pedidos". */
   itens?: { idProduto: number; nome: string; imagemPrincipal: string | null; quantidade: number }[];
 }
@@ -145,6 +146,7 @@ export interface Pedido {
   enderecoEntrega: EnderecoPedido | null;
   descontos: DescontoPedido[];
   metodoPagamento: StatusRef | null;
+  documentoPagador?: string | null;
   /** Parcelas sem juros no cartão; 1 nos outros métodos. */
   parcelas?: number | null;
   pagamentos: PagamentoPedido[];

@@ -224,6 +224,11 @@
               }}</span
               ><b>{{ p.cliente.nome }}</b>
             </div>
+            @if (p.documentoPagador; as documento) {
+              <p class="endereco">
+                CPF/CNPJ do pagador<br /><span class="mono">{{ formatarCpfOuCnpj(documento) }}</span>
+              </p>
+            }
           </div>
         </section>
         <section class="card">

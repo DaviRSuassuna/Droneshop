@@ -6,15 +6,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subscription, catchError, exhaustMap, firstValueFrom, timer } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { PerfilCliente, TIPO_PESSOA } from '../../../core/models/cliente.model';
+import { PerfilCliente } from '../../../core/models/cliente.model';
 import { CartaoSalvo, METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { PagamentoCheckoutRequest } from '../../../core/models/pagamento-checkout.model';
 import { EnderecoPedido } from '../../../core/models/pedido.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { ContaService } from '../../../core/services/conta.service';
-import { aplicarMascara, somenteDigitos } from '../../../core/utils/documentos';
+import { aplicarMascara, cnpjValido, formatarCpfOuCnpj, somenteDigitos } from '../../../core/utils/documentos';
 import { reais } from '../../../core/utils/moeda';
 import { opcoesParcelas, reaisInteiro } from '../../../core/utils/pagamento';
 import { InclinacaoCartaoDirective } from '../../../shared/directives/inclinacao-cartao.directive';
@@ -24,14 +25,6 @@ const BANDEIRAS: ReadonlyArray<{ prefixo: RegExp; nome: string }> = [
   { prefixo: /^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/, nome: 'Mastercard' },
   { prefixo: /^3[47]/, nome: 'American Express' },
 ];
-
-function mascaraCpf(valor: string): string {
-  return somenteDigitos(valor)
-    .slice(0, 11)
-    .replace(/^(\d{3})(\d)/, '$1.$2')
-    .replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2')
-    .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
-}
 
 interface PagamentoPendente {
   idPedido: number;
@@ -46,6 +39,7 @@ interface PagamentoPendente {
   styleUrl: './formulario-pagamento.scss',
 })
 export class FormularioPagamento {
+  private readonly avisos = inject(AvisoService);
   readonly idPedido = input<number | null>(null);
   readonly metodo = input.required<number>();
   readonly total = input.required<number>();
@@ -62,6 +56,7 @@ export class FormularioPagamento {
   private readonly aprovadoEmitido = signal(false);
   private readonly pendente = signal<PagamentoPendente | null>(null);
   private readonly cpfEditado = signal<string | null>(null);
+  private readonly documentoPagadorEditado = signal<string | null>(null);
 
   readonly enviando = signal(false);
   readonly aguardando = computed(() => this.pendente() !== null);
@@ -71,8 +66,9 @@ export class FormularioPagamento {
   protected readonly reais = reais;
   protected readonly permiteSimularPix = environment.simularPix;
   protected readonly erro = signal<string | null>(null);
+  protected readonly erroDocumentoPagador = signal<string | null>(null);
   protected readonly cartoes = signal<CartaoSalvo[] | null>(null);
-  protected readonly erroCartoes = signal(false);
+  protected readonly falhouPagamento = signal(false);
   protected readonly idCartaoSalvo = linkedSignal(() => this.cartoes()?.find((c) => c.padrao)?.id ?? null);
   protected readonly perfil = signal<PerfilCliente | null>(null);
   protected readonly carregandoPerfil = signal(false);
@@ -86,10 +82,13 @@ export class FormularioPagamento {
   protected readonly simulandoPix = signal(false);
   protected readonly avisoCopia = signal('');
   protected readonly telefonePerfil = computed(() => somenteDigitos(this.perfil()?.telefone));
+  protected readonly documentoPagador = computed(() =>
+    this.documentoPagadorEditado() ?? formatarCpfOuCnpj(this.perfil()?.documento ?? ''),
+  );
   protected readonly cpf = computed(() => {
-    const perfil = this.perfil();
+    const documento = somenteDigitos(this.perfil()?.documento);
     return this.cpfEditado() ??
-      (perfil?.tipoPessoa.id === TIPO_PESSOA.PF ? mascaraCpf(perfil.documento) : '');
+      (documento.length === 11 ? aplicarMascara(documento, 'cpf') : '');
   });
   protected readonly bandeira = computed(() =>
     BANDEIRAS.find(({ prefixo }) => prefixo.test(somenteDigitos(this.numero())))?.nome,
@@ -107,19 +106,23 @@ export class FormularioPagamento {
     effect(() => {
       const metodo = this.metodo();
       this.erro.set(null);
+      this.erroDocumentoPagador.set(null);
+      this.falhouPagamento.set(false);
       if (metodo === METODO_PAGAMENTO.CARTAO && !this.consultouCartoes) {
         this.consultouCartoes = true;
         this.conta.cartoes().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: (cartoes) => this.cartoes.set(cartoes),
-          error: () => {
-            this.erroCartoes.set(true);
+          error: (e) => {
             this.cartoes.set([]);
+            this.avisos.mostrarErro(e, 'Não foi possível carregar os cartões salvos.');
           },
         });
       }
     });
     effect(() => {
-      if (this.metodo() === METODO_PAGAMENTO.CARTAO && this.cartoes() !== null && this.idCartaoSalvo() === null) {
+      const metodo = this.metodo();
+      if (metodo === METODO_PAGAMENTO.PIX ||
+        (metodo === METODO_PAGAMENTO.CARTAO && this.cartoes() !== null && this.idCartaoSalvo() === null)) {
         untracked(() => this.carregarPerfil());
       }
     });
@@ -127,6 +130,7 @@ export class FormularioPagamento {
 
   protected escolherCartao(id: number | null): void {
     this.erro.set(null);
+    this.falhouPagamento.set(false);
     this.idCartaoSalvo.set(id);
     if (id !== null) this.limparCartao();
   }
@@ -137,10 +141,10 @@ export class FormularioPagamento {
     this.carregandoPerfil.set(true);
     this.clientes.perfil().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (perfil) => this.perfil.set(perfil),
-      error: () => {
+      error: (e) => {
         this.carregandoPerfil.set(false);
         if (this.metodo() === METODO_PAGAMENTO.CARTAO) {
-          this.erro.set('Não foi possível carregar os dados do titular.');
+          this.avisos.mostrarErro(e, 'Não foi possível carregar os dados do titular.');
         }
       },
       complete: () => this.carregandoPerfil.set(false),
@@ -163,8 +167,14 @@ export class FormularioPagamento {
   }
 
   protected formatarCpf(campo: HTMLInputElement): void {
-    campo.value = mascaraCpf(campo.value);
+    campo.value = aplicarMascara(campo.value, 'cpf');
     this.cpfEditado.set(campo.value);
+  }
+
+  protected formatarDocumentoPagador(campo: HTMLInputElement): void {
+    campo.value = formatarCpfOuCnpj(campo.value);
+    this.documentoPagadorEditado.set(campo.value);
+    this.erroDocumentoPagador.set(null);
   }
 
   protected formatarTelefone(campo: HTMLInputElement): void {
@@ -175,6 +185,8 @@ export class FormularioPagamento {
   async pagar(obterPedido: (parcelas: number | null) => Observable<number>): Promise<void> {
     if (this.ocupado() || this.destroyRef.destroyed) return;
     this.erro.set(null);
+    this.erroDocumentoPagador.set(null);
+    this.falhouPagamento.set(false);
     const dados = this.prepararPagamento();
     if (!dados) return;
 
@@ -205,11 +217,21 @@ export class FormularioPagamento {
         this.pendente.set({ idPedido: id, idGateway: idPagamentoGateway, pix });
         this.acompanhar(id, idPagamentoGateway);
       } else {
-        this.erro.set(detalheStatus || 'Pagamento não aprovado. Confira os dados e tente novamente.');
+        this.falhouPagamento.set(true);
+        this.avisos.mostrar(detalheStatus || 'Pagamento não aprovado. Confira os dados e tente novamente.', 'erro');
       }
     } catch (erro: unknown) {
       if (!this.destroyRef.destroyed) {
-        this.mostrarErro(erro, 'Não foi possível concluir o pagamento. Tente novamente.');
+        this.falhouPagamento.set(true);
+        const campo = dados.metodo === 'PIX' && erro instanceof HttpErrorResponse && erro.status === 400
+          ? (erro.error as ProblemDetail | null)?.errors?.find(({ field }) => field === 'documentoPagador')
+          : undefined;
+        if (campo) {
+          this.erroDocumentoPagador.set(campo.message);
+        } else {
+          this.avisos.mostrarErro(erro, 'Não foi possível concluir o pagamento. Tente novamente.',
+            (mensagem) => this.erro.set(mensagem));
+        }
       }
     } finally {
       this.enviando.set(false);
@@ -243,7 +265,8 @@ export class FormularioPagamento {
       }
     } catch (erro: unknown) {
       if (this.pendente() === pendente) {
-        this.mostrarErro(erro, 'Não foi possível simular o pagamento. Tente novamente.');
+        this.avisos.mostrarErro(erro, 'Não foi possível simular o pagamento. Tente novamente.',
+          (mensagem) => this.erro.set(mensagem));
       }
     } finally {
       this.simulandoPix.set(false);
@@ -251,7 +274,18 @@ export class FormularioPagamento {
   }
 
   private prepararPagamento(): PagamentoCheckoutRequest | null {
-    if (this.metodo() === METODO_PAGAMENTO.PIX) return { metodo: 'PIX' };
+    if (this.metodo() === METODO_PAGAMENTO.PIX) {
+      const documentoPagador = somenteDigitos(this.documentoPagador());
+      if (!documentoPagador) {
+        this.erroDocumentoPagador.set('Informe o CPF ou CNPJ do pagador.');
+        return null;
+      }
+      if (documentoPagador.length !== 11 && !cnpjValido(documentoPagador)) {
+        this.erroDocumentoPagador.set('Confira o CPF ou CNPJ do pagador.');
+        return null;
+      }
+      return { metodo: 'PIX', documentoPagador };
+    }
     if (this.metodo() !== METODO_PAGAMENTO.CARTAO || this.cartoes() === null) return null;
     const idCartaoSalvo = this.idCartaoSalvo();
     if (idCartaoSalvo !== null) {
@@ -310,7 +344,10 @@ export class FormularioPagamento {
     this.acompanhamento?.unsubscribe();
     this.pendente.set(null);
     if (status === 'APROVADO') this.emitirAprovacao(idPedido);
-    else this.erro.set('Pagamento não aprovado. Tente novamente.');
+    else {
+      this.falhouPagamento.set(true);
+      this.avisos.mostrar('Pagamento não aprovado. Tente novamente.', 'erro');
+    }
   }
 
   private limparCartao(): void {
@@ -323,10 +360,5 @@ export class FormularioPagamento {
     this.limparCartao();
     this.aprovadoEmitido.set(true);
     this.aprovado.emit(idPedido);
-  }
-
-  private mostrarErro(erro: unknown, mensagem: string): void {
-    const problema = erro instanceof HttpErrorResponse ? (erro.error as ProblemDetail | null) : null;
-    this.erro.set(problema?.errors?.[0]?.message ?? problema?.detail ?? mensagem);
   }
 }

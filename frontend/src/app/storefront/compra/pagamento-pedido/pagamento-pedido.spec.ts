@@ -5,6 +5,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { ContaService } from '../../../core/services/conta.service';
@@ -46,7 +47,7 @@ describe('PagamentoPedido', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    perfil.mockReturnValue(of({ tipoPessoa: { id: 1 }, documento: '00000000000', telefone: '11900000000' }));
+    perfil.mockReturnValue(of({ tipoPessoa: { id: 1 }, documento: '12345678909', telefone: '11900000000' }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -110,8 +111,8 @@ describe('PagamentoPedido', () => {
     await vi.waitFor(() =>
       expect(navegar).toHaveBeenCalledExactlyOnceWith(['/pedido-confirmado', 42]),
     );
-    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(42, { metodo: 'PIX' });
-    expect(perfil).not.toHaveBeenCalled();
+    expect(pagarCheckout).toHaveBeenCalledExactlyOnceWith(42, { metodo: 'PIX', documentoPagador: '12345678909' });
+    expect(perfil).toHaveBeenCalledTimes(1);
     expect(buscar).toHaveBeenCalledExactlyOnceWith(42);
   });
 
@@ -143,7 +144,8 @@ describe('PagamentoPedido', () => {
     buscar.mockReturnValue(throwError(() => new Error('Falha na consulta')));
     const pagina = abrir();
 
-    expect(pagina.textContent).toContain('Não foi possível carregar o pagamento do pedido');
+    expect(TestBed.inject(AvisoService).mensagem()).toBe('Não foi possível carregar o pagamento do pedido.');
+    expect(TestBed.inject(AvisoService).tipo()).toBe('erro');
     expect(pagina.querySelector('a')?.getAttribute('href')).toBe('/conta/pedidos');
     expect(pagina.querySelector('app-formulario-pagamento')).toBeNull();
   });

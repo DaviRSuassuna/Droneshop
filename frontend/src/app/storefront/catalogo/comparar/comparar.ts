@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, effect, inject, input, signal, viewChi
 import { RouterLink } from '@angular/router';
 import { Comparacao, ComparacaoSpec } from '../../../core/models/comparacao.model';
 import { ProdutoLojaItem } from '../../../core/models/loja.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { LojaService } from '../../../core/services/loja.service';
 import { PrecoPipe } from '../preco.pipe';
 
@@ -17,6 +18,7 @@ const MAXIMO = 4;
   templateUrl: './comparar.html',
 })
 export class Comparar {
+  private readonly avisos = inject(AvisoService);
   private readonly loja = inject(LojaService);
 
   readonly idProduto = input.required<number>();
@@ -49,7 +51,8 @@ export class Comparar {
           this.comparacao.set(c);
           this.erro.set(null);
         },
-        error: () => this.erro.set('Não foi possível montar a comparação.'),
+        error: (e) => this.avisos.mostrarErro(e, 'Não foi possível montar a comparação.',
+          (mensagem) => this.erro.set(mensagem)),
       });
     });
   }

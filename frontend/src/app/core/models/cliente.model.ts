@@ -9,8 +9,8 @@ export interface ContaDTO {
   nome: string;
   email: string;
   senha: string;
-  idTipoPessoa: number;
-  documento: string;
+  idTipoPessoa?: number;
+  documento?: string;
   telefone: string;
   /** Termos e política na versão vigente de GET /loja/termos (#46). */
   consentimentos?: { tipo: string; versao: string }[];
@@ -22,7 +22,7 @@ export interface Cliente {
   nome: string;
   email: string;
   tipoPessoa: StatusRef;
-  documento: string;
+  documento: string | null;
   telefone: string | null;
 }
 
@@ -31,7 +31,7 @@ export interface PerfilCliente {
   nome: string;
   email: string;
   tipoPessoa: StatusRef;
-  documento: string;
+  documento: string | null;
   telefone: string | null;
   /** AAAA-MM-DD. */
   dataNascimento?: string | null;

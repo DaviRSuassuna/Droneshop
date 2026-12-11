@@ -66,8 +66,8 @@ describe('ContaPedidoService', () => {
     req.flush(resposta);
   });
 
-  it('envia o Pix sem dados de cartão e devolve o QR Code', () => {
-    const dto: PagamentoCheckoutRequest = { metodo: 'PIX' };
+  it('envia o documento do pagador no Pix e devolve o QR Code', () => {
+    const dto: PagamentoCheckoutRequest = { metodo: 'PIX', documentoPagador: '12345678909' };
     const resposta: PagamentoCheckoutResponse = {
       status: { id: 1, nome: 'PENDENTE' },
       idPagamentoGateway: 'pay_teste',

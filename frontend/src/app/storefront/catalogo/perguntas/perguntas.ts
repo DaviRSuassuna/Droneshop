@@ -1,8 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Pergunta, PerguntaService } from '../../../core/services/pergunta.service';
 
@@ -13,6 +12,7 @@ import { Pergunta, PerguntaService } from '../../../core/services/pergunta.servi
   templateUrl: './perguntas.html',
 })
 export class Perguntas {
+  private readonly avisos = inject(AvisoService);
   private readonly service = inject(PerguntaService);
   private readonly auth = inject(AuthService);
 
@@ -54,10 +54,8 @@ export class Perguntas {
         this.texto.reset('');
         this.aviso.set('Pergunta enviada. Ela aparece aqui depois da moderação.');
       },
-      error: (e: HttpErrorResponse) => {
-        const p = e.error as ProblemDetail | null;
-        this.aviso.set(p?.errors?.[0]?.message ?? 'Não foi possível enviar a pergunta.');
-      },
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível enviar a pergunta.',
+        (mensagem) => this.aviso.set(mensagem)),
     });
   }
 
@@ -69,7 +67,8 @@ export class Perguntas {
         this.respondendo.set(null);
         this.carregar(this.slug());
       },
-      error: () => this.aviso.set('Não foi possível enviar a resposta.'),
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível enviar a resposta.',
+        (mensagem) => this.aviso.set(mensagem)),
     });
   }
 }

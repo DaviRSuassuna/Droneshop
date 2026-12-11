@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { Pedido } from '../../../core/models/pedido.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { reais } from '../../../core/utils/moeda';
 import { CepPipe } from '../../../shared/pipes/cep.pipe';
@@ -15,11 +16,11 @@ import { CepPipe } from '../../../shared/pipes/cep.pipe';
   styleUrl: './confirmacao.scss',
 })
 export class Confirmacao implements OnInit {
+  private readonly avisos = inject(AvisoService);
   private readonly pedidos = inject(ContaPedidoService);
   private readonly rota = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   readonly pedido = signal<Pedido | null>(null);
-  readonly pedidoIndisponivel = signal(false);
   private readonly pagamento = computed(() => this.pedido()?.pagamentos.find((p) => p.vigente));
   protected readonly reais = reais;
 
@@ -55,7 +56,7 @@ export class Confirmacao implements OnInit {
     const id = Number(this.rota.snapshot.paramMap.get('id'));
     this.pedidos.buscar(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (pedido) => this.pedido.set(pedido),
-      error: () => this.pedidoIndisponivel.set(true),
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível carregar o pedido.'),
     });
   }
 

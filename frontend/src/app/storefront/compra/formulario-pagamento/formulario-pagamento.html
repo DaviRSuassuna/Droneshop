@@ -2,8 +2,6 @@
   @if (metodo() === METODO.CARTAO) {
     @if (cartoes() === null) {
       <p class="formnote" role="status">Carregando cartões salvos…</p>
-    } @else if (erroCartoes()) {
-      <p class="formnote" role="status">Não foi possível carregar os cartões salvos.</p>
     }
     @if (cartoes()?.length) {
       <fieldset class="pgbox escolha-cartao" [disabled]="enviando()">
@@ -101,17 +99,28 @@
       <b>Total no Pix: {{ reais(total()) }}</b>
       <p class="formnote">O QR Code aparece depois de confirmar. Aprovação na hora.</p>
     </div>
+    <div class="f pgbox">
+      <label for="documento-pagador">CPF ou CNPJ do pagador <span class="req">*</span></label>
+      <input #documentoPix id="documento-pagador" inputmode="numeric" required
+        [value]="documentoPagador()" [disabled]="enviando()"
+        [attr.aria-invalid]="erroDocumentoPagador() ? 'true' : null"
+        [attr.aria-describedby]="erroDocumentoPagador() ? 'erro-documento-pagador' : null"
+        (input)="formatarDocumentoPagador(documentoPix)" />
+      @if (erroDocumentoPagador(); as mensagem) {
+        <span id="erro-documento-pagador" class="erro" role="alert">{{ mensagem }}</span>
+      }
+    </div>
   }
 }
 
 @if (erro(); as mensagem) {
   <p class="erro" role="alert">{{ mensagem }}</p>
-  @if (idPedido() !== null && !aguardando()) {
-    <p class="formnote">
-      Seu pedido ficou em <a class="tlink" routerLink="/conta/pedidos">Meus pedidos</a>. Você pode
-      pagar depois em até 3 dias.
-    </p>
-  }
+}
+@if ((erro() || falhouPagamento()) && idPedido() !== null && !aguardando()) {
+  <p class="formnote">
+    Seu pedido ficou em <a class="tlink" routerLink="/conta/pedidos">Meus pedidos</a>. Você pode
+    pagar depois em até 3 dias.
+  </p>
 }
 
 @if (aguardando()) {

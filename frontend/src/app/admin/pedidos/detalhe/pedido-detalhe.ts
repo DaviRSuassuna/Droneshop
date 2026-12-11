@@ -20,6 +20,7 @@ import {
   podeMudarStatus,
 } from '../../../core/models/pedido.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
+import { formatarCpfOuCnpj } from '../../../core/utils/documentos';
 import { abrirArquivo, baixarArquivo, detalheErroArquivo } from '../../../shared/arquivo';
 import { CepPipe } from '../../../shared/pipes/cep.pipe';
 
@@ -46,6 +47,7 @@ export class PedidoDetalhe implements OnInit {
   private readonly arquivoNota = inject(NotaFiscalArquivoService);
 
   protected readonly situacaoNota = SITUACAO_NOTA_FISCAL;
+  protected readonly formatarCpfOuCnpj = formatarCpfOuCnpj;
   readonly carregando = signal(true);
   readonly erro = signal<string | null>(null);
   readonly pedido = signal<Pedido | null>(null);

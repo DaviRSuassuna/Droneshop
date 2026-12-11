@@ -3,7 +3,7 @@ import { Component, ElementRef, computed, effect, inject, input, signal, viewChi
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable, concatMap, from, of, toArray } from 'rxjs';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { AnexoService } from '../../../core/services/anexo.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AvaliacaoService, AvaliacoesProduto } from '../../../core/services/avaliacao.service';
@@ -18,6 +18,7 @@ const VAZIO: AvaliacoesProduto = { media: null, quantidade: 0, itens: [] };
   styleUrl: './avaliacoes.scss',
 })
 export class Avaliacoes {
+  private readonly avisos = inject(AvisoService);
   private readonly service = inject(AvaliacaoService);
   private readonly anexos = inject(AnexoService);
   private readonly auth = inject(AuthService);
@@ -149,12 +150,10 @@ export class Avaliacoes {
         },
         error: (e: HttpErrorResponse) => {
           this.enviando.set(false);
-          const p = e.error as ProblemDetail | null;
-          this.aviso.set(
-            e.status === 409
-              ? 'Você já avaliou este produto.'
-              : (p?.errors?.[0]?.message ?? 'Não foi possível enviar a avaliação.'),
-          );
+          const padrao = e.status === 409
+            ? 'Você já avaliou este produto.'
+            : 'Não foi possível enviar a avaliação.';
+          this.avisos.mostrarErro(e, padrao, (mensagem) => this.aviso.set(mensagem));
         },
       });
   }

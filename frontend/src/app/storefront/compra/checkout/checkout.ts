@@ -10,7 +10,7 @@ import {
   MODALIDADE_ENTREGA,
 } from '../../../core/models/compra.model';
 import { Pedido } from '../../../core/models/pedido.model';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
@@ -33,6 +33,7 @@ const NOME_MODALIDADE: Record<number, string> = {
   styleUrl: './checkout.scss',
 })
 export class Checkout implements OnInit {
+  private readonly avisos = inject(AvisoService);
   private readonly carrinhos = inject(CarrinhoService);
   private readonly checkout = inject(CheckoutService);
   private readonly enderecosService = inject(EnderecoClienteService);
@@ -76,21 +77,28 @@ export class Checkout implements OnInit {
     this.carrinhos.reservar().subscribe({
       next: (c) => this.carrinho.set(c),
       error: (e: HttpErrorResponse) =>
-        this.erro.set(this.texto(e, 'Não foi possível reservar os itens.')),
+        this.avisos.mostrarErro(e, 'Não foi possível reservar os itens.', (mensagem) => this.erro.set(mensagem)),
     });
-    this.enderecosService.listar().subscribe((lista) => {
-      this.enderecos.set(lista);
-      const principal = lista.find((e) => e.principal) ?? lista[0];
-      if (principal) this.escolherEndereco(principal);
+    this.enderecosService.listar().subscribe({
+      next: (lista) => {
+        this.enderecos.set(lista);
+        const principal = lista.find((e) => e.principal) ?? lista[0];
+        if (principal) this.escolherEndereco(principal);
+      },
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível carregar os endereços.'),
     });
   }
 
   escolherEndereco(e: EnderecoCliente): void {
     this.idEndereco.set(e.id);
-    this.checkout.cotar(e.cep).subscribe((cot) => {
-      this.cotacoes.set(cot);
-      const padrao = cot.find((c) => c.modalidade.id === MODALIDADE_ENTREGA.PADRAO) ?? cot[0];
-      this.modalidade.set(padrao?.modalidade.id ?? null);
+    this.checkout.cotar(e.cep).subscribe({
+      next: (cot) => {
+        this.cotacoes.set(cot);
+        const padrao = cot.find((c) => c.modalidade.id === MODALIDADE_ENTREGA.PADRAO) ?? cot[0];
+        this.modalidade.set(padrao?.modalidade.id ?? null);
+      },
+      error: (erro) => this.avisos.mostrarErro(erro, 'Não foi possível cotar o frete.',
+        (mensagem) => this.erro.set(mensagem)),
     });
   }
 
@@ -138,7 +146,7 @@ export class Checkout implements OnInit {
       }),
       map((pedido) => pedido.id),
       catchError((e: HttpErrorResponse) => {
-        this.erro.set(this.texto(e, 'Não foi possível confirmar o pedido.'));
+        this.avisos.mostrarErro(e, 'Não foi possível confirmar o pedido.', (mensagem) => this.erro.set(mensagem));
         return EMPTY;
       }),
     );
@@ -146,10 +154,5 @@ export class Checkout implements OnInit {
 
   protected irParaConfirmacao(idPedido: number): void {
     void this.router.navigate(['/pedido-confirmado', idPedido]);
-  }
-
-  private texto(e: HttpErrorResponse, padrao: string): string {
-    const p = e.error as ProblemDetail | null;
-    return p?.errors?.[0]?.message ?? p?.detail ?? padrao;
   }
 }

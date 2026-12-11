@@ -163,8 +163,6 @@
           </button>
           @if (sucesso()) {
             <span class="formnote check" role="status">Recebemos o seu pedido. Um consultor responde em até 1 dia útil.</span>
-          } @else if (erroGeral(); as e) {
-            <span class="formnote check" role="alert">{{ e }}</span>
           } @else {
             <span class="formnote check">Resposta em até 1 dia útil.</span>
           }

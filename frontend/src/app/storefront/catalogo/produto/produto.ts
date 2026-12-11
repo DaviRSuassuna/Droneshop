@@ -10,12 +10,12 @@ import {
   ProdutoLojaItem,
   ProdutoLojaResumo,
 } from '../../../core/models/loja.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { LojaService } from '../../../core/services/loja.service';
 import { Comparar } from '../comparar/comparar';
 import { AuthService } from '../../../core/services/auth.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { ListaDesejosService } from '../../../core/services/lista-desejos.service';
-import { ProblemDetail } from '../../../core/models/problem.model';
 import { Pcard } from '../pcard/pcard';
 import { Perguntas } from '../perguntas/perguntas';
 import { Avaliacoes } from '../avaliacoes/avaliacoes';
@@ -40,6 +40,7 @@ const sim = (v: boolean | null | undefined, texto: string) => (v ? texto : null)
   templateUrl: './produto.html',
 })
 export class Produto {
+  private readonly avisos = inject(AvisoService);
   /** "12× R$ 1.041 sem juros · R$ 11.874 no Pix" abaixo do preço (protótipo, #pinst). */
   readonly condicoes = textoCondicoes;
 
@@ -179,8 +180,9 @@ export class Produto {
             .pipe(catchError(() => of([])))
             .subscribe((c) => this.compativeis.set(c));
           return this.loja.buscarProduto(slug).pipe(
-            catchError(() => {
-              this.naoEncontrado.set(true);
+            catchError((e: HttpErrorResponse) => {
+              this.naoEncontrado.set(e.status === 404);
+              if (e.status !== 404) this.avisos.mostrarErro(e, 'Não foi possível carregar o produto.');
               return of(null);
             }),
           );
@@ -230,13 +232,9 @@ export class Produto {
           this.idsFavoritos.set(atualizados);
         },
         error: (e: HttpErrorResponse) => {
-          const problema = e.error as ProblemDetail | null;
-          this.erroFavoritos.set(
-            problema?.errors?.[0]?.message ??
-              problema?.detail ??
-              (remover
-                ? 'Não foi possível remover dos favoritos.'
-                : 'Não foi possível salvar nos favoritos.'),
+          this.avisos.mostrarErro(e,
+            (remover ? 'Não foi possível remover dos favoritos.' : 'Não foi possível salvar nos favoritos.'),
+            (mensagem) => this.erroFavoritos.set(mensagem),
           );
         },
       });
@@ -253,7 +251,7 @@ export class Produto {
       )
       .subscribe({
         next: (itens) => this.idsFavoritos.set(new Set(itens.map((item) => item.produto.id))),
-        error: () => this.erroFavoritos.set('Não foi possível carregar os favoritos.'),
+        error: (e) => this.avisos.mostrarErro(e, 'Não foi possível carregar os favoritos.'),
       });
   }
 
@@ -282,10 +280,8 @@ export class Produto {
       next: () => void this.router.navigate(['/carrinho']),
       error: (e: HttpErrorResponse) => {
         this.adicionando.set(false);
-        const p = e.error as ProblemDetail | null;
-        this.erroCarrinho.set(
-          p?.errors?.[0]?.message ?? p?.detail ?? 'Não foi possível adicionar ao carrinho.',
-        );
+        this.avisos.mostrarErro(e, 'Não foi possível adicionar ao carrinho.',
+          (mensagem) => this.erroCarrinho.set(mensagem));
       },
     });
   }
