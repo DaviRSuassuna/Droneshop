@@ -8,12 +8,17 @@ export function somenteDigitos(valor: string | null | undefined): string {
   return (valor ?? '').replace(/\D/g, '');
 }
 
-export type TipoMascara = 'cnpj' | 'cep' | 'telefone' | 'data';
+export type TipoMascara = 'cpf' | 'cnpj' | 'cep' | 'telefone' | 'data';
 
 /** Formata enquanto o usuário digita (aceita valor parcial). */
 export function aplicarMascara(valor: string, tipo: TipoMascara): string {
   const d = somenteDigitos(valor);
   switch (tipo) {
+    case 'cpf':
+      return d.slice(0, 11)
+        .replace(/^(\d{3})(\d)/, '$1.$2')
+        .replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2')
+        .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
     case 'cnpj': {
       const n = d.slice(0, 14);
       return n
@@ -43,6 +48,11 @@ export function aplicarMascara(valor: string, tipo: TipoMascara): string {
         : `(${ddd}) ${resto}`;
     }
   }
+}
+
+export function formatarCpfOuCnpj(valor: string): string {
+  const digitos = somenteDigitos(valor);
+  return aplicarMascara(digitos, digitos.length > 11 ? 'cnpj' : 'cpf');
 }
 
 /** Valida os dígitos verificadores do CNPJ (mesma regra do @CNPJ do back). */

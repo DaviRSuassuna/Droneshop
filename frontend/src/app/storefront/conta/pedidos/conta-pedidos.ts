@@ -11,14 +11,15 @@ import {
   Pedido,
   PedidoListagem,
   Rastreio,
+  SITUACAO_NOTA_FISCAL,
   STATUS_PEDIDO,
 } from '../../../core/models/pedido.model';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
+import { NotaFiscalArquivoService } from '../../../core/services/nota-fiscal-arquivo.service';
 import { reais } from '../../../core/utils/moeda';
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
-import { ContaSessao } from '../conta-sessao';
+import { abrirArquivo, detalheErroArquivo } from '../../../shared/arquivo';
 
 /** Classe do selo de status, como no protótipo (st ok / info / warn). */
 function tom(id: number): string {
@@ -47,20 +48,21 @@ const ETAPAS: { status: number; rotulo: string }[] = [
  */
 @Component({
   selector: 'app-conta-pedidos',
-  imports: [AccountMenu, RouterLink, DatePipe],
-  providers: [ContaSessao],
+  imports: [RouterLink, DatePipe],
   templateUrl: './conta-pedidos.html',
   styleUrl: './conta-pedidos.scss',
 })
 export class ContaPedidos implements OnInit {
-  protected readonly sessao = inject(ContaSessao);
+  private readonly avisos = inject(AvisoService);
   private readonly pedidos = inject(ContaPedidoService);
   private readonly carrinhos = inject(CarrinhoService);
   private readonly router = inject(Router);
+  private readonly arquivoNota = inject(NotaFiscalArquivoService);
 
   protected readonly reais = reais;
   protected readonly tom = tom;
   protected readonly exibicao = EXIBICAO_STATUS_PEDIDO;
+  protected readonly situacaoNota = SITUACAO_NOTA_FISCAL;
 
   readonly lista = signal<PedidoListagem[]>([]);
   readonly total = signal(0);
@@ -150,7 +152,6 @@ export class ContaPedidos implements OnInit {
   readonly entregue = computed(() => this.atual()?.status.id === STATUS_PEDIDO.ENTREGUE);
 
   ngOnInit(): void {
-    this.sessao.carregar();
     this.pedidos.listar(0, 50).subscribe((pg) => {
       this.lista.set(pg.items);
       this.total.set(pg.totalItems);
@@ -158,13 +159,25 @@ export class ContaPedidos implements OnInit {
     });
   }
 
-  abrir(id: number): void {
+  abrir(id: number, baixarDanfe = false): void {
     this.mensagem.set(null);
     this.historico.set([]);
+    this.notas.set([]);
     this.pedidos.historico(id).subscribe({ next: (h) => this.historico.set(h), error: () => this.historico.set([]) });
     this.pedidos.buscar(id).subscribe((p) => this.atual.set(p));
     this.pedidos.rastreio(id).subscribe((r) => this.rastreio.set(r));
-    this.pedidos.notas(id).subscribe((n) => this.notas.set(n));
+    this.pedidos.notas(id).subscribe((notas) => {
+      const visiveis = notas.filter((nota) => nota.situacao.id !== SITUACAO_NOTA_FISCAL.REJEITADA);
+      this.notas.set(visiveis);
+      if (!baixarDanfe) return;
+      const autorizada = visiveis.find(
+        (nota) => nota.situacao.id === SITUACAO_NOTA_FISCAL.AUTORIZADA,
+      );
+      if (autorizada) this.baixar(autorizada.danfeUrl);
+      else if (visiveis.length === 0) {
+        this.mensagem.set({ texto: 'A nota fiscal sai quando o pedido é faturado.', ok: false });
+      }
+    });
   }
 
   devolver(): void {
@@ -180,15 +193,18 @@ export class ContaPedidos implements OnInit {
       .subscribe({
         next: () =>
           this.mensagem.set({ texto: 'Devolução solicitada. Acompanhe pelo e-mail.', ok: true }),
-        error: (e: HttpErrorResponse) => this.mensagem.set({ texto: this.texto(e), ok: false }),
+        error: (e: HttpErrorResponse) => this.mostrarErro(e),
       });
   }
 
   baixar(caminho: string): void {
-    this.pedidos.arquivo(caminho).subscribe((blob) => {
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank', 'noopener');
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    this.mensagem.set(null);
+    this.arquivoNota.arquivo(caminho).subscribe({
+      next: abrirArquivo,
+      error: async (erro: HttpErrorResponse) => {
+        const texto = await detalheErroArquivo(erro, 'Não foi possível baixar o arquivo da NF-e.');
+        this.avisos.mostrarErro(erro, texto);
+      },
     });
   }
 
@@ -213,14 +229,9 @@ export class ContaPedidos implements OnInit {
     return o.status.id === STATUS_PEDIDO.CANCELADO || o.status.id === STATUS_PEDIDO.DEVOLVIDO;
   }
 
-  /** Abre o pedido e baixa a DANFE da primeira nota, se houver. */
   notaFiscal(e: Event, id: number): void {
     e.preventDefault();
-    this.abrir(id);
-    this.pedidos.notas(id).subscribe((n) => {
-      if (n[0]) this.baixar(n[0].danfeUrl);
-      else this.mensagem.set({ texto: 'A nota fiscal sai quando o pedido é faturado.', ok: false });
-    });
+    this.abrir(id, true);
   }
 
   rastrear(e: Event, id: number): void {
@@ -242,7 +253,7 @@ export class ContaPedidos implements OnInit {
       )
       .subscribe({
         next: () => void this.router.navigateByUrl('/carrinho'),
-        error: (err: HttpErrorResponse) => this.mensagem.set({ texto: this.texto(err), ok: false }),
+        error: (e: HttpErrorResponse) => this.mostrarErro(e),
       });
   }
 
@@ -265,8 +276,8 @@ export class ContaPedidos implements OnInit {
     void navigator.clipboard?.writeText(codigo);
   }
 
-  private texto(e: HttpErrorResponse): string {
-    const p = e.error as ProblemDetail | null;
-    return p?.errors?.[0]?.message ?? p?.detail ?? 'Não foi possível concluir. Tente novamente.';
+  private mostrarErro(e: HttpErrorResponse): void {
+    this.avisos.mostrarErro(e, 'Não foi possível concluir. Tente novamente.',
+      (texto) => this.mensagem.set({ texto, ok: false }));
   }
 }

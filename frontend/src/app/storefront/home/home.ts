@@ -89,6 +89,7 @@ export class Home {
   readonly usos: {
     desenho: TipoDesenho;
     titulo: string;
+    subcategoria: string;
     texto: string;
     aPartirDe: string | null;
     modelos: string;
@@ -96,6 +97,7 @@ export class Home {
     {
       desenho: 'film',
       titulo: 'Filmagem e viagem',
+      subcategoria: 'compactos-e-fpv',
       texto: 'Gimbal de 3 eixos e voos automáticos para filmar sem esforço.',
       aPartirDe: 'R$ 4.290',
       modelos: '31 modelos',
@@ -103,6 +105,7 @@ export class Home {
     {
       desenho: 'insp',
       titulo: 'Inspeção',
+      subcategoria: 'mapeamento-e-inspecao',
       texto: 'Térmica e zoom para achar o defeito antes de subir na torre.',
       aPartirDe: 'R$ 18.900',
       modelos: '12 modelos',
@@ -110,6 +113,7 @@ export class Home {
     {
       desenho: 'map',
       titulo: 'Mapeamento',
+      subcategoria: 'mapeamento-e-inspecao',
       texto: 'Rotas automáticas com RTK para ortomosaico e topografia.',
       aPartirDe: 'R$ 21.500',
       modelos: '9 modelos',
@@ -117,6 +121,7 @@ export class Home {
     {
       desenho: 'agro',
       titulo: 'Agricultura',
+      subcategoria: 'mapeamento-e-inspecao',
       texto: 'Pulverização e mapa de vigor por talhão, com suporte no campo.',
       aPartirDe: null,
       modelos: '7 modelos',

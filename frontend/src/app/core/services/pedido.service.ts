@@ -7,6 +7,7 @@ import {
   FiltroPedidos,
   HistoricoStatusPedido,
   IndicadoresPedidos,
+  NotaFiscal,
   Pedido,
   PedidoListagem,
   ResumoStatusPedido,
@@ -65,6 +66,35 @@ export class PedidoService {
 
   buscarPorId(id: number): Observable<Pedido> {
     return this.http.get<Pedido>(`${this.baseUrl}/${id}`);
+  }
+
+  vincularUnidades(idPedido: number, idItem: number, idsUnidades: number[]): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/${idPedido}/itens/${idItem}/unidades`, {
+      idsUnidades,
+    });
+  }
+
+  notasFiscais(id: number): Observable<NotaFiscal[]> {
+    return this.http.get<NotaFiscal[]>(`${this.baseUrl}/${id}/nota-fiscal`);
+  }
+
+  emitirNotaFiscal(id: number): Observable<NotaFiscal> {
+    return this.http.post<NotaFiscal>(`${this.baseUrl}/${id}/nota-fiscal`, null);
+  }
+
+  simularRastreio(idPedido: number): Observable<{ processados: number }> {
+    return this.http.post<{ processados: number }>(
+      `${environment.apiUrl}/admin/rotinas/simular-rastreio`,
+      null,
+      { params: { idPedido } },
+    );
+  }
+
+  consultarNfe(): Observable<{ processados: number }> {
+    return this.http.post<{ processados: number }>(
+      `${environment.apiUrl}/admin/rotinas/consultar-nfe`,
+      null,
+    );
   }
 
   /** 204; 409 quando a transição não é permitida a partir do status atual (D30). */

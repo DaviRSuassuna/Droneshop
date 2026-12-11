@@ -1,8 +1,13 @@
 package br.com.droneshop.pedido.mapper;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
+import br.com.droneshop.catalogo.model.Drone;
 import br.com.droneshop.catalogo.model.Produto;
+import br.com.droneshop.estoque.model.UnidadeIndividual;
 import br.com.droneshop.identidade.model.PerfilCliente;
 import br.com.droneshop.identidade.model.Usuario;
 import br.com.droneshop.model.OrigemRegistro;
@@ -42,10 +47,19 @@ public final class PedidoResponseMapper {
                         .findFirst().orElse(null),
                 p.getItens().stream().map(i -> new PedidoListagemResponseDTO.ItemResumo(i.getProduto().getId(),
                         i.getProduto().getNome(),
-                        i.getProduto().getImagemPrincipal(), i.getQuantidade())).toList());
+                        i.getProduto().getImagemPrincipal(), i.getQuantidade())).toList(),
+                p.getDocumentoPagador());
     }
 
     public static PedidoResponseDTO toResponse(Pedido p) {
+        return toResponse(p, null);
+    }
+
+    public static PedidoResponseDTO toResponseAdmin(Pedido p, List<UnidadeIndividual> unidades) {
+        return toResponse(p, unidades.stream().collect(Collectors.groupingBy(u -> u.getItemPedido().getId())));
+    }
+
+    private static PedidoResponseDTO toResponse(Pedido p, Map<Long, List<UnidadeIndividual>> unidadesPorItem) {
         return new PedidoResponseDTO(
                 p.getId(),
                 numero(p.getId()),
@@ -55,14 +69,16 @@ public final class PedidoResponseMapper {
                 p.getValorTotal(),
                 p.getValorFrete(),
                 p.getValorDesconto(),
-                p.getItens().stream().map(PedidoResponseMapper::item).toList(),
+                p.getItens().stream().map(i -> item(i,
+                        unidadesPorItem == null ? null : unidadesPorItem.getOrDefault(i.getId(), List.of()))).toList(),
                 endereco(p.getEnderecoEntrega()),
                 p.getDescontos().stream().map(DescontoPedidoResponseDTO::de).toList(),
                 p.getMetodoPagamento(),
                 p.getParcelas(),
                 p.getPagamentos().stream().map(PagamentoResumoDTO::de).toList(),
                 EntregaResponseDTO.de(p.getEntrega()),
-                p.getDataCadastro());
+                p.getDataCadastro(),
+                p.getDocumentoPagador());
     }
 
     public static HistoricoStatusPedidoResponseDTO toHistorico(HistoricoStatusPedido h) {
@@ -76,14 +92,17 @@ public final class PedidoResponseMapper {
                 h.getDataCadastro());
     }
 
-    static ItemPedidoResponseDTO item(ItemPedido i) {
+    private static ItemPedidoResponseDTO item(ItemPedido i, List<UnidadeIndividual> unidades) {
         Produto p = i.getProduto();
         return new ItemPedidoResponseDTO(
                 i.getId(),
                 new ItemPedidoResponseDTO.ProdutoResumo(p.getId(), p.getSku(), p.getNome(), p.getImagemPrincipal()),
                 i.getQuantidade(),
                 i.getPrecoUnitarioCongelado(),
-                i.getPrecoUnitarioCongelado().multiply(BigDecimal.valueOf(i.getQuantidade())));
+                i.getPrecoUnitarioCongelado().multiply(BigDecimal.valueOf(i.getQuantidade())),
+                p instanceof Drone,
+                unidades == null ? null : unidades.stream()
+                        .map(u -> new ItemPedidoResponseDTO.UnidadeResumo(u.getId(), u.getNumeroSerie())).toList());
     }
 
     static ClientePedidoResponseDTO cliente(PerfilCliente c) {
@@ -93,7 +112,7 @@ public final class PedidoResponseMapper {
     static EnderecoPedidoResponseDTO endereco(EnderecoPedido e) {
         if (e == null)
             return null;
-        return new EnderecoPedidoResponseDTO(e.getDestinatario(), e.getLogradouro(), e.getNumero(),
-                e.getComplemento(), e.getBairro(), e.getCidade(), e.getUf(), e.getCep());
+        return new EnderecoPedidoResponseDTO(e.getDestinatario(), e.getTelefone(), e.getLogradouro(),
+                e.getNumero(), e.getComplemento(), e.getBairro(), e.getCidade(), e.getUf(), e.getCep());
     }
 }

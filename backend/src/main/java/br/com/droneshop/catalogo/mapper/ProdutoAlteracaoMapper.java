@@ -18,6 +18,7 @@ public final class ProdutoAlteracaoMapper {
         return new DroneRequestDTO(
             p.getNome(),
             p.getSku(),
+            p.getNcm(),
             p.getDescricaoCurta(),
             p.getDescricao(),
             p.getSlug(),
@@ -66,6 +67,7 @@ public final class ProdutoAlteracaoMapper {
         return new AcessorioRequestDTO(
             p.getNome(),
             p.getSku(),
+            p.getNcm(),
             p.getDescricaoCurta(),
             p.getDescricao(),
             p.getSlug(),
@@ -100,6 +102,7 @@ public final class ProdutoAlteracaoMapper {
         return new KitRequestDTO(
             p.getNome(),
             p.getSku(),
+            p.getNcm(),
             p.getDescricaoCurta(),
             p.getDescricao(),
             p.getSlug(),

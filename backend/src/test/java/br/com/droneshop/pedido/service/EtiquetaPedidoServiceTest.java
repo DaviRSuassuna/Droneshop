@@ -1,27 +1,37 @@
 package br.com.droneshop.pedido.service;
 
 import static org.junit.jupiter.api.Assertions.*;
-import java.nio.charset.Charset;
-import java.util.List;
+import java.io.IOException;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import br.com.droneshop.administracao.dto.ConfiguracaoLojaRequestDTO;
 import br.com.droneshop.administracao.model.ConfiguracaoLoja;
 import br.com.droneshop.administracao.service.ConfiguracaoLojaService;
 import br.com.droneshop.exception.ConflitoException;
+import br.com.droneshop.pedido.client.RemetenteConfig;
 import br.com.droneshop.pedido.model.EnderecoPedido;
 import br.com.droneshop.pedido.model.Pedido;
+import io.smallrye.config.SmallRyeConfigBuilder;
 
 @Tag("issue-61")
 class EtiquetaPedidoServiceTest {
-    private static final Charset ANSI = Charset.forName("windows-1252");
-
     @Test
-    void usaRemetenteConfiguradoEEnderecoCongelado() {
+    void usaRemetenteConfiguradoEEnderecoCongelado() throws IOException {
+        String texto = textoPdf(service(pedido("Cliente fictício")).gerar(7));
+        assertTrue(texto.contains("Cliente fictício"));
+        assertTrue(texto.contains("Rua de teste, 10"));
+        assertTrue(texto.contains("Remetente fictício"));
+        assertTrue(texto.contains("77001-000"));
+        assertTrue(texto.contains("AER-000007"));
+    }
+
+    private Pedido pedido(String destinatario) {
         var pedido = new Pedido();
         pedido.setId(7L);
         var endereco = new EnderecoPedido();
-        endereco.setDestinatario("Cliente fictício");
+        endereco.setDestinatario(destinatario);
         endereco.setLogradouro("Rua de teste");
         endereco.setNumero("10");
         endereco.setBairro("Centro");
@@ -29,13 +39,7 @@ class EtiquetaPedidoServiceTest {
         endereco.setUf("TO");
         endereco.setCep("77001002");
         pedido.setEnderecoEntrega(endereco);
-        var service = service(pedido);
-        String pdf = new String(service.gerar(7), ANSI);
-        assertTrue(pdf.startsWith("%PDF-1.4"));
-        assertTrue(pdf.contains("Cliente fictício"));
-        assertTrue(pdf.contains("Rua de teste, 10"));
-        assertTrue(pdf.contains("Remetente fictício"));
-        assertTrue(pdf.contains("AER-000007"));
+        return pedido;
     }
 
     @Test
@@ -44,20 +48,22 @@ class EtiquetaPedidoServiceTest {
     }
 
     @Test
-    void pdfEscapaTextoEApontaXrefParaOsObjetosCorretos() {
-        String pdf = new String(PdfEtiqueta.gerar(List.of("João (teste) \\ exemplo\nlinha")), ANSI);
-        assertTrue(pdf.contains("João \\(teste\\) \\\\ exemplo linha"));
-        int inicio = Integer.parseInt(pdf.substring(pdf.lastIndexOf("startxref\n") + 10).split("\n")[0]);
-        assertTrue(pdf.substring(inicio).startsWith("xref\n0 6\n"));
-        String[] offsets = pdf.substring(inicio).split("\n");
-        for (int i = 1; i <= 5; i++) {
-            int offset = Integer.parseInt(offsets[i + 2].substring(0, 10));
-            assertTrue(pdf.substring(offset).startsWith(i + " 0 obj"));
+    void pdfPreservaCaracteresEspeciaisENormalizaQuebrasDeLinha() throws IOException {
+        var pedido = pedido("João (teste) \\ exemplo\nlinha");
+        assertTrue(textoPdf(service(pedido).gerar(7)).contains("João (teste) \\ exemplo linha"));
+    }
+
+    private String textoPdf(byte[] bytes) throws IOException {
+        try (var pdf = Loader.loadPDF(bytes)) {
+            assertEquals(1, pdf.getNumberOfPages());
+            return new PDFTextStripper().getText(pdf);
         }
     }
 
     private EtiquetaPedidoServiceImpl service(Pedido pedido) {
         var service = new EtiquetaPedidoServiceImpl();
+        service.remetente = new SmallRyeConfigBuilder().withMapping(RemetenteConfig.class)
+                .build().getConfigMapping(RemetenteConfig.class);
         service.pedidoService = new PedidoServiceImpl() {
             @Override public Pedido findById(long id) { return pedido; }
         };

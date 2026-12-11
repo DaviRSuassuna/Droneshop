@@ -7,4 +7,5 @@ import br.com.droneshop.catalogo.model.TipoProduto;
 public sealed interface ProdutoResponseDTO permits DroneResponseDTO, AcessorioResponseDTO, KitResponseDTO {
     Long id();
     TipoProduto tipo();
+    String ncm();
 }

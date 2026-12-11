@@ -43,11 +43,6 @@ export class ContaPedidoService {
     return this.http.get<NotaFiscal[]>(`${this.api}/conta/pedidos/${id}/nota-fiscal`);
   }
 
-  /** XML ou DANFE da nota (caminho xmlUrl/danfeUrl), com o token do cliente. */
-  arquivo(caminho: string): Observable<Blob> {
-    return this.http.get(`${this.api}${caminho}`, { responseType: 'blob' });
-  }
-
   pagarCheckout(id: number, dto: PagamentoCheckoutRequest): Observable<PagamentoCheckoutResponse> {
     return this.http.post<PagamentoCheckoutResponse>(`${this.api}/pedidos/${id}/pagamentos/checkout`, dto);
   }

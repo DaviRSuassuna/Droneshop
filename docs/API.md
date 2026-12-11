@@ -71,7 +71,7 @@ As telas citadas são as do [protótipo](design/README.md).
 | GET POST | `/estoque/movimentos?idProduto=&idTipo=` | aba Movimentos; Novo movimento (origem e autor, D11) | #13 | a fazer |
 | GET | `/estoque/reservas?idProduto=` | aba Reservas ativas | #23 | a fazer |
 | POST | `/admin/rotinas/expirar-reservas` · `/admin/rotinas/carrinhos-abandonados` | rotinas sob demanda (D33) | #23, #24 | a fazer |
-| GET POST | `/unidades?serie=` · `/pedidos/{id}/itens/{idItem}/unidades` | aba Números de série; vincular série na expedição (D10) | #34 | a fazer |
+| GET POST | `/unidades?serie=&idProduto=&idStatus=&ordem=` · `/pedidos/{id}/itens/{idItem}/unidades` | Aba Números de série e vínculo na expedição (D10). `ordem=antigas` lista por ID crescente. O ID é decrescente com `ordem` ausente ou qualquer outro valor. POST do vínculo recebe `{idsUnidades}`, aceita unidades disponíveis ou já vinculadas ao mesmo item e retorna 204 | #34 | a fazer |
 
 ## Pedidos (admin)
 
@@ -79,12 +79,15 @@ As telas citadas são as do [protótipo](design/README.md).
 |---|---|---|---|---|
 | GET | `/origens-desconto` (+ `/{id}`) | origens CUPOM e PROMOCAO de descontos em pedidos | #29 | pronto |
 | GET | `/pedidos?idStatus=&dataInicio=&dataFim=&busca=` · `/pedidos/resumo-status` | Pedidos (abas com contagem por status, filtro de período) | #16 | a fazer |
-| GET | `/pedidos/{id}` | Detalhe do pedido (itens, endereço congelado D12, pagamento) | #16 | a fazer |
+| GET | `/pedidos/{id}` | Detalhe do pedido (itens, endereço congelado D12, pagamento e `entrega.urlEtiquetaFrete`). Cada item inclui `exigeNumeroSerie` (verdadeiro para drone) e `unidades` (lista de `{id, numeroSerie}` vinculados) | #16 | a fazer |
 | PATCH | `/pedidos/{id}/status` | Marcar como enviado, Cancelar pedido (transição inválida 409, D30) | #17 | pronto |
 | GET | `/pedidos/{id}/historico` | linha do tempo do pedido | #17 | pronto |
 | GET POST · PUT | `/pedidos/{id}/rastreio` · `/pedidos/{id}/entrega/codigo-rastreio` | Rastreio (eventos) | #31 | a fazer |
+| POST | `/admin/rotinas/simular-rastreio` | Avança uma etapa dos pedidos elegíveis, retornando `{processados}`. Com `?idPedido=`, avança somente o pedido informado, sem aguardar o intervalo. Retorna 404 se ele não existir e 409 se não estiver elegível | #31 | pronto |
 | GET | `/pedidos/{id}/pagamentos` | pagamentos do pedido | #27 | a fazer |
-| GET POST | `/pedidos/{id}/nota-fiscal` | NF-e simulada (venda e devolução) | #35 | a fazer |
+| GET POST | `/pedidos/{id}/nota-fiscal` | NF-e de venda pelo PlugNotas sandbox (`aeria.nfe.provedor=plugnotas` com token), com emissão simulada como reserva (`aeria.nfe.provedor=simulado` ou sem token). A devolução é simulada. A nota inclui `situacao` (`{id, nome}`) | #35 | pronto |
+| GET | `/situacoes-nota-fiscal` | Situações da NF-e (`{id, nome}`) | #35 | pronto |
+| POST | `/admin/rotinas/consultar-nfe` | Consulta as NF-e em processamento no PlugNotas sob demanda, retornando `{processados}` | #35 | pronto |
 
 ## Administração
 
@@ -104,7 +107,7 @@ As telas citadas são as do [protótipo](design/README.md).
 | Método | Rota | Uso | Issue | Situação |
 |---|---|---|---|---|
 | POST | `/auth/login` | Recebe `email`, `senha` e `codigoOtp` opcional. Responde 200 com `accessToken`, `expiraEm` em segundos e `papeis`. Se o OTP é exigido e está ausente, responde 401 Problem com `codigo` igual a `otp-necessario` | D56 | pronto |
-| POST | `/auth/cadastro` | Preserva corpo, resposta 200 e validações do cadastro #19, incluindo documento e consentimentos. Cria papel CLIENTE e solicita VERIFY_EMAIL no Keycloak | D56 | pronto |
+| POST | `/auth/cadastro` | Cria a conta e retorna 200. Sem `documento`, o perfil nasce como PF e `idTipoPessoa` pode ser omitido. Com documento, informe o tipo correspondente. Mantém os consentimentos, cria o papel CLIENTE e solicita VERIFY_EMAIL no Keycloak | D56 | pronto |
 | GET | `/auth/eu` | Responde 200 com `id` local, `nome`, `email` e `papeis`. Exige Bearer | D56 | pronto |
 | POST | `/auth/renovar` | Responde 200 com o mesmo corpo do login e troca o cookie. Sem cookie (visitante) responde 204 sem corpo; cookie inválido, vencido ou revogado responde 401 Problem | D56 | pronto |
 | POST | `/auth/recuperar-senha` | Recebe `email`. Solicita UPDATE_PASSWORD para a conta ativa e responde 204 também para e-mail desconhecido | D56 | pronto |
@@ -164,9 +167,19 @@ O checkout recebe `metodo` (`PIX` ou `CARTAO_CREDITO`), que deve corresponder ao
 A cobrança usa o total do pedido. Para crédito, envie `parcelas` entre 1 e o limite do pedido e
 informe um destes conjuntos de campos.
 
-- Cartão salvo com `idCartaoSalvo`.
+- Cartão salvo com `idCartaoSalvo`. Usa o documento e o cliente Asaas vinculados à tokenização.
 - Cartão novo com `cartao { titular, numero, mesValidade, anoValidade, cvv }` e
-  `titular { cpf, cep, numeroEndereco, telefone }`. Envie `salvarCartao: true` para salvar o token após a aprovação.
+  `titular { cpf, cep, numeroEndereco, telefone }`. Usa `titular.cpf` como documento do pagador.
+  Envie `salvarCartao: true` para salvar o token após a aprovação.
+
+No Pix, envie `documentoPagador` com CPF ou CNPJ ao criar a cobrança. Quando o campo estiver ausente,
+a API usa o documento do perfil, se houver. Sem documento, retorna 400 com `errors[].field` igual a
+`documentoPagador`. O campo é ignorado no pagamento com cartão.
+
+O cadastro de cartão em `POST /conta/cartoes` também usa `titular.cpf` na tokenização. O primeiro
+documento informado no pagamento ou na tokenização é gravado no perfil se o campo estiver vazio e
+o documento estiver disponível. As respostas de pedido para cliente e admin incluem `documentoPagador`,
+com os dígitos congelados no pedido ou `null` quando ainda não há documento gravado nele.
 
 A resposta 200 inclui `status { id, nome }` e, quando disponíveis, `idPagamentoGateway`,
 `detalheStatus` e `ticketUrl`. O Pix pendente inclui `qrCode` (copia e cola) e `qrCodeBase64`.

@@ -51,6 +51,9 @@ public abstract class Produto extends DefaultEntity {
     @Column(length = 40, unique = true)
     private String sku;
 
+    @Column(length = 8)
+    private String ncm;
+
     @Column(length = 300, name = "descricao_curta")
     private String descricaoCurta;
 
@@ -158,6 +161,14 @@ public abstract class Produto extends DefaultEntity {
 
     public void setSku(String sku) {
         this.sku = sku;
+    }
+
+    public String getNcm() {
+        return ncm;
+    }
+
+    public void setNcm(String ncm) {
+        this.ncm = ncm;
     }
 
     public String getDescricaoCurta() {

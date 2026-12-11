@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { METODO_PAGAMENTO } from '../../../core/models/compra.model';
 import { Pedido, STATUS_PEDIDO } from '../../../core/models/pedido.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ContaPedidoService } from '../../../core/services/conta-pedido.service';
 import { reais } from '../../../core/utils/moeda';
 import { FormularioPagamento } from '../formulario-pagamento/formulario-pagamento';
@@ -15,7 +16,7 @@ const METODOS_DISPONIVEIS: Partial<Record<number, string>> = {
 
 type EstadoPagamento =
   | { tipo: 'disponivel'; pedido: Pedido; idMetodo: number; nomeMetodo: string }
-  | { tipo: 'indisponivel'; mensagem: string };
+  | { tipo: 'indisponivel'; mensagem: string | null };
 
 @Component({
   selector: 'app-pagamento-pedido',
@@ -57,7 +58,9 @@ type EstadoPagamento =
         } @else {
           <div class="wrap">
             <div class="panel">
-              <p role="status">{{ dados.mensagem }}</p>
+              @if (dados.mensagem) {
+                <p role="status">{{ dados.mensagem }}</p>
+              }
               <a class="btn" routerLink="/conta/pedidos">Meus pedidos</a>
             </div>
           </div>
@@ -83,6 +86,7 @@ type EstadoPagamento =
   `,
 })
 export class PagamentoPedido {
+  private readonly avisos = inject(AvisoService);
   private readonly rota = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly pedidos = inject(ContaPedidoService);
@@ -96,7 +100,10 @@ export class PagamentoPedido {
       }
       return this.pedidos.buscar(id).pipe(
         map((pedido) => this.prepararPagamento(pedido)),
-        catchError(() => of(this.indisponivel('Não foi possível carregar o pagamento do pedido.'))),
+        catchError((e) => {
+          this.avisos.mostrarErro(e, 'Não foi possível carregar o pagamento do pedido.');
+          return of(this.indisponivel(null));
+        }),
         startWith(null),
       );
     }),
@@ -125,7 +132,7 @@ export class PagamentoPedido {
     return { tipo: 'disponivel', pedido, idMetodo, nomeMetodo };
   }
 
-  private indisponivel(mensagem: string): EstadoPagamento {
+  private indisponivel(mensagem: string | null): EstadoPagamento {
     return { tipo: 'indisponivel', mensagem };
   }
 }

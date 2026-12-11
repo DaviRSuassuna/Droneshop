@@ -24,6 +24,7 @@ public record PedidoResponseDTO(
     Integer parcelas,
     List<PagamentoResumoDTO> pagamentos,
     EntregaResponseDTO entrega,
-    LocalDateTime dataCadastro
+    LocalDateTime dataCadastro,
+    String documentoPagador
 ) {
 }

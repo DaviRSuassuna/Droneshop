@@ -589,7 +589,7 @@
     </div>
     <div class="dA">
       @for (u of usos; track u.desenho) {
-        <a class="dcard" routerLink="/drones">
+        <a class="dcard" routerLink="/drones" [queryParams]="{ subcategoria: u.subcategoria }">
           <div class="stage"><app-desenho [tipo]="u.desenho" /></div>
           <div class="body">
             <h3>{{ u.titulo }}</h3>

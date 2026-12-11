@@ -17,6 +17,7 @@ const ARRASTE_FECHA = 70;
 })
 export class ContaFolha {
   readonly conta = input<ResumoConta | null>(null);
+  readonly exibirPainel = input(false);
   readonly sair = output<void>();
 
   private readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('folha');

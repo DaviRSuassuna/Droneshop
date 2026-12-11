@@ -8,7 +8,7 @@ import {
   ItemCarrinho,
   MODALIDADE_ENTREGA,
 } from '../../../core/models/compra.model';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { CheckoutService } from '../../../core/services/checkout.service';
@@ -40,6 +40,7 @@ const NOME_MODALIDADE: Record<number, string> = {
   styleUrl: './carrinho.scss',
 })
 export class CarrinhoPagina implements OnInit {
+  private readonly avisos = inject(AvisoService);
   private readonly carrinhos = inject(CarrinhoService);
   private readonly checkout = inject(CheckoutService);
   private readonly auth = inject(AuthService);
@@ -103,6 +104,7 @@ export class CarrinhoPagina implements OnInit {
       error: (e: HttpErrorResponse) => {
         // token de carrinho desconhecido: o próximo item cria outro
         if (e.status === 404) this.carrinhos.esquecer();
+        else this.avisos.mostrarErro(e, 'Não foi possível carregar o carrinho.');
         this.carregando.set(false);
       },
     });
@@ -145,6 +147,7 @@ export class CarrinhoPagina implements OnInit {
 
   cotar(): void {
     if (this.cep().length !== 8 || !this.itens().length) return;
+    this.erro.set(null);
     this.checkout.cotar(this.cep()).subscribe({
       next: (cot) => {
         this.cotacoes.set(cot);
@@ -152,7 +155,7 @@ export class CarrinhoPagina implements OnInit {
         this.modalidade.set(atual?.modalidade.id ?? cot[0]?.modalidade.id ?? null);
       },
       error: (e: HttpErrorResponse) =>
-        this.erro.set(this.texto(e, 'Não foi possível cotar o frete.')),
+        this.avisos.mostrarErro(e, 'Não foi possível cotar o frete.', (mensagem) => this.erro.set(mensagem)),
     });
   }
 
@@ -181,12 +184,12 @@ export class CarrinhoPagina implements OnInit {
 
   salvarNosFavoritos(i: ItemCarrinho): void {
     if (!this.auth.temPapel('CLIENTE')) {
-      this.erro.set('Entre na sua conta para salvar nos favoritos.');
+      this.avisos.mostrar('Entre na sua conta para salvar nos favoritos.', 'erro');
       return;
     }
     this.desejos.adicionar(i.produto.id).subscribe({
       next: () => this.remover(i),
-      error: (e: HttpErrorResponse) => this.erro.set(this.texto(e, 'Não foi possível salvar.')),
+      error: (e: HttpErrorResponse) => this.avisos.mostrarErro(e, 'Não foi possível salvar.', (mensagem) => this.erro.set(mensagem)),
     });
   }
 
@@ -205,12 +208,7 @@ export class CarrinhoPagina implements OnInit {
     req.subscribe({
       next: (c) => this.definir(c),
       error: (e: HttpErrorResponse) =>
-        this.erro.set(this.texto(e, 'Não foi possível atualizar o carrinho.')),
+        this.avisos.mostrarErro(e, 'Não foi possível atualizar o carrinho.', (mensagem) => this.erro.set(mensagem)),
     });
-  }
-
-  private texto(e: HttpErrorResponse, padrao: string): string {
-    const p = e.error as ProblemDetail | null;
-    return p?.errors?.[0]?.message ?? p?.detail ?? padrao;
   }
 }

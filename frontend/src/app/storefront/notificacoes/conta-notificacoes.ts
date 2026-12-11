@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { PreferenciaNotificacao } from '../../core/models/notificacao.model';
+import { AvisoService } from '../../core/services/aviso.service';
 import { PreferenciaNotificacaoService } from '../../core/services/preferencia-notificacao.service';
 
 const ROTULOS: Record<string, { nome: string; descricao: string }> = {
@@ -17,6 +18,7 @@ const ROTULOS: Record<string, { nome: string; descricao: string }> = {
   templateUrl: './conta-notificacoes.html',
 })
 export class ContaNotificacoes implements OnInit {
+  private readonly avisos = inject(AvisoService);
   private readonly service = inject(PreferenciaNotificacaoService);
 
   readonly preferencias = signal<PreferenciaNotificacao[]>([]);
@@ -25,7 +27,7 @@ export class ContaNotificacoes implements OnInit {
   ngOnInit(): void {
     this.service.listar().subscribe({
       next: (l) => this.preferencias.set(Array.isArray(l) ? l : []),
-      error: () => this.aviso.set('Não foi possível carregar as preferências.'),
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível carregar as preferências.'),
     });
   }
 
@@ -42,7 +44,8 @@ export class ContaNotificacoes implements OnInit {
         this.preferencias.set(lista);
         this.aviso.set('Preferência salva.');
       },
-      error: () => this.aviso.set('Não foi possível salvar a preferência.'),
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível salvar a preferência.',
+        (mensagem) => this.aviso.set(mensagem)),
     });
   }
 }

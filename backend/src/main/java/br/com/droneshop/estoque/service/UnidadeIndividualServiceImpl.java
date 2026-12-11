@@ -65,7 +65,7 @@ public class UnidadeIndividualServiceImpl implements UnidadeIndividualService {
     @Override
     @Transactional
     public void vincular(Long idPedido, Long idItem, List<Long> idsUnidades) {
-        Pedido pedido = pedidos.findById(idPedido);
+        Pedido pedido = pedidos.porIdComBloqueio(idPedido);
         if (pedido == null)
             throw new ResourceNotFoundException("Pedido não encontrado.");
         ItemPedido item = pedido.getItens().stream().filter(i -> i.getId().equals(idItem)).findFirst()
@@ -79,24 +79,34 @@ public class UnidadeIndividualServiceImpl implements UnidadeIndividualService {
         if (ids.size() != item.getQuantidade())
             throw ValidationException.of("idsUnidades",
                     "Informe " + item.getQuantidade() + " unidade(s) para este item (back)");
-        List<UnidadeIndividual> lista = ids.stream().map(unidades::findById).toList();
+        List<UnidadeIndividual> lista = unidades.porIdsComBloqueio(ids);
+        if (lista.size() != ids.size())
+            throw unidadeInvalida();
         for (UnidadeIndividual u : lista) {
-            if (u == null || !u.getProduto().getId().equals(item.getProduto().getId())
-                    || u.getStatus() != StatusUnidade.DISPONIVEL)
-                throw ValidationException.of("idsUnidades", "Unidade inexistente, de outro produto ou indisponível (back)");
+            boolean mantida = u.getStatus() == StatusUnidade.VENDIDA
+                    && u.getItemPedido() != null && u.getItemPedido().getId().equals(idItem);
+            boolean disponivel = u.getStatus() == StatusUnidade.DISPONIVEL && u.getItemPedido() == null;
+            if (!u.getProduto().getId().equals(item.getProduto().getId())
+                    || (!disponivel && !mantida))
+                throw unidadeInvalida();
         }
-        // troca de séries: as anteriores do item voltam a DISPONIVEL
-        unidades.doItem(item.getId()).forEach(u -> {
+        unidades.doItem(item.getId()).stream().filter(u -> !distintos.contains(u.getId())).forEach(u -> {
             u.setItemPedido(null);
             u.setStatus(StatusUnidade.DISPONIVEL);
             u.setValidadeGarantia(null);
         });
         LocalDate garantia = LocalDate.now().plusMonths(mesesGarantia(item.getProduto()));
         for (UnidadeIndividual u : lista) {
-            u.setItemPedido(item);
-            u.setStatus(StatusUnidade.VENDIDA);
-            u.setValidadeGarantia(garantia);
+            if (u.getItemPedido() == null) {
+                u.setItemPedido(item);
+                u.setStatus(StatusUnidade.VENDIDA);
+                u.setValidadeGarantia(garantia);
+            }
         }
+    }
+
+    private ValidationException unidadeInvalida() {
+        return ValidationException.of("idsUnidades", "Unidade inexistente, de outro produto ou indisponível (back)");
     }
 
     private int mesesGarantia(Produto p) {

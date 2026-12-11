@@ -1,13 +1,11 @@
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { ContaSessao } from '../conta-sessao';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { EnderecoCliente, EnderecoClienteDTO } from '../../../core/models/cliente.model';
 import { Estado, Municipio } from '../../../core/models/endereco.model';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { CepService } from '../../../core/services/cep.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
 import { EstadoService } from '../../../core/services/estado.service';
@@ -21,13 +19,13 @@ import { ClienteService } from '../../../core/services/cliente.service';
 /** "Minha conta > Endereços" (protótipo 02, conta-enderecos.html). */
 @Component({
   selector: 'app-conta-enderecos',
-  imports: [AccountMenu, ReactiveFormsModule, RouterLink, MascaraDirective, CepPipe, TelefonePipe],
-  providers: [ContaSessao],
+  imports: [ReactiveFormsModule, RouterLink, MascaraDirective, CepPipe, TelefonePipe],
   templateUrl: './conta-enderecos.html',
   styleUrl: './conta-enderecos.scss',
 })
 export class ContaEnderecos implements OnInit {
-  protected readonly sessao = inject(ContaSessao);
+  private readonly avisos = inject(AvisoService);
+  private readonly sessao = inject(ContaSessao);
   private readonly clientes = inject(ClienteService);
   /** Telefone do perfil: sugestão para "Telefone para entrega" no endereço novo. */
   private telefonePerfil = '';
@@ -66,7 +64,6 @@ export class ContaEnderecos implements OnInit {
   });
 
   ngOnInit(): void {
-    this.sessao.carregar();
     this.clientes.perfil().subscribe({ next: (p) => (this.telefonePerfil = p.telefone ?? '') });
     this.carregar();
     this.estadoService.listar().subscribe((p) => this.estados.set(p.items));
@@ -133,7 +130,8 @@ export class ContaEnderecos implements OnInit {
           this.carregarMunicipios(r.municipio.estado.id, r.municipio.id);
         }
       },
-      error: () => this.erroDialogo.set('CEP não encontrado. Preencha o endereço manualmente.'),
+      error: (e) => this.avisos.mostrarErro(e, 'CEP não encontrado. Preencha o endereço manualmente.',
+        (mensagem) => this.erroDialogo.set(mensagem)),
     });
   }
 
@@ -143,6 +141,7 @@ export class ContaEnderecos implements OnInit {
       this.erroDialogo.set('Preencha os campos obrigatórios.');
       return;
     }
+    this.erroDialogo.set(null);
     const v = this.form.getRawValue();
     const dto: EnderecoClienteDTO = {
       apelido: v.apelido.trim(),
@@ -166,7 +165,8 @@ export class ContaEnderecos implements OnInit {
         this.mensagem.set('Endereço salvo.');
         this.carregar();
       },
-      error: (e: HttpErrorResponse) => this.erroDialogo.set(this.textoErro(e)),
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível salvar. Tente novamente.',
+        (mensagem) => this.erroDialogo.set(mensagem)),
     });
   }
 
@@ -188,10 +188,5 @@ export class ContaEnderecos implements OnInit {
       this.municipios.set(p.items);
       this.form.patchValue({ idMunicipio });
     });
-  }
-
-  private textoErro(e: HttpErrorResponse): string {
-    const p = e.error as ProblemDetail | null;
-    return p?.errors?.[0]?.message ?? p?.detail ?? 'Não foi possível salvar. Tente novamente.';
   }
 }

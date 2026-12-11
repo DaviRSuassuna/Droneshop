@@ -3,12 +3,11 @@ import { NgOptimizedImage } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ContaService } from '../../../core/services/conta.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { LoginResponse } from '../../../core/models/auth.model';
-import { TIPO_PESSOA } from '../../../core/models/cliente.model';
 import { ProblemDetail } from '../../../core/models/problem.model';
-import { somenteDigitos } from '../../../core/utils/documentos';
 import { SenhaVisivel } from '../../../shared/components/senha-visivel/senha-visivel';
 
 @Component({
@@ -18,6 +17,7 @@ import { SenhaVisivel } from '../../../shared/components/senha-visivel/senha-vis
   styleUrl: './login.scss',
 })
 export class Login implements OnInit {
+  private readonly avisos = inject(AvisoService);
   private readonly auth = inject(AuthService);
   private readonly conta = inject(ContaService);
   private readonly router = inject(Router);
@@ -33,12 +33,11 @@ export class Login implements OnInit {
   readonly aviso = signal<string | null>(null);
   codigoOtp = '';
 
-  novo = { nome: '', email: '', documento: '', senha: '', confirmar: '' };
+  novo = { nome: '', email: '', senha: '', confirmar: '' };
   /** "Manter conectado" (marcado, como no protótipo). */
   manterConectado = true;
   /** "Quero receber novidades": vira o consentimento MARKETING (#46). */
   novidades = false;
-  readonly erroCriar = signal<string | null>(null);
   readonly errosCampo = signal<Record<string, string>>({});
 
   entrar(): void {
@@ -66,13 +65,10 @@ export class Login implements OnInit {
           this.otpNecessario.set(true);
           return;
         }
-        this.erro.set(
-          resposta.status === 401
-            ? codigoOtp
-              ? 'E-mail, senha ou código inválidos.'
-              : 'E-mail ou senha inválidos.'
-            : (problema?.detail ?? 'Não foi possível entrar. Tente novamente.'),
-        );
+        const padrao = resposta.status === 401
+          ? (codigoOtp ? 'E-mail, senha ou código inválidos.' : 'E-mail ou senha inválidos.')
+          : 'Não foi possível entrar. Tente novamente.';
+        this.avisos.mostrarErro(resposta, padrao, (mensagem) => this.erro.set(mensagem));
       },
     });
   }
@@ -96,8 +92,8 @@ export class Login implements OnInit {
       },
       error: (resposta: HttpErrorResponse) => {
         this.carregando.set(false);
-        const problema = resposta.error as ProblemDetail | null;
-        this.erro.set(problema?.detail ?? 'Não foi possível solicitar a recuperação de senha.');
+        this.avisos.mostrarErro(resposta, 'Não foi possível solicitar a recuperação de senha.',
+          (mensagem) => this.erro.set(mensagem));
       },
     });
   }
@@ -125,13 +121,9 @@ export class Login implements OnInit {
 
   criarConta(): void {
     if (this.carregando()) return;
-    this.erroCriar.set(null);
-    const documento = somenteDigitos(this.novo.documento);
     const erros: Record<string, string> = {};
     if (!this.novo.nome.trim()) erros['nome'] = 'Informe o nome.';
     if (!this.novo.email.trim()) erros['email'] = 'Informe o e-mail.';
-    if (documento.length !== 11 && documento.length !== 14)
-      erros['documento'] = 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).';
     if (this.novo.senha.length < 8) erros['senha'] = 'A senha precisa de pelo menos 8 caracteres.';
     else if (this.novo.senha !== this.novo.confirmar)
       erros['confirmar'] = 'As senhas não conferem.';
@@ -145,8 +137,6 @@ export class Login implements OnInit {
         nome: this.novo.nome.trim(),
         email,
         senha: this.novo.senha,
-        idTipoPessoa: documento.length === 14 ? TIPO_PESSOA.PJ : TIPO_PESSOA.PF,
-        documento,
         telefone: '',
         consentimentos: this.termos()
           .filter((t) => t.obrigatorio || (this.novidades && t.tipo === 'MARKETING'))
@@ -155,7 +145,7 @@ export class Login implements OnInit {
       .subscribe({
         next: () => {
           this.carregando.set(false);
-          this.novo = { nome: '', email: '', documento: '', senha: '', confirmar: '' };
+          this.novo = { nome: '', email: '', senha: '', confirmar: '' };
           this.email = email;
           this.senha = '';
           this.limparOtp();
@@ -169,13 +159,11 @@ export class Login implements OnInit {
           this.carregando.set(false);
           const problema = resposta.error as ProblemDetail | null;
           const porCampo: Record<string, string> = {};
-          for (const e of problema?.errors ?? []) porCampo[e.field] = e.message;
+          for (const e of problema?.errors ?? []) if (e.field) porCampo[e.field] = e.message;
           this.errosCampo.set(porCampo);
-          this.erroCriar.set(
-            Object.keys(porCampo).length
-              ? null
-              : (problema?.detail ?? 'Não foi possível criar a conta. Tente novamente.'),
-          );
+          if (resposta.status === 0 || !Object.keys(porCampo).length) {
+            this.avisos.mostrarErro(resposta, 'Não foi possível criar a conta. Tente novamente.');
+          }
         },
       });
   }

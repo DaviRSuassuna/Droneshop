@@ -13,6 +13,7 @@ import br.com.droneshop.identidade.model.Usuario;
 import br.com.droneshop.identidade.repository.PerfilClienteRepository;
 import br.com.droneshop.identidade.repository.UsuarioRepository;
 import br.com.droneshop.util.Documentos;
+import br.com.droneshop.util.Textos;
 import br.com.droneshop.identidade.client.KeycloakClient;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -37,16 +38,19 @@ public class ClienteServiceImpl implements ClienteService {
     @Override
     @Transactional
     public PerfilCliente criarConta(ContaRequestDTO dto) {
-        TipoPessoa tipo = TipoPessoa.valueOf(dto.idTipoPessoa());
-        if (tipo == null)
-            throw ValidationException.of("idTipoPessoa", "Tipo de pessoa não encontrado.");
-
-        String documento = Documentos.somenteDigitos(dto.documento());
-        boolean valido = (tipo == TipoPessoa.PF) ? Documentos.cpfValido(documento) : Documentos.cnpjValido(documento);
-        if (!valido)
-            throw ValidationException.of("documento", (tipo == TipoPessoa.PF ? "CPF" : "CNPJ") + " inválido.");
-        if (perfis.documentoEmUso(documento))
-            throw ValidationException.of("documento", "Já existe uma conta com esse documento.");
+        String documento = Documentos.somenteDigitos(Textos.nuloSeVazio(dto.documento()));
+        TipoPessoa tipo = TipoPessoa.PF;
+        if (documento != null) {
+            tipo = TipoPessoa.valueOf(dto.idTipoPessoa());
+            if (tipo == null)
+                throw ValidationException.of("idTipoPessoa", "Tipo de pessoa não encontrado (back)");
+            boolean valido = tipo == TipoPessoa.PF ? Documentos.cpfValido(documento) : Documentos.cnpjValido(documento);
+            if (!valido)
+                throw ValidationException.of("documento", (tipo == TipoPessoa.PF ? "CPF" : "CNPJ") + " inválido (back)");
+            perfis.bloquearDocumento(documento);
+            if (perfis.documentoEmUso(documento))
+                throw ValidationException.of("documento", "Já existe uma conta com esse documento (back)");
+        }
         if (usuarios.porEmail(dto.email()) != null)
             throw ValidationException.of("email", "Já existe uma conta com esse e-mail.");
         lgpd.conferirObrigatorios(dto.consentimentos());

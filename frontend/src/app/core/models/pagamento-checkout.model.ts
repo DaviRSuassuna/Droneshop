@@ -16,7 +16,7 @@ export interface TitularCheckout {
 }
 
 export type PagamentoCheckoutRequest =
-  | { metodo: 'PIX' }
+  | { metodo: 'PIX'; documentoPagador?: string }
   | {
       metodo: 'CARTAO_CREDITO';
       parcelas: number;

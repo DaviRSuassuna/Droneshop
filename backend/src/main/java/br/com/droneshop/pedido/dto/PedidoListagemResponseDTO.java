@@ -19,7 +19,8 @@ public record PedidoListagemResponseDTO(
     // método do pagamento vigente (#89); null sem pagamento
     MetodoPagamento metodoPagamento,
     // nome e foto de cada item, para as miniaturas de "Meus pedidos" (protótipo conta-pedidos.html)
-    List<ItemResumo> itens
+    List<ItemResumo> itens,
+    String documentoPagador
 ) {
     public record ItemResumo(Long idProduto, String nome, String imagemPrincipal, int quantidade) {
     }

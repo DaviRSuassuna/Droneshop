@@ -9,6 +9,7 @@ import java.time.LocalDate;
 public interface ProdutoRequestDTO {
     String nome();
     String sku();
+    String ncm();
     String descricaoCurta();
     String descricao();
     String slug();

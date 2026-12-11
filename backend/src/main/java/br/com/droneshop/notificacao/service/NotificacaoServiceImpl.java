@@ -2,6 +2,7 @@ package br.com.droneshop.notificacao.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,6 +31,7 @@ public class NotificacaoServiceImpl implements NotificacaoService {
 
     private static final Logger LOG = Logger.getLogger(NotificacaoServiceImpl.class);
     private static final Pattern VARIAVEL = Pattern.compile("\\{\\{\\s*(\\w+)\\s*}}");
+    private static final int MAX_TENTATIVAS = 3;
 
     @Inject
     TemplateNotificacaoRepository templates;
@@ -122,6 +124,30 @@ public class NotificacaoServiceImpl implements NotificacaoService {
         } catch (RuntimeException e) {
             LOG.errorf(e, "Falha ao atualizar o envio da notificação %d", registrado.id());
         }
+    }
+
+    void enviarComTentativas(String codigo, String email, Long idUsuario, Map<String, String> variaveis)
+            throws InterruptedException {
+        EmailRegistrado registrado = registrar(codigo, email, idUsuario, variaveis);
+        try {
+            tentarEnviar(registrado);
+        } catch (RuntimeException | InterruptedException e) {
+            atualizarEnvio(registrado.id(), StatusEnvioNotificacao.FALHA);
+            throw e;
+        }
+        atualizarEnvio(registrado.id(), StatusEnvioNotificacao.ENVIADA);
+    }
+
+    private void tentarEnviar(EmailRegistrado registrado) throws InterruptedException {
+        for (int tentativa = 1; tentativa < MAX_TENTATIVAS; tentativa++) {
+            try {
+                enviarEmail(registrado);
+                return;
+            } catch (RuntimeException e) {
+                TimeUnit.SECONDS.sleep(tentativa);
+            }
+        }
+        enviarEmail(registrado);
     }
 
     EmailRegistrado registrar(String codigo, String email, Long idUsuario, Map<String, String> variaveis) {

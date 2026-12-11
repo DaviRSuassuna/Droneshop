@@ -32,10 +32,63 @@
           [disabled]="gerandoEtiqueta()"
           (click)="imprimirEtiqueta()"
         >
+          <svg class="ico" aria-hidden="true"><use href="#i-print" /></svg>
           {{ gerandoEtiqueta() ? 'Gerando etiqueta…' : 'Imprimir etiqueta' }}
         </button>
+        @if (podeAvancarRastreio()) {
+          <button
+            class="btn"
+            type="button"
+            [disabled]="avancandoRastreio()"
+            (click)="avancarRastreio(p.id)"
+          >
+            Avançar rastreio
+          </button>
+        }
+        @if (notaVenda(); as nota) {
+          @switch (nota.situacao.id) {
+            @case (situacaoNota.PROCESSANDO) {
+              <span role="status">NF-e em processamento</span>
+              <button
+                class="btn"
+                type="button"
+                [disabled]="consultandoNota()"
+                (click)="consultarNotaFiscal(p.id)"
+              >
+                Atualizar
+              </button>
+            }
+            @case (situacaoNota.AUTORIZADA) {
+              <button class="btn" type="button" (click)="baixarNota(nota.danfeUrl)">
+                <svg class="ico" aria-hidden="true"><use href="#i-down" /></svg>
+                DANFE
+              </button>
+              <button class="btn" type="button" (click)="baixarNota(nota.xmlUrl)">
+                <svg class="ico" aria-hidden="true"><use href="#i-down" /></svg>
+                XML
+              </button>
+            }
+            @case (situacaoNota.REJEITADA) {
+              <span role="status">NF-e rejeitada</span>
+            }
+          }
+        }
+        @if (podeEmitirNota()) {
+          <button
+            class="btn"
+            type="button"
+            [disabled]="consultandoNota()"
+            (click)="emitirNotaFiscal(p.id)"
+          >
+            <svg class="ico" aria-hidden="true"><use href="#i-plus" /></svg>
+            Emitir NF-e
+          </button>
+        } @else if (notaVenda() === undefined && !consultandoNota()) {
+          <button class="btn" type="button" (click)="atualizarNotas(p.id)">Atualizar</button>
+        }
       </div>
     </div>
+    <div role="status">{{ avisoRastreio() }}</div>
     @if (erroAcao()) {
       <div class="alerta" role="alert">{{ erroAcao() }}</div>
     }
@@ -73,6 +126,47 @@
                       <td data-l="Qtd." class="r mono">{{ i.quantidade }}</td>
                       <td data-l="Total" class="r num valor">{{ moeda(i.subtotal) }}</td>
                     </tr>
+                    @if (i.exigeNumeroSerie && podeEditarSeries()) {
+                      <tr>
+                        <td class="series" colspan="4">
+                          <form #formularioSeries (submit)="salvarSeries($event, i, formularioSeries)">
+                            <div class="fg">
+                              @for (serie of seriesDoItem(i); track $index) {
+                                <div class="f w3">
+                                  <label [for]="'serie-' + i.id + '-' + $index">
+                                    Número de série{{ i.quantidade > 1 ? ' (' + ($index + 1) + ')' : '' }}
+                                  </label>
+                                  <input
+                                    #campoSerie
+                                    [id]="'serie-' + i.id + '-' + $index"
+                                    name="numeroSerie"
+                                    [value]="serie"
+                                    (input)="editarSerie(i, $index, campoSerie.value)"
+                                    [readOnly]="salvandoSeries() || salvando()"
+                                    maxlength="60"
+                                    required
+                                  />
+                                </div>
+                              }
+                            </div>
+                            <button class="btn sm" type="submit" [disabled]="salvandoSeries() || salvando()">
+                              Salvar séries
+                            </button>
+                          </form>
+                        </td>
+                      </tr>
+                    } @else if (podeExibirSeries() && i.unidades?.length) {
+                      <tr>
+                        <td class="series" colspan="4">
+                          <div class="lbl">Números de série</div>
+                          <ul>
+                            @for (unidade of i.unidades; track unidade.id) {
+                              <li class="mono">{{ unidade.numeroSerie }}</li>
+                            }
+                          </ul>
+                        </td>
+                      </tr>
+                    }
                   }
                 </tbody>
               </table>
@@ -126,6 +220,11 @@
               }}</span
               ><b>{{ p.cliente.nome }}</b>
             </div>
+            @if (p.documentoPagador; as documento) {
+              <p class="endereco">
+                CPF/CNPJ do pagador<br /><span class="mono">{{ formatarCpfOuCnpj(documento) }}</span>
+              </p>
+            }
           </div>
         </section>
         <section class="card">
@@ -170,7 +269,9 @@
         <span class="msg">Pedido #{{ p.numero }}</span
         ><button class="btn d" type="button" [disabled]="!podeCancelar()" (click)="cancelar()">
           Cancelar pedido</button
-        ><button
+        >@if (podeSeparar()) {
+          <button class="btn p" type="button" (click)="iniciarSeparacao()">Iniciar separação</button>
+        }<button
           class="btn p"
           type="button"
           [disabled]="!podeEnviar()"

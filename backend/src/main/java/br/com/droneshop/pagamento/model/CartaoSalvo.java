@@ -20,6 +20,12 @@ public class CartaoSalvo extends DefaultEntity {
     @Column(name = "token_gateway", nullable = false, length = 120)
     private String tokenGateway;
 
+    @Column(name = "documento_pagador", length = 14)
+    private String documentoPagador;
+
+    @Column(name = "id_cliente_gateway", length = 120)
+    private String idClienteGateway;
+
     @Column(name = "ultimos_digitos", nullable = false, length = 4)
     private String ultimosDigitos;
 
@@ -49,6 +55,22 @@ public class CartaoSalvo extends DefaultEntity {
 
     public void setTokenGateway(String tokenGateway) {
         this.tokenGateway = tokenGateway;
+    }
+
+    public String getDocumentoPagador() {
+        return documentoPagador;
+    }
+
+    public void setDocumentoPagador(String documentoPagador) {
+        this.documentoPagador = documentoPagador;
+    }
+
+    public String getIdClienteGateway() {
+        return idClienteGateway;
+    }
+
+    public void setIdClienteGateway(String idClienteGateway) {
+        this.idClienteGateway = idClienteGateway;
     }
 
     public String getUltimosDigitos() {

@@ -1,5 +1,5 @@
+import { AvisoService } from '../../../core/services/aviso.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { ContaSessao } from '../conta-sessao';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
@@ -10,7 +10,6 @@ import { ContaService } from '../../../core/services/conta.service';
 import { PERFIL_PILOTO, PerfilCliente } from '../../../core/models/cliente.model';
 import { DroneDaConta } from '../../../core/models/compra.model';
 import { PreferenciaNotificacaoService } from '../../../core/services/preferencia-notificacao.service';
-import { ProblemDetail } from '../../../core/models/problem.model';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { MascaraDirective } from '../../../shared/directives/mascara.directive';
 import { somenteDigitos } from '../../../core/utils/documentos';
@@ -20,13 +19,13 @@ import { SenhaVisivel } from '../../../shared/components/senha-visivel/senha-vis
 /** "Minha conta > Perfil e dados" (protótipo 02, conta-perfil.html). */
 @Component({
   selector: 'app-conta-perfil',
-  imports: [AccountMenu, ReactiveFormsModule, RouterLink, MascaraDirective, SenhaVisivel],
-  providers: [ContaSessao],
+  imports: [ReactiveFormsModule, RouterLink, MascaraDirective, SenhaVisivel],
   templateUrl: './conta-perfil.html',
   styleUrl: './conta-perfil.scss',
 })
 export class ContaPerfil implements OnInit {
-  protected readonly sessao = inject(ContaSessao);
+  private readonly avisos = inject(AvisoService);
+  private readonly sessao = inject(ContaSessao);
   private readonly clientes = inject(ClienteService);
   private readonly fb = inject(FormBuilder);
   private readonly dialogoSenha = viewChild.required<ElementRef<HTMLDialogElement>>('dlgSenha');
@@ -84,7 +83,6 @@ export class ContaPerfil implements OnInit {
   ngOnInit(): void {
     this.clientes.perfil().subscribe((p) => {
       this.perfil.set(p);
-      this.sessao.resumo.set({ nome: p.nome, detalhe: p.email });
       this.form.patchValue({
         nome: p.nome ?? '',
         telefone: formatarTelefone(p.telefone),
@@ -126,6 +124,7 @@ export class ContaPerfil implements OnInit {
     if (this.form.invalid || this.salvando()) return;
     const v = this.form.getRawValue();
     const [d, m, a] = v.dataNascimento.split('/');
+    this.mensagem.set(null);
     this.salvando.set(true);
     if (this.novidades() !== this.novidadesSalvas) {
       const habilitado = this.novidades();
@@ -149,7 +148,8 @@ export class ContaPerfil implements OnInit {
         },
         error: (e: HttpErrorResponse) => {
           this.salvando.set(false);
-          this.mensagem.set({ texto: this.textoErro(e), ok: false });
+          this.avisos.mostrarErro(e, 'Não foi possível salvar. Tente novamente.',
+            (texto) => this.mensagem.set({ texto, ok: false }));
         },
       });
   }
@@ -160,12 +160,14 @@ export class ContaPerfil implements OnInit {
 
   /** Exclusão com anonimização (#46): depois, a sessão acaba e o login antigo deixa de valer. */
   excluirConta(): void {
+    this.erroExclusao.set(null);
     this.conta.excluirConta(this.senhaExclusao()).subscribe({
       next: () => {
         this.auth.limparSessao();
         void this.router.navigateByUrl('/');
       },
-      error: (e: HttpErrorResponse) => this.erroExclusao.set(this.textoErro(e)),
+      error: (e: HttpErrorResponse) => this.avisos.mostrarErro(e, 'Não foi possível excluir a conta.',
+        (mensagem) => this.erroExclusao.set(mensagem)),
     });
   }
 
@@ -198,6 +200,7 @@ export class ContaPerfil implements OnInit {
       this.mensagemSenha.set({ texto: 'Use letras e números na nova senha.', ok: false });
       return;
     }
+    this.mensagemSenha.set(null);
     this.clientes.trocarSenha({ senhaAtual: v.senhaAtual, senhaNova: v.senhaNova }).subscribe({
       next: () => {
         this.perfil.update((p) => (p ? { ...p, senhaAlteradaEm: new Date().toISOString() } : p));
@@ -205,12 +208,8 @@ export class ContaPerfil implements OnInit {
         this.mensagem.set({ texto: 'Senha atualizada.', ok: true });
       },
       error: (e: HttpErrorResponse) =>
-        this.mensagemSenha.set({ texto: this.textoErro(e), ok: false }),
+        this.avisos.mostrarErro(e, 'Não foi possível alterar a senha.',
+          (texto) => this.mensagemSenha.set({ texto, ok: false })),
     });
-  }
-
-  private textoErro(e: HttpErrorResponse): string {
-    const p = e.error as ProblemDetail | null;
-    return p?.errors?.[0]?.message ?? p?.detail ?? 'Não foi possível salvar. Tente novamente.';
   }
 }

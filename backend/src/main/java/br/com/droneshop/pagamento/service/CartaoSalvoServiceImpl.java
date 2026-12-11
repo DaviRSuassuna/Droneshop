@@ -10,6 +10,7 @@ import br.com.droneshop.exception.ResourceNotFoundException;
 import br.com.droneshop.exception.ServicoExternoIndisponivelException;
 import br.com.droneshop.exception.ValidationException;
 import br.com.droneshop.identidade.model.PerfilCliente;
+import br.com.droneshop.identidade.model.TipoPessoa;
 import br.com.droneshop.identidade.repository.PerfilClienteRepository;
 import br.com.droneshop.pagamento.client.AsaasClient;
 import br.com.droneshop.pagamento.client.AsaasClient.CartaoGateway;
@@ -21,6 +22,7 @@ import br.com.droneshop.pagamento.dto.PagamentoCheckoutRequestDTO.Cartao;
 import br.com.droneshop.pagamento.dto.PagamentoCheckoutRequestDTO.Titular;
 import br.com.droneshop.pagamento.model.CartaoSalvo;
 import br.com.droneshop.pagamento.repository.CartaoSalvoRepository;
+import br.com.droneshop.util.Documentos;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
@@ -55,8 +57,11 @@ public class CartaoSalvoServiceImpl implements CartaoSalvoService {
     @Transactional(dontRollbackOn = {ValidationException.class, ServicoExternoIndisponivelException.class})
     public CartaoSalvo salvar(Long idUsuario, CartaoSalvoRequestDTO dto, String ipCliente) {
         validarValidade(dto.cartao());
+        String documento = validarCpfTitular(dto.titular());
         PerfilCliente cliente = clientes.porUsuario(idUsuario);
-        String idCliente = clienteNoGateway(cliente);
+        bloquearPerfil(cliente);
+        registrarDocumentoNoPerfil(cliente, documento);
+        String idCliente = clienteNoGateway(cliente, documento);
         Tokenizacao dados = new Tokenizacao(idCliente, ipCliente, cartaoGateway(dto.cartao()),
                 titularGateway(cliente, dto.cartao(), dto.titular()));
 
@@ -72,7 +77,7 @@ public class CartaoSalvoServiceImpl implements CartaoSalvoService {
         } catch (ProcessingException e) {
             throw erroDeIntegracao(cliente, e);
         }
-        CartaoSalvo salvo = salvarToken(cliente, idUsuario, dto.cartao(), resposta);
+        CartaoSalvo salvo = salvarToken(cliente, idUsuario, dto.cartao(), resposta, documento, idCliente);
         if (salvo == null)
             throw erroDeIntegracao(cliente, null);
         return salvo;
@@ -85,6 +90,12 @@ public class CartaoSalvoServiceImpl implements CartaoSalvoService {
             throw ValidationException.of("cartao.anoValidade", "Cartão vencido (back)");
     }
 
+    static String validarCpfTitular(Titular titular) {
+        if (!Documentos.cpfValido(titular.cpf()))
+            throw ValidationException.of("titular.cpf", "CPF do titular inválido (back)");
+        return titular.cpf();
+    }
+
     static AsaasClient.Cartao cartaoGateway(Cartao cartao) {
         return new AsaasClient.Cartao(cartao.titular(), cartao.numero(), cartao.mesValidade(), cartao.anoValidade(),
                 cartao.cvv());
@@ -95,26 +106,45 @@ public class CartaoSalvoServiceImpl implements CartaoSalvoService {
                 titular.numeroEndereco(), titular.telefone());
     }
 
-    String clienteNoGateway(PerfilCliente cliente) {
+    void bloquearPerfil(PerfilCliente cliente) {
         clientes.getEntityManager().refresh(cliente, LockModeType.PESSIMISTIC_WRITE);
-        if (cliente.getIdClienteGateway() != null)
+    }
+
+    void registrarDocumentoNoPerfil(PerfilCliente cliente, String documento) {
+        clientes.bloquearDocumento(documento);
+        if (cliente.getDocumento() == null && !clientes.documentoEmUso(documento)) {
+            cliente.setDocumento(documento);
+            cliente.setTipoPessoa(documento.length() == 14 ? TipoPessoa.PJ : TipoPessoa.PF);
+            cliente.setIdClienteGateway(null);
+        }
+    }
+
+    String clienteNoGateway(PerfilCliente cliente, String documento) {
+        boolean documentoDoPerfil = documento.equals(cliente.getDocumento());
+        if (documentoDoPerfil && cliente.getIdClienteGateway() != null)
             return cliente.getIdClienteGateway();
 
         ClienteGateway resposta;
         try {
-            resposta = gateway.criarCliente(
-                    new NovoCliente(cliente.getNome(), cliente.getDocumento(), cliente.getUsuario().getEmail()));
+            var encontrados = gateway.listarClientes(documento, 1);
+            if (encontrados == null || encontrados.data() == null)
+                throw erroDeIntegracao(cliente, null);
+            resposta = encontrados.data().isEmpty()
+                    ? gateway.criarCliente(new NovoCliente(cliente.getNome(), documento, cliente.getUsuario().getEmail()))
+                    : encontrados.data().getFirst();
         } catch (ProcessingException | WebApplicationException e) {
             throw erroDeIntegracao(cliente, e);
         }
         if (resposta == null || resposta.id() == null || resposta.id().isBlank())
             throw erroDeIntegracao(cliente, null);
 
-        cliente.setIdClienteGateway(resposta.id());
+        if (documentoDoPerfil)
+            cliente.setIdClienteGateway(resposta.id());
         return resposta.id();
     }
 
-    CartaoSalvo salvarToken(PerfilCliente cliente, Long idUsuario, Cartao dados, CartaoGateway resposta) {
+    CartaoSalvo salvarToken(PerfilCliente cliente, Long idUsuario, Cartao dados, CartaoGateway resposta,
+            String documento, String idClienteGateway) {
         if (resposta == null || resposta.creditCardToken() == null || resposta.creditCardToken().isBlank()
                 || resposta.creditCardNumber() == null || !resposta.creditCardNumber().matches("[0-9]{4}"))
             return null;
@@ -122,6 +152,8 @@ public class CartaoSalvoServiceImpl implements CartaoSalvoService {
         CartaoSalvo cartao = new CartaoSalvo();
         cartao.setCliente(cliente);
         cartao.setTokenGateway(resposta.creditCardToken());
+        cartao.setDocumentoPagador(documento);
+        cartao.setIdClienteGateway(idClienteGateway);
         cartao.setUltimosDigitos(resposta.creditCardNumber());
         cartao.setBandeira(resposta.creditCardBrand());
         cartao.setValidade(dados.mesValidade() + "/" + dados.anoValidade().substring(2));

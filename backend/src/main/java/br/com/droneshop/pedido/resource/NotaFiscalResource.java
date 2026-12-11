@@ -16,7 +16,6 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-/** NF-e simulada do pedido (#35). */
 @Path("pedidos/{id}/nota-fiscal")
 @RolesAllowed("ADMINISTRATIVO")
 @ModuloAdmin(ModuloSistema.PEDIDO)

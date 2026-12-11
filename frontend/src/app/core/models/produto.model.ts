@@ -58,6 +58,7 @@ interface ProdutoBase {
   destaque: boolean;
   preco: number | null;
   custoAquisicao: number | null;
+  ncm: string | null;
   margemPercentual: number | null;
   estoqueFisico: number | null;
   disponivel: number;
@@ -149,6 +150,7 @@ export interface ProdutoDTO {
   destaque: boolean;
   preco: number | null;
   custoAquisicao: number | null;
+  ncm: string | null;
   pesoEmbalagemKg: number | null;
   alturaEmbalagemCm: number | null;
   larguraEmbalagemCm: number | null;

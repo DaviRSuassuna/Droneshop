@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.util.Map;
 
@@ -52,6 +53,14 @@ class ClienteResourceTest {
                 .body("tipoPessoa.nome", equalTo("PF"))
                 .body(not(containsString("senha")));
         Api.tentarLogin(email, "segredo123").then().statusCode(200).body("papeis", contains("CLIENTE"));
+    }
+
+    @Test
+    void criaContaPfSemDocumentoNemTipo() {
+        Map<String, Object> conta = Fixtures.novaConta(email());
+        conta.remove("idTipoPessoa");
+        conta.remove("documento");
+        criarConta(conta).statusCode(200).body("tipoPessoa.nome", equalTo("PF")).body("documento", nullValue());
     }
 
     @Test

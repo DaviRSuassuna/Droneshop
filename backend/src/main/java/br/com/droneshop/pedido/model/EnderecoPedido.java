@@ -10,6 +10,9 @@ public class EnderecoPedido {
     @Column(name = "entrega_destinatario", length = 150)
     private String destinatario;
 
+    @Column(name = "entrega_telefone", length = 11)
+    private String telefone;
+
     @Column(name = "entrega_logradouro", length = 150)
     private String logradouro;
 
@@ -37,6 +40,14 @@ public class EnderecoPedido {
 
     public void setDestinatario(String destinatario) {
         this.destinatario = destinatario;
+    }
+
+    public String getTelefone() {
+        return telefone;
+    }
+
+    public void setTelefone(String telefone) {
+        this.telefone = telefone;
     }
 
     public String getLogradouro() {

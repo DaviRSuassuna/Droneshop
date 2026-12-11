@@ -90,11 +90,20 @@
           } @else {
             <button class="btn p" type="button" disabled>Esgotado</button>
           }
-          <a class="btn sq" routerLink="/conta/favoritos" aria-label="Salvar nos favoritos"
-            ><svg class="ico"><use href="#i-heart" /></svg
-          ></a>
+          <button
+            class="btn sq"
+            type="button"
+            [attr.aria-pressed]="favorito()"
+            [attr.aria-label]="favorito() ? 'Remover dos favoritos' : 'Salvar nos favoritos'"
+            [disabled]="atualizandoFavoritos()"
+            (click)="alternarFavorito(p.id)"
+          >
+            <svg class="ico" [style.fill]="favorito() ? 'currentColor' : null" aria-hidden="true">
+              <use href="#i-heart" />
+            </svg>
+          </button>
         </div>
-        @if (erroCarrinho(); as e) {
+        @if (erroFavoritos() || erroCarrinho(); as e) {
           <p class="formnote" role="alert">{{ e }}</p>
         }
         <div class="perks">

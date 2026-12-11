@@ -1,4 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ResumoConta } from '../../layout/storefront/account-menu/areas-conta';
 import { AuthService } from '../../core/services/auth.service';
@@ -11,15 +12,20 @@ import { AuthService } from '../../core/services/auth.service';
 export class ContaSessao {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private nomeAtualizado?: string;
 
   readonly resumo = signal<ResumoConta | null>(null);
 
   carregar(): void {
-    this.auth.eu().subscribe((p) => this.resumo.set({ nome: p.nome, detalhe: p.email }));
+    this.auth.eu().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((p) => {
+      this.resumo.set({ nome: this.nomeAtualizado ?? p.nome, detalhe: p.email });
+    });
   }
 
   /** Atualiza o nome mostrado no menu depois de salvar o perfil. */
   renomear(nome: string): void {
+    this.nomeAtualizado = nome;
     this.resumo.update((r) => (r ? { ...r, nome } : r));
   }
 

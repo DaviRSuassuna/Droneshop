@@ -44,6 +44,7 @@ class PagamentoResourceTest {
         long pedido = Fixtures.pedidoPendente(cliente, produto, 2, Fixtures.CARTAO, parcelas);
         var dados = given().when().get("/pedidos/{id}", pedido).then().statusCode(200).extract().jsonPath();
         var pagamento = cartao();
+        Object cpfTitular = ((Map<?, ?>) pagamento.get("titular")).get("cpf");
         pagamento.put("parcelas", parcelas);
         pagamento.put("valor", 1);
         pagamento.put("totalValue", 2);
@@ -56,7 +57,7 @@ class PagamentoResourceTest {
                 .body("externalReference", equalTo(Long.toString(pedido)))
                 .body("billingType", equalTo("CREDIT_CARD"))
                 .body("creditCardHolderInfo.email", equalTo(cliente.email()))
-                .body("creditCardHolderInfo.cpfCnpj", equalTo("00000000000"))
+                .body("creditCardHolderInfo.cpfCnpj", equalTo(cpfTitular))
                 .body("creditCardHolderInfo.addressNumber", equalTo("10"))
                 .body("remoteIp", notNullValue())
                 .body("usouToken", equalTo(false))
@@ -67,7 +68,7 @@ class PagamentoResourceTest {
         anonimo().when().get("/asaas-falso/teste/clientes/{id}", clienteGateway).then().statusCode(200)
                 .body("email", equalTo(cliente.email()))
                 .body("name", notNullValue())
-                .body("cpfCnpj", notNullValue());
+                .body("cpfCnpj", equalTo(cpfTitular));
 
         sincronizar(cliente, pedido, id).statusCode(200).body("status.nome", equalTo("APROVADO"));
         given().when().get("/pedidos/{id}", pedido).then().statusCode(200).body("status.nome", equalTo("PAGO"));
@@ -119,6 +120,72 @@ class PagamentoResourceTest {
                 .body("find { it.vigente }.gatewayTransacaoId", equalTo(aprovado))
                 .body("find { !it.vigente }.status.nome", equalTo("RECUSADO"))
                 .body("find { !it.vigente }.gatewayTransacaoId", nullValue());
+    }
+
+    @Test
+    void pixSemDocumentoNoRequestENoPerfilResponde400() {
+        var cliente = Fixtures.novoClienteSemDocumento();
+        long produto = Fixtures.criarAcessorio(300.0, 10).id();
+        long pedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.PIX);
+
+        checkout(cliente, pedido, PIX).statusCode(400).body("errors.field", hasItem("documentoPagador"));
+        checkout(cliente, pedido, Map.of("metodo", "PIX", "documentoPagador", "00000000000"))
+                .statusCode(400).body("errors.field", hasItem("documentoPagador"));
+    }
+
+    @Test
+    void pixCongelaDocumentoDoRequestEEnviaAoAsaas() {
+        var cliente = Fixtures.novoCliente();
+        long produto = Fixtures.criarAcessorio(300.0, 10).id();
+        long pedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.PIX);
+        String perfil = como(cliente.token()).when().get("/conta/perfil").then().statusCode(200)
+                .extract().path("documento");
+        String documento = Dados.cnpjValido();
+        String transacao = checkout(cliente, pedido, Map.of("metodo", "PIX", "documentoPagador",
+                Dados.mascararCnpj(documento)))
+                .statusCode(200).extract().path("idPagamentoGateway");
+        String customer = cobranca(transacao).statusCode(200).extract().path("customer");
+
+        checkout(cliente, pedido, PIX).statusCode(200).body("idPagamentoGateway", equalTo(transacao));
+        aprovarPixNoGateway(transacao);
+        sincronizar(cliente, pedido, transacao).statusCode(200).body("status.nome", equalTo("APROVADO"));
+        anonimo().when().get("/asaas-falso/teste/clientes/{id}", customer).then().statusCode(200)
+                .body("cpfCnpj", equalTo(documento));
+        como(cliente.token()).when().get("/conta/pedidos/{id}", pedido).then().statusCode(200)
+                .body("documentoPagador", equalTo(documento));
+        given().when().get("/pedidos/{id}", pedido).then().statusCode(200)
+                .body("documentoPagador", equalTo(documento));
+        como(cliente.token()).when().get("/conta/perfil").then().statusCode(200).body("documento", equalTo(perfil));
+    }
+
+    @Test
+    void pixPreenchePerfilUmaVezEPermiteDocumentoDeOutroCliente() {
+        var titular = Fixtures.novoCliente();
+        String usado = como(titular.token()).when().get("/conta/perfil").then().statusCode(200)
+                .extract().path("documento");
+        var cliente = Fixtures.novoClienteSemDocumento();
+        long produto = Fixtures.criarAcessorio(300.0, 10).id();
+        long pedidoTitular = Fixtures.pedidoPendente(titular, produto, 1, Fixtures.PIX);
+        String transacaoTitular = checkout(titular, pedidoTitular, PIX).statusCode(200)
+                .extract().path("idPagamentoGateway");
+        long primeiroPedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.PIX);
+        long segundoPedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.PIX);
+        long terceiroPedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.PIX);
+        String documento = Fixtures.cpfValido();
+
+        String transacao = checkout(cliente, primeiroPedido, Map.of("metodo", "PIX", "documentoPagador", usado))
+                .statusCode(200).extract().path("idPagamentoGateway");
+        given().when().get("/pedidos/{id}", primeiroPedido).then().statusCode(200)
+                .body("documentoPagador", equalTo(usado));
+        String customer = cobranca(transacaoTitular).statusCode(200).extract().path("customer");
+        cobranca(transacao).statusCode(200).body("customer", equalTo(customer));
+        como(cliente.token()).when().get("/conta/perfil").then().statusCode(200).body("documento", nullValue());
+        checkout(cliente, segundoPedido, Map.of("metodo", "PIX", "documentoPagador", documento)).statusCode(200);
+        como(cliente.token()).when().get("/conta/perfil").then().statusCode(200).body("documento", equalTo(documento));
+
+        checkout(cliente, terceiroPedido, PIX).statusCode(200);
+        given().when().get("/pedidos/{id}", terceiroPedido).then().statusCode(200)
+                .body("documentoPagador", equalTo(documento));
     }
 
     @Test
@@ -247,8 +314,12 @@ class PagamentoResourceTest {
         long produto = Fixtures.criarAcessorio(300.0, 10).id();
         long pedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.CARTAO);
         var dados = cartao();
+        Object cpfTitular = ((Map<?, ?>) dados.get("titular")).get("cpf");
+        dados.put("documentoPagador", "ignorado");
         dados.put("salvarCartao", true);
-        checkout(cliente, pedido, dados).statusCode(200).body("status.nome", equalTo("APROVADO"));
+        String idPagamento = checkout(cliente, pedido, dados).statusCode(200)
+                .body("status.nome", equalTo("APROVADO")).extract().path("idPagamentoGateway");
+        String customer = cobranca(idPagamento).statusCode(200).extract().path("customer");
         int idCartao = como(cliente.token()).when().get("/conta/cartoes").then().statusCode(200)
                 .body("$", hasSize(1))
                 .body("[0].ultimosDigitos", equalTo("4242"))
@@ -259,10 +330,14 @@ class PagamentoResourceTest {
                 .extract().path("[0].id");
         long outroPedido = Fixtures.pedidoPendente(cliente, produto, 1, Fixtures.CARTAO);
         String transacao = checkout(cliente, outroPedido,
-                Map.of("metodo", "CARTAO_CREDITO", "parcelas", 1, "idCartaoSalvo", idCartao))
+                Map.of("metodo", "CARTAO_CREDITO", "parcelas", 1, "idCartaoSalvo", idCartao, "documentoPagador",
+                        Dados.cnpjValido()))
                 .statusCode(200).body("status.nome", equalTo("APROVADO")).extract().path("idPagamentoGateway");
         cobranca(transacao).statusCode(200)
-                .body("usouToken", equalTo(true)).body("creditCardHolderInfo", nullValue());
+                .body("usouToken", equalTo(true)).body("creditCardHolderInfo", nullValue())
+                .body("customer", equalTo(customer));
+        given().when().get("/pedidos/{id}", outroPedido).then().statusCode(200)
+                .body("documentoPagador", equalTo(cpfTitular));
     }
 
     @Test

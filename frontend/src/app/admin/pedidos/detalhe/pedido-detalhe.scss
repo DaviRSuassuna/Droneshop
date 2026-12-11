@@ -2,6 +2,9 @@
   display: block;
   min-width: 0;
 }
+.acts {
+  align-items: center;
+}
 .numero {
   font-weight: 400;
   font-size: 28px;
@@ -15,6 +18,23 @@
 }
 .itens tr {
   cursor: default;
+}
+.itens .series {
+  display: table-cell;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.series form {
+  display: grid;
+  gap: 12px;
+}
+.series .btn {
+  justify-self: start;
+}
+.series ul {
+  margin: 0;
+  padding-inline-start: 1em;
 }
 .valor {
   font: 300 16px var(--display);
@@ -90,7 +110,11 @@
     min-width: 0;
     white-space: normal !important;
   }
-  .itens td:has(.pc) {
+  .itens td:has(.pc),
+  .itens td.series {
     grid-column: 1 / -1;
+  }
+  .itens td.series {
+    display: block;
   }
 }

@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { Observable, concatMap, from, map, of, toArray } from 'rxjs';
 import { Chamado, MensagemChamado } from '../../core/models/chamado.model';
 import { PedidoListagem } from '../../core/models/pedido.model';
-import { ProblemDetail } from '../../core/models/problem.model';
+import { AvisoService } from '../../core/services/aviso.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AnexoService } from '../../core/services/anexo.service';
 import { ChamadoService } from '../../core/services/chamado.service';
@@ -25,6 +25,7 @@ import { PRAZOS_PADRAO, PrazosLoja, RAPIDAS, TEMAS, TemaSuporte } from './suport
   styleUrl: './suporte.scss',
 })
 export class Suporte implements OnInit {
+  private readonly avisos = inject(AvisoService);
   private readonly fb = inject(FormBuilder);
   private readonly chamados = inject(ChamadoService);
   private readonly contaPedidos = inject(ContaPedidoService);
@@ -160,8 +161,8 @@ export class Suporte implements OnInit {
         },
         error: (e: HttpErrorResponse) => {
           this.enviando.set(false);
-          const p = e.error as ProblemDetail | null;
-          this.erro.set(p?.errors?.[0]?.message ?? 'Não foi possível abrir o chamado.');
+          this.avisos.mostrarErro(e, 'Não foi possível abrir o chamado.',
+            (mensagem) => this.erro.set(mensagem));
         },
       });
   }
@@ -194,14 +195,16 @@ export class Suporte implements OnInit {
   responder(): void {
     const c = this.aberto();
     if (!c || this.resposta.invalid) return;
+    this.erroResposta.set(null);
     this.chamados.responder(c.id, this.resposta.value).subscribe({
       next: () => {
         this.resposta.reset('');
         this.abrir(c);
       },
       error: (e: HttpErrorResponse) =>
-        this.erroResposta.set(
+        this.avisos.mostrarErro(e,
           e.status === 409 ? 'Este chamado foi encerrado.' : 'Não foi possível enviar a mensagem.',
+          (mensagem) => this.erroResposta.set(mensagem),
         ),
     });
   }

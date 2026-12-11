@@ -9,6 +9,9 @@ import {
   ItemEstoque,
   MovimentoEstoque,
   MovimentoEstoqueRequest,
+  STATUS_UNIDADE,
+  UnidadeIndividual,
+  UnidadeIndividualRequest,
 } from '../models/estoque.model';
 
 /** Saldo por produto e movimentos de estoque (#13). Movimento não se edita nem se exclui. */
@@ -16,6 +19,7 @@ import {
 export class EstoqueService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/estoque`;
+  private readonly unidadesUrl = `${environment.apiUrl}/unidades`;
 
   exportar(filtro: FiltroEstoque = {}): Observable<Blob> {
     let params = new HttpParams();
@@ -52,5 +56,26 @@ export class EstoqueService {
 
   registrarMovimento(dto: MovimentoEstoqueRequest): Observable<MovimentoEstoque> {
     return this.http.post<MovimentoEstoque>(`${this.baseUrl}/movimentos`, dto);
+  }
+
+  listarUnidadesDisponiveis(
+    idProduto: number,
+    serie: string,
+    page = 0,
+  ): Observable<PageResponse<UnidadeIndividual>> {
+    const params = { idProduto, serie, idStatus: STATUS_UNIDADE.DISPONIVEL, page };
+    return this.http.get<PageResponse<UnidadeIndividual>>(this.unidadesUrl, { params });
+  }
+
+  listarUnidadesDisponiveisMaisAntigas(
+    idProduto: number,
+    pageSize: number,
+  ): Observable<PageResponse<UnidadeIndividual>> {
+    const params = { idProduto, idStatus: STATUS_UNIDADE.DISPONIVEL, ordem: 'antigas', pageSize };
+    return this.http.get<PageResponse<UnidadeIndividual>>(this.unidadesUrl, { params });
+  }
+
+  criarUnidade(dto: UnidadeIndividualRequest): Observable<UnidadeIndividual> {
+    return this.http.post<UnidadeIndividual>(this.unidadesUrl, dto);
   }
 }

@@ -215,22 +215,22 @@ export class AdminNav {
             },
             {
               rotulo: 'Auditoria',
-              rota: 'C:/Program Files/Git/admin/auditoria',
+              rota: '/admin/auditoria',
               descricao: 'Log das ações do painel',
             },
             {
               rotulo: 'Chamados',
-              rota: 'C:/Program Files/Git/admin/chamados',
+              rota: '/admin/chamados',
               descricao: 'Suporte ao cliente',
             },
             {
               rotulo: 'Moderação',
-              rota: 'C:/Program Files/Git/admin/moderacao',
+              rota: '/admin/moderacao',
               descricao: 'Perguntas e avaliações',
             },
             {
               rotulo: 'Propostas de empresas',
-              rota: 'C:/Program Files/Git/admin/leads-empresas',
+              rota: '/admin/leads-empresas',
               descricao: 'Vendas corporativas',
             },
             {

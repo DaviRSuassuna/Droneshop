@@ -75,3 +75,21 @@ export interface MovimentoEstoqueRequest {
   quantidade: number;
   observacao: string | null;
 }
+
+export const STATUS_UNIDADE = { DISPONIVEL: 1 } as const;
+
+export interface UnidadeIndividual {
+  id: number;
+  produto: { id: number; sku: string; nome: string };
+  numeroSerie: string;
+  registroAnac: string | null;
+  status: StatusRef;
+  validadeGarantia: string | null;
+  itemPedido: { id: number; idPedido: number } | null;
+}
+
+export interface UnidadeIndividualRequest {
+  idProduto: number;
+  numeroSerie: string;
+  registroAnac?: string;
+}

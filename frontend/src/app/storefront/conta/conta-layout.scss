@@ -1,0 +1,23 @@
+:host,
+app-account-menu {
+  display: contents;
+}
+
+router-outlet {
+  display: none;
+}
+
+.account {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 30px;
+  align-items: start;
+  padding-top: 30px;
+  padding-bottom: 80px;
+}
+
+@media (max-width: 1100px) {
+  .account {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

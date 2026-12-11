@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -6,24 +5,21 @@ import { RouterLink } from '@angular/router';
 import { Subscription, finalize, forkJoin } from 'rxjs';
 import { EnderecoCliente, TIPO_PESSOA } from '../../../core/models/cliente.model';
 import { CartaoSalvo } from '../../../core/models/compra.model';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { ClienteService } from '../../../core/services/cliente.service';
 import { ContaService } from '../../../core/services/conta.service';
 import { EnderecoClienteService } from '../../../core/services/endereco-cliente.service';
 import { aplicarMascara, somenteDigitos } from '../../../core/utils/documentos';
-import { AccountMenu } from '../../../layout/storefront/account-menu/account-menu';
 import { MascaraDirective } from '../../../shared/directives/mascara.directive';
-import { ContaSessao } from '../conta-sessao';
 
 @Component({
   selector: 'app-conta-pagamentos',
-  imports: [AccountMenu, RouterLink, ReactiveFormsModule, MascaraDirective],
-  providers: [ContaSessao],
+  imports: [RouterLink, ReactiveFormsModule, MascaraDirective],
   templateUrl: './conta-pagamentos.html',
   styleUrl: './conta-pagamentos.scss',
 })
 export class ContaPagamentos implements OnInit {
-  protected readonly sessao = inject(ContaSessao);
+  private readonly avisos = inject(AvisoService);
   private readonly conta = inject(ContaService);
   private readonly clientes = inject(ClienteService);
   private readonly enderecosCliente = inject(EnderecoClienteService);
@@ -49,7 +45,6 @@ export class ContaPagamentos implements OnInit {
   });
 
   ngOnInit(): void {
-    this.sessao.carregar();
     this.carregar();
   }
 
@@ -72,12 +67,12 @@ export class ContaPagamentos implements OnInit {
     ).subscribe({
       next: ({ perfil, enderecos }) => {
         this.form.patchValue({
-          cpf: perfil.tipoPessoa.id === TIPO_PESSOA.PF ? perfil.documento : '',
+          cpf: perfil.tipoPessoa.id === TIPO_PESSOA.PF ? (perfil.documento ?? '') : '',
           telefone: aplicarMascara(perfil.telefone ?? '', 'telefone'),
         });
         this.enderecosCobranca.set(enderecos.filter((endereco) => endereco.cobranca));
       },
-      error: () => this.mensagem.set('Não foi possível carregar os dados do titular.'),
+      error: (e) => this.avisos.mostrarErro(e, 'Não foi possível carregar os dados do titular.'),
     });
   }
 
@@ -126,10 +121,8 @@ export class ContaPagamentos implements OnInit {
           this.fechar();
           this.carregar();
         },
-        error: (e: HttpErrorResponse) => {
-          const p = e.error as ProblemDetail | null;
-          this.mensagem.set(p?.errors?.[0]?.message ?? p?.detail ?? 'Não foi possível salvar o cartão.');
-        },
+        error: (e) => this.avisos.mostrarErro(e, 'Não foi possível salvar o cartão.',
+          (mensagem) => this.mensagem.set(mensagem)),
       });
   }
 

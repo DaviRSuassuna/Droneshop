@@ -1,5 +1,7 @@
 export type Papel = 'CLIENTE' | 'ADMINISTRATIVO' | 'ADMIN';
 
+export const PAPEIS_PAINEL = ['ADMINISTRATIVO'] as const satisfies readonly Papel[];
+
 export interface UsuarioAutenticado {
   id: number;
   nome: string;

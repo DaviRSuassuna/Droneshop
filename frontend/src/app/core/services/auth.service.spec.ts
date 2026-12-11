@@ -53,13 +53,11 @@ describe('AuthService', () => {
     expect(sessionStorage.getItem('aeria-auth-token')).toBeNull();
   });
 
-  it('envia documento e consentimentos ao cadastrar', () => {
+  it('envia os consentimentos ao cadastrar sem documento e tipo de pessoa', () => {
     const conta: ContaDTO = {
       nome: 'Ana Lima',
       email: 'ana@exemplo.com',
       senha: 'senha-ficticia',
-      idTipoPessoa: 1,
-      documento: '529.982.247-25',
       telefone: '',
       consentimentos: [{ tipo: 'TERMOS', versao: '2026-10' }],
     };

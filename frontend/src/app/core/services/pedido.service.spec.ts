@@ -68,6 +68,49 @@ describe('PedidoService', () => {
     req.flush({ id: 7, numero: 'AER-000007' });
   });
 
+  it('vincula as unidades ao item do pedido por POST', () => {
+    service.vincularUnidades(7, 19, [8, 9]).subscribe();
+    const req = http.expectOne(`${url}/7/itens/19/unidades`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ idsUnidades: [8, 9] });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('lista as notas fiscais do pedido por GET sem corpo', () => {
+    service.notasFiscais(7).subscribe();
+    const req = http.expectOne(`${url}/7/nota-fiscal`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.body).toBeNull();
+    req.flush([]);
+  });
+
+  it('emite a nota fiscal do pedido por POST sem corpo', () => {
+    service.emitirNotaFiscal(7).subscribe();
+    const req = http.expectOne(`${url}/7/nota-fiscal`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
+    req.flush({ id: 3 });
+  });
+
+  it('simula o rastreio por POST com o id do pedido na query e sem corpo', () => {
+    service.simularRastreio(7).subscribe((resposta) => expect(resposta.processados).toBe(1));
+    const req = http.expectOne(`${environment.apiUrl}/admin/rotinas/simular-rastreio?idPedido=7`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.params.keys()).toEqual(['idPedido']);
+    expect(req.request.params.get('idPedido')).toBe('7');
+    expect(req.request.body).toBeNull();
+    req.flush({ processados: 1 });
+  });
+
+  it('consulta as NF-e em processamento por POST sem parâmetros ou corpo', () => {
+    service.consultarNfe().subscribe((resposta) => expect(resposta.processados).toBe(1));
+    const req = http.expectOne(`${environment.apiUrl}/admin/rotinas/consultar-nfe`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.params.keys()).toEqual([]);
+    expect(req.request.body).toBeNull();
+    req.flush({ processados: 1 });
+  });
+
   it('altera o status com PATCH e observação sem espaços', () => {
     let concluiu = false;
     service.alterarStatus(7, 4, '  Postado nos Correios ').subscribe(() => (concluiu = true));

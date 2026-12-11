@@ -20,7 +20,7 @@ public class PerfilCliente extends DefaultEntity {
     @Column(nullable = false, length = 150)
     private String nome;
 
-    // CPF ou CNPJ só com dígitos; nulo só em conta excluída (anonimizada, #46)
+    // CPF ou CNPJ só com dígitos; pode estar ausente no cadastro ou após anonimização (#46)
     @Column(unique = true, length = 14)
     private String documento;
 

@@ -34,26 +34,26 @@
       <a class="tlink arrow" routerLink="/drones">Comparar modelos</a>
     </div>
     <div class="sectors">
-      <a class="sector" href="#contato"
+      <a class="sector" routerLink="/drones" [queryParams]="{ subcategoria: 'mapeamento-e-inspecao' }"
         ><div class="art-box"><app-desenho tipo="map" /></div>
         <div class="body">
           <h3>Mapeamento e topografia</h3>
           <p>Heron Survey Pro com RTK, software de fotogrametria e treinamento incluso.</p>
-          <div class="meta"><span>@if (precos()['heron-survey-pro']; as p) {a partir de <b>{{ p | preco }}</b>} @else {Sob proposta}</span><span class="arrow">Solicitar proposta</span></div>
+          <div class="meta"><span>@if (precos()['heron-survey-pro']; as p) {a partir de <b>{{ p | preco }}</b>} @else {Sob proposta}</span><span class="arrow">Ver modelos</span></div>
         </div></a
-      ><a class="sector" href="#contato"
+      ><a class="sector" routerLink="/drones" [queryParams]="{ subcategoria: 'mapeamento-e-inspecao' }"
         ><div class="art-box"><app-desenho tipo="agro" /></div>
         <div class="body">
           <h3>Agronegócio</h3>
           <p>Atlas Agro 10L, pulverização de precisão e plano de manutenção em campo.</p>
-          <div class="meta"><span>@if (precos()['atlas-agro-10l']; as p) {a partir de <b>{{ p | preco }}</b>} @else {Sob proposta}</span><span class="arrow">Solicitar proposta</span></div>
+          <div class="meta"><span>@if (precos()['atlas-agro-10l']; as p) {a partir de <b>{{ p | preco }}</b>} @else {Sob proposta}</span><span class="arrow">Ver modelos</span></div>
         </div></a
-      ><a class="sector" href="#contato"
+      ><a class="sector" routerLink="/drones" [queryParams]="{ subcategoria: 'mapeamento-e-inspecao' }"
         ><div class="art-box"><app-desenho tipo="insp" /></div>
         <div class="body">
           <h3>Inspeção e segurança</h3>
           <p>Frota Falcon X2 Enterprise com câmera térmica e gestão centralizada de voos.</p>
-          <div class="meta"><span>Sob proposta</span><span class="arrow">Solicitar proposta</span></div>
+          <div class="meta"><span>Sob proposta</span><span class="arrow">Ver modelos</span></div>
         </div></a
       >
     </div>
@@ -163,8 +163,6 @@
           </button>
           @if (sucesso()) {
             <span class="formnote check" role="status">Recebemos o seu pedido. Um consultor responde em até 1 dia útil.</span>
-          } @else if (erroGeral(); as e) {
-            <span class="formnote check" role="alert">{{ e }}</span>
           } @else {
             <span class="formnote check">Resposta em até 1 dia útil.</span>
           }

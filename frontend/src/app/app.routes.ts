@@ -3,13 +3,14 @@ import { authGuard } from './core/guards/auth.guard';
 import { papelGuard } from './core/guards/papel.guard';
 import { AdminLayout } from './layout/admin/admin-layout';
 import { StorefrontLayout } from './layout/storefront/storefront-layout';
+import { PAPEIS_PAINEL } from './core/models/auth.model';
 import { TIPO_PRODUTO } from './core/models/produto.model';
 
 export const routes: Routes = [
   {
     path: 'admin',
     component: AdminLayout,
-    canActivateChild: [authGuard, papelGuard(['ADMINISTRATIVO'])],
+    canActivateChild: [authGuard, papelGuard(PAPEIS_PAINEL)],
     children: [
       {
         path: '',
@@ -327,9 +328,17 @@ export const routes: Routes = [
         path: 'ofertas',
         loadComponent: () => import('./storefront/catalogo/ofertas/ofertas').then((m) => m.Ofertas),
       },
+      {
+        path: 'conta/notificacoes',
+        canActivate: [authGuard, papelGuard(['CLIENTE'])],
+        loadComponent: () =>
+          import('./storefront/notificacoes/conta-notificacoes').then((m) => m.ContaNotificacoes),
+      },
       // loja do cliente (trilha A): Minha conta
       {
         path: 'conta',
+        loadComponent: () =>
+          import('./storefront/conta/conta-layout').then((m) => m.ContaLayout),
         canActivateChild: [authGuard, papelGuard(['CLIENTE'])],
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'perfil' },
@@ -364,13 +373,6 @@ export const routes: Routes = [
             path: 'drones',
             loadComponent: () =>
               import('./storefront/conta/drones/conta-drones').then((m) => m.ContaDrones),
-          },
-          {
-            path: 'notificacoes',
-            loadComponent: () =>
-              import('./storefront/notificacoes/conta-notificacoes').then(
-                (m) => m.ContaNotificacoes,
-              ),
           },
         ],
       },

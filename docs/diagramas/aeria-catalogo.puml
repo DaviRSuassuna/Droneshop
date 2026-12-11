@@ -142,6 +142,7 @@ abstract class Produto {
   -tipo: TipoProduto
   -nome: String
   -sku: String
+  -ncm: String
   -descricaoCurta: String
   -descricao: String
   -slug: String

@@ -45,12 +45,13 @@ public class UnidadeIndividualResource {
     @Transactional
     public PageResponse<UnidadeIndividualResponseDTO> buscar(@QueryParam("serie") String serie,
             @QueryParam("idProduto") Long idProduto, @QueryParam("idStatus") Long idStatus,
+            @QueryParam("ordem") String ordem,
             @QueryParam("page") @DefaultValue("0") int page,
             @QueryParam("pageSize") @DefaultValue("10") int pageSize) {
         StatusUnidade status = StatusUnidade.valueOf(idStatus);
         if (idStatus != null && status == null)
             throw ValidationException.of("idStatus", "Status de unidade inexistente (back)");
-        var q = unidades.filtrar(serie, idProduto, status);
+        var q = unidades.filtrar(serie, idProduto, status, "antigas".equals(ordem));
         return PageResponse.of(q.page(page, pageSize).list(), page, pageSize, q.count(),
                 UnidadeIndividualResponseDTO::de);
     }

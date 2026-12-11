@@ -140,20 +140,6 @@
                   <span class="hint login-error" role="alert">{{ m }}</span>
                 }
               </div>
-              <div class="f w6">
-                <label for="documento">CPF ou CNPJ <span class="req">*</span></label>
-                <input
-                  id="documento"
-                  name="documento"
-                  type="text"
-                  inputmode="numeric"
-                  [(ngModel)]="novo.documento"
-                  required
-                />
-                @if (erroCampo('documento'); as m) {
-                  <span class="hint login-error" role="alert">{{ m }}</span>
-                }
-              </div>
               <div class="f">
                 <label for="senha-nova">Senha <span class="req">*</span></label>
                 <app-senha-visivel>
@@ -194,9 +180,6 @@
                 ><input class="ck" type="checkbox" name="novidades" [(ngModel)]="novidades" />Quero
                 receber novidades e ofertas por e-mail</label
               >
-              @if (erroCriar()) {
-                <p class="login-error check" role="alert">{{ erroCriar() }}</p>
-              }
               <button class="btn p check" type="submit" [disabled]="carregando()">
                 {{ carregando() ? 'Criando…' : 'Criar conta' }}
               </button>

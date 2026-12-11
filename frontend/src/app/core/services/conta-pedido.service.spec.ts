@@ -66,8 +66,8 @@ describe('ContaPedidoService', () => {
     req.flush(resposta);
   });
 
-  it('envia o Pix sem dados de cartão e devolve o QR Code', () => {
-    const dto: PagamentoCheckoutRequest = { metodo: 'PIX' };
+  it('envia o documento do pagador no Pix e devolve o QR Code', () => {
+    const dto: PagamentoCheckoutRequest = { metodo: 'PIX', documentoPagador: '12345678909' };
     const resposta: PagamentoCheckoutResponse = {
       status: { id: 1, nome: 'PENDENTE' },
       idPagamentoGateway: 'pay_teste',
@@ -133,12 +133,5 @@ describe('ContaPedidoService', () => {
     const req = http.expectOne(`${api}/conta/devolucoes`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(dto);
-  });
-
-  it('baixa o arquivo da nota pelo caminho devolvido', () => {
-    service.arquivo('/notas-fiscais/3/danfe').subscribe();
-    const req = http.expectOne(`${api}/notas-fiscais/3/danfe`);
-    expect(req.request.method).toBe('GET');
-    expect(req.request.responseType).toBe('blob');
   });
 });

@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  computed,
   effect,
   inject,
   signal,
@@ -18,6 +19,7 @@ import { LojaService } from '../../../core/services/loja.service';
 import { MarcaLoja } from '../../../core/models/loja.model';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { sairParaEntrar } from '../../../core/utils/sair-para-entrar';
 
 /** Depois desta altura o menu encolhe (protótipo: navbar-aceternity.js, bloco B). */
 export const ALTURA_ENCOLHE = 40;
@@ -27,7 +29,7 @@ export const ALTURA_SOME = 200;
 const FOLGA = 4;
 /** Atraso para fechar o mega menu, para o mouse passar do link para o painel. */
 export const ATRASO_FECHA_MEGA = 180;
-/** Abaixo desta largura o ícone da conta abre a folha em vez de ir para o perfil. */
+/** Abaixo desta largura o ícone da conta abre a folha. */
 const CONSULTA_CELULAR = '(max-width: 900px)';
 
 /**
@@ -60,6 +62,9 @@ export class StorefrontNav {
   readonly megaAberto = signal(false);
   readonly encolhido = signal(false);
   readonly escondido = signal(false);
+  protected readonly contaSemPapelCliente = computed(
+    () => this.auth.autenticado() && !this.auth.temPapel('CLIENTE'),
+  );
   /** "Por uso": subcategorias das categorias de drone do menu (D39, D43). */
   readonly usos = signal<{ id: number; nome: string; slug: string; categoria: string }[]>([]);
   readonly marcas = signal<MarcaLoja[]>([]);
@@ -179,7 +184,6 @@ export class StorefrontNav {
     if (!painel.contains(e.relatedTarget as Node | null)) this.fecharMega();
   }
 
-  /** No celular o ícone da conta abre a folha; no desktop segue para o perfil. */
   abrirConta(e: MouseEvent): void {
     if (!this.doc.defaultView?.matchMedia?.(CONSULTA_CELULAR).matches) return;
     e.preventDefault();
@@ -187,14 +191,7 @@ export class StorefrontNav {
   }
 
   sairDaConta(): void {
-    if (!this.auth.autenticado()) {
-      void this.router.navigateByUrl('/entrar');
-      return;
-    }
-
-    this.auth.sair().pipe(catchError(() => of(null))).subscribe(() => {
-      void this.router.navigateByUrl('/entrar');
-    });
+    sairParaEntrar(this.auth, this.router);
   }
 
   private fecharTudo(): void {

@@ -281,6 +281,12 @@
               <div class="unit"><input id="margem" [value]="margemTexto()" readonly aria-label="Margem" style="color: var(--mute)" /><em>%</em></div>
               <span class="hint">(preço − custo) ÷ preço</span>
             </div>
+            <div class="f">
+              <label for="ncm">NCM</label>
+              <input id="ncm" type="text" inputmode="numeric" maxlength="8" formControlName="ncm" aria-describedby="ncm-dica" [attr.aria-invalid]="campoInvalido('ncm')" />
+              <span id="ncm-dica" class="hint">8 dígitos; vazio usa o padrão da loja</span>
+              @if (mensagemErro('ncm'); as m) { <span class="erro">{{ m }}</span> }
+            </div>
             @if (ehKit) {
               <div class="f w2">
                 <label for="estoqueKit">Estoque</label>

@@ -57,6 +57,7 @@ export interface PedidoListagem {
   dataCadastro: string;
   /** Método do pagamento vigente (#89); null sem pagamento. */
   metodoPagamento: StatusRef | null;
+  documentoPagador?: string | null;
   /** Nome e foto de cada item, para as miniaturas de "Meus pedidos". */
   itens?: { idProduto: number; nome: string; imagemPrincipal: string | null; quantidade: number }[];
 }
@@ -69,6 +70,11 @@ export interface IndicadoresPedidos {
   devolucoesAbertas: number;
 }
 
+export interface UnidadeDoItemPedido {
+  id: number;
+  numeroSerie: string;
+}
+
 export interface ItemPedido {
   id: number;
   /** imagemPrincipal é a imagem atual do produto, não congelada (#87). */
@@ -76,6 +82,8 @@ export interface ItemPedido {
   quantidade: number;
   precoUnitarioCongelado: number;
   subtotal: number;
+  exigeNumeroSerie?: boolean;
+  unidades?: UnidadeDoItemPedido[];
 }
 
 /** Endereço congelado no pedido (D12). */
@@ -99,6 +107,7 @@ export interface EntregaPedido {
   custoCongelado: number;
   prazoCongeladoDias: number;
   codigoRastreio: string | null;
+  urlEtiquetaFrete: string | null;
 }
 
 /** Desconto do pedido por origem, cupom ou promoção (#29, RN13). */
@@ -137,6 +146,7 @@ export interface Pedido {
   enderecoEntrega: EnderecoPedido | null;
   descontos: DescontoPedido[];
   metodoPagamento: StatusRef | null;
+  documentoPagador?: string | null;
   /** Parcelas sem juros no cartão; 1 nos outros métodos. */
   parcelas?: number | null;
   pagamentos: PagamentoPedido[];
@@ -151,16 +161,21 @@ export interface Rastreio {
   eventos: { id: number; descricao: string; localizacao: string | null; dataHora: string }[];
 }
 
-/** NF-e simulada (#35). */
+export const TIPO_ORIGEM_NOTA = { VENDA: 1, DEVOLUCAO: 2 } as const;
+
+export const SITUACAO_NOTA_FISCAL = { PROCESSANDO: 1, AUTORIZADA: 2, REJEITADA: 3 } as const;
+
+/** NF-e simulada (#35) ou emitida pelo PlugNotas. */
 export interface NotaFiscal {
   id: number;
   tipoOrigem: StatusRef;
-  numero: string;
-  serie: string;
-  chaveAcesso: string;
+  situacao: StatusRef;
+  numero: string | null;
+  serie: string | null;
+  chaveAcesso: string | null;
   xmlUrl: string;
   danfeUrl: string;
-  dataEmissao: string;
+  dataEmissao: string | null;
 }
 
 /** Item de GET /pedidos/{id}/historico, em ordem cronológica. autor só quando a origem é MANUAL. */

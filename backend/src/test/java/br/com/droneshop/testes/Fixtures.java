@@ -12,6 +12,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
+import io.restassured.response.ValidatableResponse;
 
 /**
  * Massa de dados dos testes das issues, montada só pela API (nunca pelo banco).
@@ -318,23 +319,41 @@ public final class Fixtures {
 
     /** Cria a conta pela rota pública e faz login. */
     public static Cliente novoCliente() {
+        return novoCliente(true);
+    }
+
+    public static Cliente novoClienteSemDocumento() {
+        return novoCliente(false);
+    }
+
+    private static Cliente novoCliente(boolean comDocumento) {
         String email = Dados.sufixo() + "@cliente.com.br";
-        long id = RestAssured.given().contentType(ContentType.JSON).body(novaConta(email))
+        Map<String, Object> conta = novaConta(email);
+        if (!comDocumento) {
+            conta.remove("documento");
+            conta.remove("idTipoPessoa");
+        }
+        long id = RestAssured.given().contentType(ContentType.JSON).body(conta)
                 .when().post("/auth/cadastro").then().statusCode(200).extract().jsonPath().getLong("id");
         return new Cliente(id, email, "segredo123", Api.login(email, "segredo123"));
     }
 
     /** Endereço principal do cliente em Palmas; devolve o id. */
     public static long enderecoCliente(Cliente c) {
+        return enderecoCliente(c, CEP_DESTINO, idPalmas(), null);
+    }
+
+    private static long enderecoCliente(Cliente c, String cep, long idMunicipio, String telefone) {
         Map<String, Object> e = new HashMap<>();
         e.put("apelido", "Casa");
-        e.put("cep", CEP_DESTINO);
+        e.put("cep", cep);
         e.put("logradouro", "Quadra 104 Norte");
         e.put("numero", "10");
         e.put("complemento", "");
         e.put("bairro", "Plano Diretor Norte");
-        e.put("idMunicipio", idPalmas());
+        e.put("idMunicipio", idMunicipio);
         e.put("principal", true);
+        e.put("telefone", telefone);
         return Api.como(c.token()).contentType(ContentType.JSON).body(e)
                 .when().post("/conta/enderecos").then().statusCode(200).extract().jsonPath().getLong("id");
     }
@@ -374,18 +393,43 @@ public final class Fixtures {
     }
 
     public static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas) {
+        return pedidoPendente(c, idProduto, quantidade, idMetodo, parcelas, ENTREGA_PADRAO);
+    }
+
+    private static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas,
+            long idModalidadeEntrega) {
+        return pedidoPendente(c, idProduto, quantidade, idMetodo, parcelas, idModalidadeEntrega,
+                CEP_DESTINO, idPalmas());
+    }
+
+    private static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas,
+            long idModalidadeEntrega, String cep, long idMunicipio) {
+        return pedidoPendente(c, idProduto, quantidade, idMetodo, parcelas, idModalidadeEntrega, cep, idMunicipio,
+                null, null);
+    }
+
+    public static long pedidoPendenteComTelefoneNoEndereco(Cliente cliente, long idProduto, String telefone) {
+        return pedidoPendente(cliente, idProduto, 1, CARTAO, null, ENTREGA_PADRAO, CEP_DESTINO, idPalmas(),
+                null, telefone);
+    }
+
+    private static long pedidoPendente(Cliente c, long idProduto, int quantidade, long idMetodo, Integer parcelas,
+            long idModalidadeEntrega, String cep, long idMunicipio, String codigoCupom, String telefoneEndereco) {
         String carrinho = novoCarrinho();
         adicionar(carrinho, idProduto, quantidade);
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/vincular").then().statusCode(200);
+        if (codigoCupom != null)
+            Api.carrinho(c.token(), carrinho).contentType(ContentType.JSON).body(Map.of("codigo", codigoCupom))
+                    .when().post("/carrinho/cupom").then().statusCode(200);
         Api.carrinho(c.token(), carrinho).when().post("/carrinho/reservar").then().statusCode(200);
-        long idEndereco = enderecoCliente(c);
+        long idEndereco = enderecoCliente(c, cep, idMunicipio, telefoneEndereco);
         String servico = Api.carrinho(c.token(), carrinho).contentType(ContentType.JSON)
-                .body(Map.of("cep", CEP_DESTINO)).when().post("/frete/cotacao")
+                .body(Map.of("cep", cep)).when().post("/frete/cotacao")
                 .then().statusCode(200).extract().jsonPath()
-                .getString("find { it.modalidade.id == " + ENTREGA_PADRAO + " }.codigoServicoTransportadora");
+                .getString("find { it.modalidade.id == " + idModalidadeEntrega + " }.codigoServicoTransportadora");
         Map<String, Object> checkout = new HashMap<>();
         checkout.put("idEndereco", idEndereco);
-        checkout.put("idModalidadeEntrega", ENTREGA_PADRAO);
+        checkout.put("idModalidadeEntrega", idModalidadeEntrega);
         checkout.put("codigoServicoTransportadora", servico);
         checkout.put("idMetodoPagamento", idMetodo);
         if (parcelas != null)
@@ -396,9 +440,50 @@ public final class Fixtures {
 
     /** Pedido PAGO: pendente + cartão aprovado no Asaas falso. */
     public static long pedidoPago(Cliente c, long idProduto, int quantidade) {
-        long id = pedidoPendente(c, idProduto, quantidade, CARTAO);
+        return pedidoPago(c, idProduto, quantidade, ENTREGA_PADRAO);
+    }
+
+    public static long pedidoPago(Cliente c, long idProduto, int quantidade, long idModalidadeEntrega) {
+        long id = pedidoPendente(c, idProduto, quantidade, CARTAO, null, idModalidadeEntrega);
         pagarComCartao(c, id).then().statusCode(200).body("status.nome", org.hamcrest.Matchers.equalTo("APROVADO"));
         return id;
+    }
+
+    public static long pedidoEnviado(Cliente c, long idModalidadeEntrega) {
+        long pedido = pedidoPago(c, criarAcessorio(100.0, 5).id(), 1, idModalidadeEntrega);
+        mudarStatus(pedido, PEDIDO_SEPARACAO).then().statusCode(204);
+        mudarStatus(pedido, PEDIDO_ENVIADO).then().statusCode(204);
+        return pedido;
+    }
+
+    public static long pedidoPagoComPix(Cliente cliente, long idProduto, String cep, long idMunicipio) {
+        return pedidoPagoComPix(cliente, idProduto, cep, idMunicipio, null);
+    }
+
+    public static long pedidoPagoComPix(Cliente cliente, long idProduto, String cep, long idMunicipio, String codigoCupom) {
+        long pedido = pedidoPendente(cliente, idProduto, 1, PIX, null, ENTREGA_PADRAO, cep, idMunicipio,
+                codigoCupom, null);
+        String transacao = Api.como(cliente.token()).contentType(ContentType.JSON).body(Map.of("metodo", "PIX"))
+                .when().post("/pedidos/{id}/pagamentos/checkout", pedido)
+                .then().statusCode(200).extract().path("idPagamentoGateway");
+        Api.anonimo().when().post("/asaas-falso/sandbox/payment/{id}/confirm", transacao)
+                .then().statusCode(200);
+        Api.como(cliente.token()).contentType(ContentType.JSON).body(Map.of("idPagamentoGateway", transacao))
+                .when().post("/pedidos/{id}/pagamentos/sincronizar", pedido)
+                .then().statusCode(200).body("status.nome", org.hamcrest.Matchers.equalTo("APROVADO"));
+        return pedido;
+    }
+
+    public static void informarCodigoRastreio(long idPedido, String codigo) {
+        given().contentType(ContentType.JSON).body(Map.of("codigoRastreio", codigo))
+                .when().put("/pedidos/{id}/entrega/codigo-rastreio", idPedido).then().statusCode(204);
+    }
+
+    public static long criarEventoRastreio(long idPedido, String descricao, String localizacao) {
+        return given().contentType(ContentType.JSON)
+                .body(Map.of("descricao", descricao, "localizacao", localizacao))
+                .when().post("/pedidos/{id}/rastreio", idPedido).then().statusCode(200)
+                .extract().jsonPath().getLong("id");
     }
 
     public static io.restassured.response.Response pagarComCartao(Cliente c, long idPedido) {
@@ -410,7 +495,7 @@ public final class Fixtures {
         return new HashMap<>(Map.of("metodo", "CARTAO_CREDITO", "parcelas", 1, "salvarCartao", false,
                 "cartao", Map.of("titular", nomeNoCartao, "numero", "4242424242424242", "mesValidade", "12",
                         "anoValidade", "2035", "cvv", "123"),
-                "titular", Map.of("cpf", "00000000000", "cep", CEP_DESTINO, "numeroEndereco", "10",
+                "titular", Map.of("cpf", cpfValido(), "cep", CEP_DESTINO, "numeroEndereco", "10",
                         "telefone", "63999990000")));
     }
 
@@ -433,6 +518,12 @@ public final class Fixtures {
                 .when().get("/pedidos").then().statusCode(200)
                 .extract().jsonPath().getList("items.id", Long.class);
         return ids.get(ids.size() - 1);
+    }
+
+    public static ValidatableResponse cadastrarUnidade(long idProduto, String serie) {
+        return given().contentType(ContentType.JSON)
+                .body(Map.of("idProduto", idProduto, "numeroSerie", serie, "registroAnac", ""))
+                .when().post("/unidades").then();
     }
 
     // ---------------------------------------------------------------- apoio

@@ -1,19 +1,21 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Meta, Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, catchError, of, switchMap } from 'rxjs';
+import { Observable, catchError, finalize, of, switchMap } from 'rxjs';
 import {
   MidiaLoja,
   ProdutoLojaDetalhe,
   ProdutoLojaItem,
   ProdutoLojaResumo,
 } from '../../../core/models/loja.model';
+import { AvisoService } from '../../../core/services/aviso.service';
 import { LojaService } from '../../../core/services/loja.service';
 import { Comparar } from '../comparar/comparar';
+import { AuthService } from '../../../core/services/auth.service';
 import { CarrinhoService } from '../../../core/services/carrinho.service';
-import { ProblemDetail } from '../../../core/models/problem.model';
+import { ListaDesejosService } from '../../../core/services/lista-desejos.service';
 import { Pcard } from '../pcard/pcard';
 import { Perguntas } from '../perguntas/perguntas';
 import { Avaliacoes } from '../avaliacoes/avaliacoes';
@@ -38,6 +40,7 @@ const sim = (v: boolean | null | undefined, texto: string) => (v ? texto : null)
   templateUrl: './produto.html',
 })
 export class Produto {
+  private readonly avisos = inject(AvisoService);
   /** "12× R$ 1.041 sem juros · R$ 11.874 no Pix" abaixo do preço (protótipo, #pinst). */
   readonly condicoes = textoCondicoes;
 
@@ -52,8 +55,18 @@ export class Produto {
   readonly quantidade = signal(1);
   private readonly carrinho = inject(CarrinhoService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly desejos = inject(ListaDesejosService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly idsFavoritos = signal<ReadonlySet<number> | null>(null);
   readonly adicionando = signal(false);
   readonly erroCarrinho = signal<string | null>(null);
+  readonly atualizandoFavoritos = signal(false);
+  readonly erroFavoritos = signal<string | null>(null);
+  readonly favorito = computed(() => {
+    const id = this.produto()?.id;
+    return id !== undefined && (this.idsFavoritos()?.has(id) ?? false);
+  });
 
   readonly fotos = computed<MidiaLoja[]>(() => {
     const p = this.produto();
@@ -152,6 +165,8 @@ export class Produto {
   });
 
   constructor() {
+    if (this.auth.temPapel('CLIENTE')) this.carregarFavoritos();
+
     const rota = inject(ActivatedRoute);
     rota.paramMap
       .pipe(
@@ -165,8 +180,9 @@ export class Produto {
             .pipe(catchError(() => of([])))
             .subscribe((c) => this.compativeis.set(c));
           return this.loja.buscarProduto(slug).pipe(
-            catchError(() => {
-              this.naoEncontrado.set(true);
+            catchError((e: HttpErrorResponse) => {
+              this.naoEncontrado.set(e.status === 404);
+              if (e.status !== 404) this.avisos.mostrarErro(e, 'Não foi possível carregar o produto.');
               return of(null);
             }),
           );
@@ -179,6 +195,63 @@ export class Produto {
         this.titulo.setTitle(`${p.metaTitle || p.nome} · Aeria`);
         if (p.metaDescription)
           this.meta.updateTag({ name: 'description', content: p.metaDescription });
+      });
+  }
+
+  alternarFavorito(idProduto: number): void {
+    if (!this.auth.autenticado()) {
+      void this.router.navigate(['/entrar'], { queryParams: { volta: this.router.url } });
+      return;
+    }
+    if (!this.auth.temPapel('CLIENTE')) {
+      void this.router.navigate(['/acesso-negado']);
+      return;
+    }
+    if (this.atualizandoFavoritos()) return;
+
+    const favoritos = this.idsFavoritos();
+    if (!favoritos) {
+      this.carregarFavoritos();
+      return;
+    }
+
+    const remover = favoritos.has(idProduto);
+    this.erroFavoritos.set(null);
+    this.atualizandoFavoritos.set(true);
+    const requisicao = remover ? this.desejos.remover(idProduto) : this.desejos.adicionar(idProduto);
+    requisicao
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.atualizandoFavoritos.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          const atualizados = new Set(favoritos);
+          if (remover) atualizados.delete(idProduto);
+          else atualizados.add(idProduto);
+          this.idsFavoritos.set(atualizados);
+        },
+        error: (e: HttpErrorResponse) => {
+          this.avisos.mostrarErro(e,
+            (remover ? 'Não foi possível remover dos favoritos.' : 'Não foi possível salvar nos favoritos.'),
+            (mensagem) => this.erroFavoritos.set(mensagem),
+          );
+        },
+      });
+  }
+
+  private carregarFavoritos(): void {
+    this.erroFavoritos.set(null);
+    this.atualizandoFavoritos.set(true);
+    this.desejos
+      .listar()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.atualizandoFavoritos.set(false)),
+      )
+      .subscribe({
+        next: (itens) => this.idsFavoritos.set(new Set(itens.map((item) => item.produto.id))),
+        error: (e) => this.avisos.mostrarErro(e, 'Não foi possível carregar os favoritos.'),
       });
   }
 
@@ -207,10 +280,8 @@ export class Produto {
       next: () => void this.router.navigate(['/carrinho']),
       error: (e: HttpErrorResponse) => {
         this.adicionando.set(false);
-        const p = e.error as ProblemDetail | null;
-        this.erroCarrinho.set(
-          p?.errors?.[0]?.message ?? p?.detail ?? 'Não foi possível adicionar ao carrinho.',
-        );
+        this.avisos.mostrarErro(e, 'Não foi possível adicionar ao carrinho.',
+          (mensagem) => this.erroCarrinho.set(mensagem));
       },
     });
   }
